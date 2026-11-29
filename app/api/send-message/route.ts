@@ -79,10 +79,18 @@ export async function POST(request: NextRequest) {
     );
 
     if (!response.ok) {
-      return NextResponse.json(
-        { error: "Falha no envio pelo WhatsApp" },
-        { status: 502 }
-      );
+  const metaError = await response.json().catch(() => ({}));
+
+  console.error("Erro da API Meta:", {
+    status: response.status,
+    code: metaError?.error?.code,
+    message: metaError?.error?.message,
+  });
+
+  return NextResponse.json(
+    { error: "Falha no envio pelo WhatsApp" },
+    { status: 502 }
+  );
     }
 
     const result = await response.json();
