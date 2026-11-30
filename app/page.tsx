@@ -37,6 +37,7 @@ export default function Home() {
   const [conversations, setConversations] = useState(initialConversations);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [activeChat, setActiveChat] = useState(1);
+  const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [sending, setSending] = useState(false);
@@ -270,19 +271,19 @@ if (!session) {
 
       {tab === "inbox" && <div className="inbox-page">
         <div className="page-heading"><div><div className="eyebrow">CENTRAL DE ATENDIMENTO</div><h1>Caixa de entrada</h1><p>Gerencie suas conversas em um só lugar.</p></div><button className="connect-btn" onClick={() => setTab("settings")}>＋ Conectar WhatsApp</button></div>
-        <div className="inbox-layout">
+        <div className={`inbox-layout ${mobileChatOpen ? "mobile-chat-open" : ""}`}>
           <section className="conversation-panel">
             <div className="conversation-head"><b>Conversas</b><span className="count-pill">{conversations.length}</span><button className="subtle-icon" aria-label="Mais opções">•••</button></div>
             <div className="search-box"><span>⌕</span><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar conversa..." /></div>
             <div className="filter-row"><button className={`filter ${conversationFilter === "all" ? "active-filter" : ""}`} onClick={() => setConversationFilter("all")}>Todas</button><button className={`filter ${conversationFilter === "unread" ? "active-filter" : ""}`} onClick={() => setConversationFilter("unread")}>Não lidas</button></div>
-            <div className="conversation-list">{filteredConversations.map(c => <button key={c.id} className={`conversation ${activeChat === c.id ? "selected" : ""}`} onClick={() => setActiveChat(c.id)}>
+            <div className="conversation-list">{filteredConversations.map(c => <button key={c.id} className={`conversation ${activeChat === c.id ? "selected" : ""}`} onClick={() => { setActiveChat(c.id); setMobileChatOpen(true); }}>
               <span className="contact-avatar">{c.name.split(" ").map(x => x[0]).slice(0,2).join("")}</span><span className="conversation-info"><span className="conversation-line"><b>{c.name}</b><small>{c.time}</small></span><span className="conversation-line"><span>{c.preview}</span>{c.unread > 0 && <em>{c.unread}</em>}</span></span>
             </button>)}{filteredConversations.length === 0 && <div className="empty-state">Nenhuma conversa encontrada.</div>}</div>
             <div className="demo-note">Conversas carregadas pela API · conexão com WhatsApp ainda não verificada</div>
           </section>
           <section className="chat-panel">
             {activeConversation ? <>
-              <div className="chat-header"><span className="contact-avatar">{activeConversation.name.split(" ").map(x => x[0]).slice(0,2).join("")}</span><div><b>{activeConversation.name}</b><small>{activeConversation.phone} · atendimento</small></div><button className="subtle-icon chat-menu">•••</button></div>
+              <div className="chat-header"><button type="button" className="mobile-back" onClick={() => setMobileChatOpen(false)} aria-label="Voltar às conversas">←</button><span className="contact-avatar">{activeConversation.name.split(" ").map(x => x[0]).slice(0,2).join("")}</span><div><b>{activeConversation.name}</b><small>{activeConversation.phone} · atendimento</small></div><button className="subtle-icon chat-menu">•••</button></div>
               <div className="chat-body"><div className="date-chip">Hoje</div>{activeConversation.messages.map(m => <div key={m.id} className={`message-row ${m.from === "agent" ? "outgoing" : "incoming"}`}><div className="chat-bubble">{m.text}<small>{m.time} {m.from === "agent" ? "✓✓" : ""}</small></div></div>)}</div>
               <form className="composer" onSubmit={sendMessage}><input value={draft} onChange={e => setDraft(e.target.value)} placeholder="Digite uma mensagem..." /><button className="send-btn" disabled={!draft.trim() || sending} aria-label="Enviar mensagem">➤</button></form>
               <div className="demo-warning">O envio usa a API configurada. Só considere entregue após confirmação no WhatsApp.</div>
