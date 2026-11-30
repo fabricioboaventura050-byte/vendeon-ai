@@ -15,6 +15,7 @@ if (url && anon) supabase = createClient(url, anon);
 
 const initialConversations: Conversation[] = [];
 const navItems = [
+  { id: "dashboard", label: "Visão geral", icon: "◫" },
   { id: "inbox", label: "Caixa de entrada", icon: "▤" },
   { id: "automation", label: "Automações", icon: "✧" },
   { id: "contacts", label: "Contatos", icon: "♙" },
@@ -31,7 +32,7 @@ export default function Home() {
   const [company, setCompany] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState("inbox");
+  const [tab, setTab] = useState("dashboard");
   const [leads, setLeads] = useState<Lead[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [conversations, setConversations] = useState(initialConversations);
@@ -250,7 +251,8 @@ if (!session) {
     {message && <p className="form-message">{message}</p>}
   </section></main>;
 
-  const title = navItems.find(n => n.id === tab)?.label ?? "Caixa de entrada";
+  const title = navItems.find(n => n.id === tab)?.label ?? "Visão geral";
+  const totalMessages = conversations.reduce((sum, conversation) => sum + conversation.messages.length, 0);
 
   return <main className="app-shell">
     <aside className="sidebar">
@@ -268,6 +270,21 @@ if (!session) {
       <header className="topbar"><div className="mobile-brand"><span className="brand-mark">V</span><b>VENDEON<span> AI</span></b></div><div className="breadcrumb">Workspace <span>/</span> <b>{title}</b></div><div className="top-actions"><span className="plan-pill">PLANO INICIAL</span><span className="avatar small-avatar">{(user.email || "U").slice(0,1).toUpperCase()}</span></div></header>
 
       {message && <div className="global-message">{message}<button onClick={() => setMessage("")}>×</button></div>}
+
+      {tab === "dashboard" && <div className="standard-page dashboard-page">
+        <div className="page-heading"><div><div className="eyebrow">RESUMO DO ESPAÇO DE TRABALHO</div><h1>Visão geral</h1><p>Acompanhe as informações disponíveis na sua VENDEON AI.</p></div></div>
+        <div className="dashboard-metrics">
+          <section className="surface-card metric-card"><span>Conversas carregadas</span><strong>{conversations.length}</strong><small>Registros agrupados por contato na caixa de entrada</small></section>
+          <section className="surface-card metric-card"><span>Mensagens carregadas</span><strong>{totalMessages}</strong><small>Mensagens retornadas pela API nesta sessão</small></section>
+          <section className="surface-card metric-card"><span>Contatos cadastrados</span><strong>{leads.length}</strong><small>Registros disponíveis na lista de contatos</small></section>
+          <section className="surface-card metric-card"><span>Produtos cadastrados</span><strong>{products.length}</strong><small>Itens disponíveis na base de produtos</small></section>
+        </div>
+        <div className="dashboard-panels">
+          <section className="surface-card"><h2>Atendimento</h2><p>{loadingMessages ? "Carregando conversas..." : conversations.length ? "Suas conversas estão disponíveis para consulta." : "Nenhuma conversa carregada nesta sessão."}</p><button className="outline-btn dashboard-action" onClick={() => setTab("inbox")}>Abrir caixa de entrada</button></section>
+          <section className="surface-card"><h2>Agente de IA</h2><p>Desativado. A ativação depende de backup restaurável e testes reais da integração WhatsApp.</p><button className="outline-btn dashboard-action" onClick={() => setTab("automation")}>Ver preparação do agente</button></section>
+        </div>
+        <p className="dashboard-disclaimer">Indicadores desta sessão, não relatórios de desempenho ou de mensagens entregues. A conexão real com o WhatsApp ainda não foi verificada.</p>
+      </div>}
 
       {tab === "inbox" && <div className="inbox-page">
         <div className="page-heading"><div><div className="eyebrow">CENTRAL DE ATENDIMENTO</div><h1>Caixa de entrada</h1><p>Gerencie suas conversas em um só lugar.</p></div><button className="connect-btn" onClick={() => setTab("settings")}>＋ Conectar WhatsApp</button></div>
