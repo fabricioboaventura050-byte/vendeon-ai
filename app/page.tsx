@@ -39,7 +39,8 @@ export default function Home() {
   const [activeChat, setActiveChat] = useState(1);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
-  const [aiEnabled, setAiEnabled] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [conversationFilter, setConversationFilter] = useState<"all" | "unread">("all");
   const [productName, setProductName] = useState("");
   const [productPrice, setProductPrice] = useState("");
   const [productDescription, setProductDescription] = useState("");
@@ -161,12 +162,13 @@ if (chats.length > 0) setActiveChat(chats[0].id);
 
   const activeConversation = conversations.find(c => c.id === activeChat) ?? conversations[0];
   const filteredConversations = useMemo(() => conversations.filter(c =>
+    (conversationFilter === "all" || c.unread > 0) &&
     `${c.name} ${c.phone} ${c.preview}`.toLowerCase().includes(search.toLowerCase())
-  ), [conversations, search]);
+  ), [conversations, search, conversationFilter]);
 
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault();
-    if (!draft.trim() || !activeConversation) return;
+    if (!draft.trim() || !activeConversation || sending) return;
     const phone = activeConversation.phone.replace(/\D/g, "");
     const text = draft.trim();
     if (!supabase) return;
@@ -177,6 +179,7 @@ if (!session) {
   alert("Faça login novamente para enviar mensagens.");
   return;
 }
+   setSending(true);
    try {
   const response = await fetch("/api/send-message", {
     method: "POST",
@@ -188,12 +191,14 @@ if (!session) {
   });
 
   if (!response.ok) {
-    alert("Não foi possível enviar a mensagem pelo WhatsApp.");
+    setMessage("Não foi possível enviar a mensagem. Verifique a integração com a Meta e tente novamente.");
     return;
   }
 } catch (error) {
-  alert("Erro de conexão ao enviar a mensagem.");
+  setMessage("Falha de conexão ao enviar. A mensagem não foi confirmada.");
   return;
+   } finally {
+    setSending(false);
    }
     const now = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
     setConversations(current => current.map(c => c.id === activeChat ? {
@@ -251,7 +256,7 @@ if (!session) {
       <div className="brand"><span className="brand-mark">V</span><b>VENDEON<span> AI</span></b></div>
       <div className="workspace"><span className="workspace-dot" /><div><small>ESPAÇO DE TRABALHO</small><strong>{user.user_metadata.company_name || "Minha empresa"}</strong></div><span className="chevron">⌄</span></div>
       <div className="nav-caption">MENU PRINCIPAL</div>
-      <nav>{navItems.map(item => <button key={item.id} className={`nav-item ${tab === item.id ? "active" : ""}`} onClick={() => setTab(item.id)}><span className="nav-icon">{item.icon}</span>{item.label}{item.id === "inbox" && <em>3</em>}</button>)}</nav>
+      <nav>{navItems.map(item => <button key={item.id} className={`nav-item ${tab === item.id ? "active" : ""}`} onClick={() => setTab(item.id)}><span className="nav-icon">{item.icon}</span>{item.label}{item.id === "inbox" && conversations.length > 0 && <em>{conversations.length}</em>}</button>)}</nav>
       <div className="sidebar-bottom">
         <div className="connection-mini"><span className="status-dot offline" /><div><b>WhatsApp não conectado</b><small>Conecte sua conta para começar</small></div></div>
         <button className="profile" onClick={signout}><span className="avatar">{(user.email || "U").slice(0,1).toUpperCase()}</span><span><b>{user.email}</b><small>Sair da conta</small></span><span className="profile-more">⋯</span></button>
@@ -259,7 +264,7 @@ if (!session) {
     </aside>
 
     <section className="main-area">
-      <header className="topbar"><div className="mobile-brand"><span className="brand-mark">V</span><b>VENDEON<span> AI</span></b></div><div className="breadcrumb">Workspace <span>/</span> <b>{title}</b></div><div className="top-actions"><span className="plan-pill">PLANO INICIAL</span><button className="icon-btn" aria-label="Notificações">♧</button><span className="avatar small-avatar">{(user.email || "U").slice(0,1).toUpperCase()}</span></div></header>
+      <header className="topbar"><div className="mobile-brand"><span className="brand-mark">V</span><b>VENDEON<span> AI</span></b></div><div className="breadcrumb">Workspace <span>/</span> <b>{title}</b></div><div className="top-actions"><span className="plan-pill">PLANO INICIAL</span><span className="avatar small-avatar">{(user.email || "U").slice(0,1).toUpperCase()}</span></div></header>
 
       {message && <div className="global-message">{message}<button onClick={() => setMessage("")}>×</button></div>}
 
@@ -269,25 +274,25 @@ if (!session) {
           <section className="conversation-panel">
             <div className="conversation-head"><b>Conversas</b><span className="count-pill">{conversations.length}</span><button className="subtle-icon" aria-label="Mais opções">•••</button></div>
             <div className="search-box"><span>⌕</span><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar conversa..." /></div>
-            <div className="filter-row"><button className="filter active-filter">Todas</button><button className="filter">Não lidas</button><button className="filter">Abertas</button></div>
+            <div className="filter-row"><button className={`filter ${conversationFilter === "all" ? "active-filter" : ""}`} onClick={() => setConversationFilter("all")}>Todas</button><button className={`filter ${conversationFilter === "unread" ? "active-filter" : ""}`} onClick={() => setConversationFilter("unread")}>Não lidas</button></div>
             <div className="conversation-list">{filteredConversations.map(c => <button key={c.id} className={`conversation ${activeChat === c.id ? "selected" : ""}`} onClick={() => setActiveChat(c.id)}>
               <span className="contact-avatar">{c.name.split(" ").map(x => x[0]).slice(0,2).join("")}</span><span className="conversation-info"><span className="conversation-line"><b>{c.name}</b><small>{c.time}</small></span><span className="conversation-line"><span>{c.preview}</span>{c.unread > 0 && <em>{c.unread}</em>}</span></span>
             </button>)}{filteredConversations.length === 0 && <div className="empty-state">Nenhuma conversa encontrada.</div>}</div>
-            <div className="demo-note">Demonstração visual · conversas fictícias</div>
+            <div className="demo-note">Conversas carregadas pela API · conexão com WhatsApp ainda não verificada</div>
           </section>
           <section className="chat-panel">
             {activeConversation ? <>
-              <div className="chat-header"><span className="contact-avatar">{activeConversation.name.split(" ").map(x => x[0]).slice(0,2).join("")}</span><div><b>{activeConversation.name}</b><small>{activeConversation.phone} · conversa de demonstração</small></div><button className="subtle-icon chat-menu">•••</button></div>
+              <div className="chat-header"><span className="contact-avatar">{activeConversation.name.split(" ").map(x => x[0]).slice(0,2).join("")}</span><div><b>{activeConversation.name}</b><small>{activeConversation.phone} · atendimento</small></div><button className="subtle-icon chat-menu">•••</button></div>
               <div className="chat-body"><div className="date-chip">Hoje</div>{activeConversation.messages.map(m => <div key={m.id} className={`message-row ${m.from === "agent" ? "outgoing" : "incoming"}`}><div className="chat-bubble">{m.text}<small>{m.time} {m.from === "agent" ? "✓✓" : ""}</small></div></div>)}</div>
-              <form className="composer" onSubmit={sendMessage}><button type="button" className="attach-btn" aria-label="Anexar">＋</button><input value={draft} onChange={e => setDraft(e.target.value)} placeholder="Digite uma mensagem..." /><button className="send-btn" disabled={!draft.trim()} aria-label="Enviar mensagem">➤</button></form>
-              <div className="demo-warning">Prévia: enviar aqui não envia mensagens pelo WhatsApp real.</div>
+              <form className="composer" onSubmit={sendMessage}><input value={draft} onChange={e => setDraft(e.target.value)} placeholder="Digite uma mensagem..." /><button className="send-btn" disabled={!draft.trim() || sending} aria-label="Enviar mensagem">➤</button></form>
+              <div className="demo-warning">O envio usa a API configurada. Só considere entregue após confirmação no WhatsApp.</div>
             </> : <div className="empty-state">Selecione uma conversa.</div>}
           </section>
           <aside className="details-panel"><div className="details-title">Atendimento com IA</div><div className="ai-card"><span className="ai-spark">✧</span><b>Agente VENDEON</b><p>Seu assistente poderá responder clientes automaticamente quando a integração estiver configurada.</p><span className="status-label"><i className="status-dot offline" /> Desativado</span><button className="outline-btn" onClick={() => setTab("automation")}>Configurar agente</button></div><div className="details-title second-title">Detalhes do contato</div><div className="contact-detail"><span className="contact-avatar large">{activeConversation?.name.split(" ").map(x => x[0]).slice(0,2).join("") || "?"}</span><b>{activeConversation?.name || "Contato"}</b><small>{activeConversation?.phone || ""}</small><span className="detail-tag">Novo contato</span></div></aside>
         </div>
       </div>}
 
-      {tab === "automation" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">INTELIGÊNCIA ARTIFICIAL</div><h1>Automações</h1><p>Configure como o assistente deve atender seus clientes.</p></div></div><div className="settings-grid"><section className="surface-card"><div className="card-top"><span className="feature-icon">✧</span><span className="status-label"><i className={`status-dot ${aiEnabled ? "online" : "offline"}`} />{aiEnabled ? "Ativado na prévia" : "Desativado"}</span></div><h2>Atendente com IA</h2><p>Prepare as regras e o comportamento do seu assistente. A ativação real depende da conexão com WhatsApp e de um provedor de IA no servidor.</p><label className="toggle-line"><span><b>Atendimento automático</b><small>Controle visual de demonstração</small></span><input type="checkbox" checked={aiEnabled} onChange={e => setAiEnabled(e.target.checked)} /></label></section><section className="surface-card"><span className="feature-icon">☷</span><h2>Instruções do atendente</h2><p>Exemplo de orientação: seja educado, responda em português e pergunte como pode ajudar antes de oferecer um produto.</p><div className="info-box">A configuração das instruções será salva quando conectarmos o serviço de IA.</div></section></div></div>}
+      {tab === "automation" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">INTELIGÊNCIA ARTIFICIAL</div><h1>Automações</h1><p>Configure como o assistente deve atender seus clientes.</p></div></div><div className="settings-grid"><section className="surface-card"><div className="card-top"><span className="feature-icon">✧</span><span className="status-label"><i className="status-dot offline" />Desativado</span></div><h2>Atendente com IA</h2><p>Prepare as regras e o comportamento do seu assistente. A ativação real depende da conexão com WhatsApp e de um provedor de IA no servidor.</p><div className="info-box">Ativação bloqueada até o backup restaurável e os testes reais do WhatsApp. Esta tela não ativa o agente.</div></section><section className="surface-card"><span className="feature-icon">☷</span><h2>Instruções do atendente</h2><p>Exemplo de orientação: seja educado, responda em português e pergunte como pode ajudar antes de oferecer um produto.</p><div className="info-box">A configuração das instruções será salva quando conectarmos o serviço de IA.</div></section></div></div>}
 
       {tab === "contacts" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">RELACIONAMENTO</div><h1>Contatos</h1><p>Clientes cadastrados no seu espaço de trabalho.</p></div></div><section className="surface-card"><div className="table-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th>Etapa</th></tr></thead><tbody>{leads.map(l => <tr key={l.id}><td><b>{l.name}</b></td><td>{l.email || "—"}</td><td>{l.phone || "—"}</td><td><span className="detail-tag">{l.stage}</span></td></tr>)}{leads.length === 0 && <tr><td colSpan={4} className="empty-state">Seus contatos aparecerão aqui quando forem cadastrados.</td></tr>}</tbody></table></div></section></div>}
 
