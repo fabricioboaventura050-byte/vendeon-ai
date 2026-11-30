@@ -41,6 +41,7 @@ export default function Home() {
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
+  const [contactSearch, setContactSearch] = useState("");
   const [sending, setSending] = useState(false);
   const [conversationFilter, setConversationFilter] = useState<"all" | "unread">("all");
   const [productName, setProductName] = useState("");
@@ -253,6 +254,8 @@ if (!session) {
 
   const title = navItems.find(n => n.id === tab)?.label ?? "Visão geral";
   const totalMessages = conversations.reduce((sum, conversation) => sum + conversation.messages.length, 0);
+  const filteredLeads = leads.filter(lead => `${lead.name} ${lead.email || ""} ${lead.phone || ""} ${lead.stage}`.toLowerCase().includes(contactSearch.trim().toLowerCase()));
+  const conversationContacts = conversations.filter(conversation => `${conversation.name} ${conversation.phone}`.toLowerCase().includes(contactSearch.trim().toLowerCase()));
 
   return <main className="app-shell">
     <aside className="sidebar">
@@ -312,7 +315,16 @@ if (!session) {
 
       {tab === "automation" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">INTELIGÊNCIA ARTIFICIAL</div><h1>Automações</h1><p>Configure como o assistente deve atender seus clientes.</p></div></div><div className="settings-grid"><section className="surface-card"><div className="card-top"><span className="feature-icon">✧</span><span className="status-label"><i className="status-dot offline" />Desativado</span></div><h2>Atendente com IA</h2><p>Prepare as regras e o comportamento do seu assistente. A ativação real depende da conexão com WhatsApp e de um provedor de IA no servidor.</p><div className="info-box">Ativação bloqueada até o backup restaurável e os testes reais do WhatsApp. Esta tela não ativa o agente.</div></section><section className="surface-card"><span className="feature-icon">☷</span><h2>Instruções do atendente</h2><p>Exemplo de orientação: seja educado, responda em português e pergunte como pode ajudar antes de oferecer um produto.</p><div className="info-box">A configuração das instruções será salva quando conectarmos o serviço de IA.</div></section></div></div>}
 
-      {tab === "contacts" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">RELACIONAMENTO</div><h1>Contatos</h1><p>Clientes cadastrados no seu espaço de trabalho.</p></div></div><section className="surface-card"><div className="table-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th>Etapa</th></tr></thead><tbody>{leads.map(l => <tr key={l.id}><td><b>{l.name}</b></td><td>{l.email || "—"}</td><td>{l.phone || "—"}</td><td><span className="detail-tag">{l.stage}</span></td></tr>)}{leads.length === 0 && <tr><td colSpan={4} className="empty-state">Seus contatos aparecerão aqui quando forem cadastrados.</td></tr>}</tbody></table></div></section></div>}
+      {tab === "contacts" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">RELACIONAMENTO</div><h1>Contatos</h1><p>Consulte os clientes cadastrados e os contatos identificados nas conversas.</p></div></div>
+        <section className="surface-card">
+          <h2>Pesquisar contatos</h2>
+          <input className="crm-search" value={contactSearch} onChange={e => setContactSearch(e.target.value)} placeholder="Buscar por nome, telefone ou e-mail" aria-label="Pesquisar contatos" />
+          <div className="crm-summary"><span>{filteredLeads.length} cadastrados</span><span>{conversationContacts.length} nas conversas</span></div>
+        </section>
+        <section className="surface-card"><h2>Clientes cadastrados</h2><p>Registros existentes na tabela de contatos. Nenhuma alteração é feita nesta tela.</p><div className="table-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th>Etapa</th></tr></thead><tbody>{filteredLeads.map(l => <tr key={l.id}><td><b>{l.name}</b></td><td>{l.email || "—"}</td><td>{l.phone || "—"}</td><td><span className="detail-tag">{l.stage}</span></td></tr>)}{filteredLeads.length === 0 && <tr><td colSpan={4} className="empty-state">Nenhum cliente cadastrado encontrado.</td></tr>}</tbody></table></div></section>
+        <section className="surface-card"><h2>Contatos das conversas</h2><p>Identificados pelas mensagens recebidas. Ainda não são clientes cadastrados no CRM.</p><div className="crm-conversation-list">{conversationContacts.map(c => <div className="crm-conversation" key={c.phone}><span className="contact-avatar">{c.name.slice(0,2).toUpperCase()}</span><div><b>{c.name}</b><small>{c.phone}</small></div><button className="outline-btn" onClick={() => { setActiveChat(c.id); setMobileChatOpen(true); setTab("inbox"); }}>Ver conversa</button></div>)}{conversationContacts.length === 0 && <p className="empty-state">Nenhum contato de conversa encontrado.</p>}</div></section>
+        <p className="dashboard-disclaimer">Cadastro, edição e exclusão serão implementados após validação das permissões por empresa e do backup restaurável.</p>
+      </div>}
 
       {tab === "knowledge" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">BASE DE CONHECIMENTO</div><h1>Produtos e respostas</h1><p>Cadastre informações para preparar o atendimento da IA.</p></div></div><section className="surface-card"><h2>Adicionar produto ou serviço</h2><form className="product-form" onSubmit={addProduct}><input required value={productName} onChange={e => setProductName(e.target.value)} placeholder="Nome do produto ou serviço" /><input type="number" min="0" step=".01" required value={productPrice} onChange={e => setProductPrice(e.target.value)} placeholder="Preço (R$)" /><input value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Descrição (opcional)" /><button className="connect-btn" disabled={busy}>Salvar informação</button></form><div className="table-wrap"><table><thead><tr><th>Produto</th><th>Descrição</th><th>Preço</th></tr></thead><tbody>{products.map(p => <tr key={p.id}><td><b>{p.name}</b></td><td>{p.description || "—"}</td><td>{Number(p.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td></tr>)}{products.length === 0 && <tr><td colSpan={3} className="empty-state">Nenhum produto cadastrado.</td></tr>}</tbody></table></div></section></div>}
 
