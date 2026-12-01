@@ -21,6 +21,7 @@ const navItems = [
   { id: "contacts", label: "Contatos", icon: "♙" },
   { id: "knowledge", label: "Produtos e respostas", icon: "▣" },
   { id: "plans", label: "Planos", icon: "◇" },
+  { id: "company-preview", label: "Minha empresa", icon: "▦" },
   { id: "settings", label: "Configurações", icon: "⚙" }
 ];
 
@@ -50,6 +51,12 @@ export default function Home() {
   const [productDescription, setProductDescription] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const [selectedPlan, setSelectedPlan] = useState<"Inicial" | "Profissional" | "Empresarial">("Inicial");
+  const [companyDraftName, setCompanyDraftName] = useState("");
+  const [companyDraftSector, setCompanyDraftSector] = useState("Varejo");
+  const [companyDraftDescription, setCompanyDraftDescription] = useState("");
+  const [companyDraftHours, setCompanyDraftHours] = useState("");
+  const [companyDraftAssistant, setCompanyDraftAssistant] = useState("Assistente virtual");
+  const [companyDraftPreview, setCompanyDraftPreview] = useState(false);
   const [agentName, setAgentName] = useState("Assistente VENDEON");
   const [agentGreeting, setAgentGreeting] = useState("Olá! Como posso ajudar você hoje?");
   const [agentTone, setAgentTone] = useState<"profissional" | "amigavel" | "objetivo">("profissional");
@@ -357,6 +364,22 @@ if (!session) {
         ]).map(plan => <section className={`surface-card plan-card ${selectedPlan === plan.name ? "plan-selected" : ""}`} key={plan.name}><span className="eyebrow">MODELO DE PLANO</span><h2>{plan.name}</h2><p>{plan.subtitle}</p><strong>Preço a definir</strong><ul>{plan.features.map(feature => <li key={feature}>{feature}</li>)}</ul><button type="button" className={selectedPlan === plan.name ? "connect-btn" : "outline-btn"} onClick={() => setSelectedPlan(plan.name)}>{selectedPlan === plan.name ? "Selecionado na prévia" : "Selecionar para comparar"}</button></section>)}</div>
         <section className="surface-card"><h2>Prévia da seleção</h2><p><b>Plano escolhido para simulação:</b> {selectedPlan}</p><p>Esta escolha só existe nesta sessão e não altera sua conta ou os recursos disponíveis.</p></section>
         <section className="surface-card"><h2>Antes de vender assinaturas</h2><p>Será necessário definir preços e limites, implementar isolamento entre empresas, permissões, cobrança segura e cancelamento. A publicação dependerá do backup restaurável e de testes de segurança.</p></section>
+      </div>}
+
+      {tab === "company-preview" && <div className="standard-page">
+        <div className="page-heading"><div><div className="eyebrow">PREPARAÇÃO DO ESPAÇO DE TRABALHO</div><h1>Minha empresa</h1><p>Simule o cadastro e a identidade do seu futuro espaço de atendimento.</p></div></div>
+        <section className="surface-card"><h2>Cadastro demonstrativo</h2><div className="info-box">Prévia local: nenhum dado será salvo, nenhuma empresa será criada e nenhum acesso será concedido. Evite inserir dados pessoais ou informações confidenciais. O isolamento entre empresas ainda depende de testes de segurança.</div>
+          <div className="company-fields">
+            <label>Nome da empresa<input value={companyDraftName} maxLength={80} onChange={e => {setCompanyDraftName(e.target.value);setCompanyDraftPreview(false);}} placeholder="Ex.: Loja Exemplo" /></label>
+            <label>Ramo de atividade<select value={companyDraftSector} onChange={e => {setCompanyDraftSector(e.target.value);setCompanyDraftPreview(false);}}><option>Varejo</option><option>Serviços</option><option>Beleza e estética</option><option>Alimentação</option><option>Educação</option><option>Outro</option></select></label>
+            <label>Nome do futuro atendente<input value={companyDraftAssistant} maxLength={60} onChange={e => {setCompanyDraftAssistant(e.target.value);setCompanyDraftPreview(false);}} placeholder="Ex.: Assistente da loja" /></label>
+            <label>Horário de atendimento (opcional)<input value={companyDraftHours} maxLength={100} onChange={e => {setCompanyDraftHours(e.target.value);setCompanyDraftPreview(false);}} placeholder="Ex.: Segunda a sexta, das 9h às 18h" /></label>
+            <label className="company-wide">Apresentação do negócio (opcional)<textarea rows={3} maxLength={400} value={companyDraftDescription} onChange={e => {setCompanyDraftDescription(e.target.value);setCompanyDraftPreview(false);}} placeholder="Descreva o que a empresa oferece, sem dados confidenciais" /></label>
+          </div>
+          <div className="agent-actions"><button type="button" className="connect-btn" onClick={() => setCompanyDraftPreview(true)}>Visualizar empresa</button><button type="button" className="outline-btn" onClick={() => {setCompanyDraftName("");setCompanyDraftSector("Varejo");setCompanyDraftDescription("");setCompanyDraftHours("");setCompanyDraftAssistant("Assistente virtual");setCompanyDraftPreview(false);}}>Limpar rascunho</button></div>
+        </section>
+        {companyDraftPreview && <section className="surface-card"><div className="company-preview-head"><span className="company-preview-icon">{(companyDraftName.trim()[0] || "E").toLocaleUpperCase("pt-BR")}</span><div><span className="eyebrow">PRÉVIA DA EMPRESA</span><h2>{companyDraftName.trim() || "Empresa sem nome"}</h2><p>{companyDraftSector}</p></div></div><div className="company-preview-detail"><p><b>Atendente:</b> {companyDraftAssistant.trim() || "Não informado"}</p><p><b>Horário:</b> {companyDraftHours.trim() || "Não informado"}</p><p><b>Apresentação:</b> {companyDraftDescription.trim() || "Não informada"}</p></div><div className="info-box">Esta é apenas uma simulação visual. Não representa uma empresa cadastrada no sistema.</div></section>}
+        <p className="dashboard-disclaimer">Os campos são temporários e desaparecem ao recarregar a página. Nenhuma informação é enviada ao banco de dados por este formulário.</p>
       </div>}
 
       {tab === "settings" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">CANAIS E PREFERÊNCIAS</div><h1>Configurações</h1><p>Gerencie as conexões do seu atendimento.</p></div></div><section className="surface-card integration-card"><div className="integration-logo">◉</div><div className="integration-copy"><span className="status-label"><i className="status-dot offline" /> Não conectado</span><h2>WhatsApp Business Platform</h2><p>Para receber e responder mensagens reais, será necessário conectar uma conta do WhatsApp Business pela plataforma oficial da Meta, configurar webhooks e credenciais seguras no servidor.</p><a className="text-link" href="https://developers.facebook.com/docs/whatsapp/cloud-api/" target="_blank" rel="noreferrer">Consultar documentação oficial da Meta ↗</a></div><button className="outline-btn" onClick={() => window.open("https://developers.facebook.com/apps/", "_blank")}>Preparar conexão</button></section><section className="surface-card account-card"><h2>Conta</h2><p>{user.email}</p><button className="outline-btn" onClick={signout}>Sair da conta</button></section></div>}
