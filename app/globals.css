@@ -81,3 +81,13 @@
 .agent-preview>b{color:#116b42;font-size:14px}
 .agent-preview p{font-size:12px;line-height:1.6;margin:12px 0 0}
 @media(max-width:760px){.agent-fields{grid-template-columns:1fr}.agent-fields label:nth-child(n+3){grid-column:auto}.agent-actions>*{flex:1}}
+
+/* Planos comerciais: demonstração sem pagamentos */
+.plans-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.plan-card{display:flex;flex-direction:column;gap:12px;min-width:0}
+.plan-card.plan-selected{border-color:#68b68b}
+.plan-card h2{margin:0;font-size:20px}
+.plan-card strong{font-size:16px;color:#116b42}
+.plan-card ul{padding-left:18px;line-height:1.9;color:#56685c;font-size:12px;flex:1}
+.plan-card button{width:100%;min-height:42px}
+@media(max-width:1000px){.plans-grid{grid-template-columns:1fr}}
