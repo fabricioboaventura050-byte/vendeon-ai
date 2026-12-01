@@ -22,6 +22,7 @@ const navItems = [
   { id: "knowledge", label: "Produtos e respostas", icon: "▣" },
   { id: "plans", label: "Planos", icon: "◇" },
   { id: "company-preview", label: "Minha empresa", icon: "▦" },
+  { id: "companies-demo", label: "Gerenciar empresas", icon: "▥" },
   { id: "settings", label: "Configurações", icon: "⚙" }
 ];
 
@@ -59,6 +60,9 @@ export default function Home() {
   const [companyDraftPreview, setCompanyDraftPreview] = useState(false);
   const [companyDraftColor, setCompanyDraftColor] = useState("#158653");
   const [companyDraftStyle, setCompanyDraftStyle] = useState<"classico" | "arredondado">("arredondado");
+  const [companyDemoSearch, setCompanyDemoSearch] = useState("");
+  const [companyDemoPlan, setCompanyDemoPlan] = useState("Todos");
+  const [companyDemoStatus, setCompanyDemoStatus] = useState("Todos");
   const [agentName, setAgentName] = useState("Assistente VENDEON");
   const [agentGreeting, setAgentGreeting] = useState("Olá! Como posso ajudar você hoje?");
   const [agentTone, setAgentTone] = useState<"profissional" | "amigavel" | "objetivo">("profissional");
@@ -383,6 +387,23 @@ if (!session) {
         </section>
         {companyDraftPreview && <section className="surface-card"><div className="company-preview-head"><span className="company-preview-icon" style={{backgroundColor:companyDraftColor,borderRadius:companyDraftStyle==="classico"?"5px":"15px"}}>{(companyDraftName.trim()[0] || "E").toLocaleUpperCase("pt-BR")}</span><div><span className="eyebrow">PRÉVIA DA EMPRESA</span><h2>{companyDraftName.trim() || "Empresa sem nome"}</h2><p>{companyDraftSector} · Cor {companyDraftColor} · Ícone {companyDraftStyle==="classico"?"clássico":"arredondado"}</p></div></div><div className="company-preview-detail"><p><b>Atendente:</b> {companyDraftAssistant.trim() || "Não informado"}</p><p><b>Horário:</b> {companyDraftHours.trim() || "Não informado"}</p><p><b>Apresentação:</b> {companyDraftDescription.trim() || "Não informada"}</p></div><div className="info-box">Esta é apenas uma simulação visual. Não representa uma empresa cadastrada no sistema.</div></section>}
         <p className="dashboard-disclaimer">Os campos são temporários e desaparecem ao recarregar a página. Nenhuma informação é enviada ao banco de dados por este formulário.</p>
+      </div>}
+
+      {tab === "companies-demo" && <div className="standard-page">
+        <div className="page-heading"><div><div className="eyebrow">ADMINISTRAÇÃO · DEMONSTRAÇÃO</div><h1>Gerenciar empresas</h1><p>Explore como poderá funcionar a gestão de clientes da VENDEON AI.</p></div></div>
+        <section className="surface-card"><h2>Painel demonstrativo</h2><div className="info-box">Os registros abaixo são inteiramente fictícios. Não representam empresas cadastradas, assinaturas contratadas ou pagamentos recebidos. Nenhum dado é consultado ou gravado no Supabase nesta área.</div>
+        <div className="company-demo-stats"><div><span>Empresas de exemplo</span><strong>3</strong></div><div><span>Assinaturas reais nesta tela</span><strong>0</strong></div><div><span>Receita registrada nesta tela</span><strong>R$ 0,00</strong></div></div>
+        <div className="company-demo-filters"><label>Pesquisar<input placeholder="Nome de empresa fictícia" value={companyDemoSearch} onChange={e=>setCompanyDemoSearch(e.target.value)}/></label><label>Plano<select value={companyDemoPlan} onChange={e=>setCompanyDemoPlan(e.target.value)}><option>Todos</option><option>Inicial</option><option>Profissional</option><option>Empresarial</option></select></label><label>Situação<select value={companyDemoStatus} onChange={e=>setCompanyDemoStatus(e.target.value)}><option>Todos</option><option>Em avaliação</option><option>Em preparação</option><option>Planejado</option></select></label></div>
+        <div className="company-demo-list">{([
+          {name:"Loja Horizonte (exemplo)",sector:"Varejo",plan:"Inicial",status:"Em avaliação",color:"#158653"},
+          {name:"Estúdio Aurora (exemplo)",sector:"Beleza e estética",plan:"Profissional",status:"Em preparação",color:"#2563eb"},
+          {name:"Grupo Solaris (exemplo)",sector:"Serviços",plan:"Empresarial",status:"Planejado",color:"#7c3aed"}
+        ]).filter(item=>(companyDemoPlan==="Todos"||item.plan===companyDemoPlan)&&(companyDemoStatus==="Todos"||item.status===companyDemoStatus)&&item.name.toLocaleLowerCase("pt-BR").includes(companyDemoSearch.toLocaleLowerCase("pt-BR").trim())).map(item=><article className="company-demo-item" key={item.name}><div className="company-demo-avatar" style={{backgroundColor:item.color}}>{item.name[0]}</div><div className="company-demo-name"><strong>{item.name}</strong><span>{item.sector} · Dados fictícios</span></div><div className="company-demo-tags"><span>{item.plan}</span><span>{item.status}</span></div></article>)}{!([
+          {name:"Loja Horizonte (exemplo)",plan:"Inicial",status:"Em avaliação"},
+          {name:"Estúdio Aurora (exemplo)",plan:"Profissional",status:"Em preparação"},
+          {name:"Grupo Solaris (exemplo)",plan:"Empresarial",status:"Planejado"}
+        ]).some(item=>(companyDemoPlan==="Todos"||item.plan===companyDemoPlan)&&(companyDemoStatus==="Todos"||item.status===companyDemoStatus)&&item.name.toLocaleLowerCase("pt-BR").includes(companyDemoSearch.toLocaleLowerCase("pt-BR").trim()))&&<p className="company-demo-empty">Nenhuma empresa de exemplo corresponde aos filtros.</p>}</div>
+        </section><section className="surface-card"><h2>Próximas etapas para uso real</h2><p>Antes de cadastrar clientes reais, precisamos concluir o backup restaurável, validar o isolamento de dados entre empresas, definir permissões de administradores e testar os fluxos de assinatura e pagamento.</p><div className="info-box">Esta página é somente leitura e não oferece cadastro, alteração de planos, cobrança ou acesso a dados de clientes.</div></section>
       </div>}
 
       {tab === "settings" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">CANAIS E PREFERÊNCIAS</div><h1>Configurações</h1><p>Gerencie as conexões do seu atendimento.</p></div></div><section className="surface-card integration-card"><div className="integration-logo">◉</div><div className="integration-copy"><span className="status-label"><i className="status-dot offline" /> Não conectado</span><h2>WhatsApp Business Platform</h2><p>Para receber e responder mensagens reais, será necessário conectar uma conta do WhatsApp Business pela plataforma oficial da Meta, configurar webhooks e credenciais seguras no servidor.</p><a className="text-link" href="https://developers.facebook.com/docs/whatsapp/cloud-api/" target="_blank" rel="noreferrer">Consultar documentação oficial da Meta ↗</a></div><button className="outline-btn" onClick={() => window.open("https://developers.facebook.com/apps/", "_blank")}>Preparar conexão</button></section><section className="surface-card account-card"><h2>Conta</h2><p>{user.email}</p><button className="outline-btn" onClick={signout}>Sair da conta</button></section></div>}
