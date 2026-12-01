@@ -24,6 +24,7 @@ const navItems = [
   { id: "company-preview", label: "Minha empresa", icon: "▦" },
   { id: "companies-demo", label: "Gerenciar empresas", icon: "▥" },
   { id: "subscriptions-demo", label: "Assinaturas", icon: "▤" },
+  { id: "reports-demo", label: "Relatórios", icon: "▥" },
   { id: "settings", label: "Configurações", icon: "⚙" }
 ];
 
@@ -67,6 +68,7 @@ export default function Home() {
   const [companyDemoPlan, setCompanyDemoPlan] = useState("Todos");
   const [companyDemoStatus, setCompanyDemoStatus] = useState("Todos");
   const [subscriptionDemoFilter, setSubscriptionDemoFilter] = useState("Todas");
+  const [reportsDemoPeriod, setReportsDemoPeriod] = useState<"7" | "30">("7");
   const [agentName, setAgentName] = useState("Assistente VENDEON");
   const [agentGreeting, setAgentGreeting] = useState("Olá! Como posso ajudar você hoje?");
   const [agentTone, setAgentTone] = useState<"profissional" | "amigavel" | "objetivo">("profissional");
@@ -421,6 +423,16 @@ if (!session) {
           {name:"Grupo Solaris (exemplo)",plan:"Empresarial",price:"R$ 249,90",due:"20/11/2026",status:"Vencida"}
         ]).filter(item=>subscriptionDemoFilter==="Todas"||item.status===subscriptionDemoFilter).map(item=><article className="company-demo-item" key={item.name}><div className="company-demo-name"><strong>{item.name}</strong><span>Plano {item.plan} · {item.price}/mês · Vencimento ilustrativo: {item.due}</span></div><div className="company-demo-tags"><span>{item.status} · exemplo</span></div></article>)}{subscriptionDemoFilter!=="Todas" && !(["Em dia","Pendente","Vencida"].includes(subscriptionDemoFilter)) && <p>Nenhum registro de exemplo.</p>}</div></section>
         <section className="surface-card"><h2>O que falta para funcionar de verdade?</h2><p>Backup completo e restauração testada, isolamento de empresas, permissões administrativas, integração segura com provedor de pagamento e tratamento de cancelamentos e inadimplência.</p><div className="info-box">Esta tela não possui botões de cobrança ou alteração de assinaturas reais. Os vencimentos são datas fixas de exemplo, não informações atuais de clientes.</div></section>
+      </div>}
+
+      {tab === "reports-demo" && <div className="standard-page">
+        <div className="page-heading"><div><div className="eyebrow">RELATÓRIOS · DADOS FICTÍCIOS</div><h1>Relatórios</h1><p>Uma prévia de indicadores comerciais para empresas que usarem a VENDEON AI.</p></div></div>
+        <div className="info-box">Todos os números e gráficos desta página são fictícios, criados apenas para demonstrar a interface. Não representam vendas, mensagens, pagamentos ou clientes reais. Nenhum dado é consultado ou salvo no Supabase nesta área.</div>
+        <section className="surface-card"><h2>Período de exemplo</h2><div className="reports-period"><button type="button" className={reportsDemoPeriod==="7"?"connect-btn":"outline-btn"} onClick={()=>setReportsDemoPeriod("7")}>7 dias</button><button type="button" className={reportsDemoPeriod==="30"?"connect-btn":"outline-btn"} onClick={()=>setReportsDemoPeriod("30")}>30 dias</button></div>
+        <div className="company-demo-stats"><div><span>Atendimentos fictícios</span><strong>{reportsDemoPeriod==="7"?"42":"186"}</strong></div><div><span>Vendas fictícias</span><strong>{reportsDemoPeriod==="7"?"8":"35"}</strong></div><div><span>Assinaturas fictícias</span><strong>3</strong></div></div></section>
+        <section className="surface-card"><h2>Atendimentos por período</h2><p>Volume ilustrativo de conversas, sem conexão com o WhatsApp.</p><div className="reports-bars" role="img" aria-label={reportsDemoPeriod==="7"?"Gráfico fictício de atendimentos em sete dias":"Gráfico fictício de atendimentos em trinta dias"}>{(reportsDemoPeriod==="7"?[3,5,4,8,6,9,7]:[12,18,14,22,19,27,24]).map((v,i)=><div className="reports-bar-column" key={i}><span className="reports-bar-value">{v}</span><div className="reports-bar" style={{height:`${Math.max(10,v/30*100)}%`}}/><span className="reports-bar-label">{reportsDemoPeriod==="7"?["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"][i]:`S${i+1}`}</span></div>)}</div><p className="reports-chart-note">Valores ilustrativos. Os totais dos cartões são independentes dos valores do gráfico.</p></section>
+        <section className="surface-card"><h2>Vendas por canal · exemplo</h2><div className="reports-channel"><div><span>Atendimento humano</span><strong>{reportsDemoPeriod==="7"?"5":"23"}</strong></div><div className="reports-channel-track"><span style={{width:reportsDemoPeriod==="7"?"62.5%":"65.7%"}}/></div></div><div className="reports-channel"><div><span>Outros canais (fictícios)</span><strong>{reportsDemoPeriod==="7"?"3":"12"}</strong></div><div className="reports-channel-track"><span style={{width:reportsDemoPeriod==="7"?"37.5%":"34.3%"}}/></div></div><p className="reports-chart-note">Não indica que a IA tenha realizado vendas. As respostas automáticas continuam desativadas.</p></section>
+        <section className="surface-card"><h2>Para ativar relatórios reais no futuro</h2><p>Precisaremos do backup completo e restaurável, validação de isolamento por empresa, fontes confiáveis de eventos e regras de acesso. Nenhum desses requisitos foi dispensado.</p></section>
       </div>}
 
       {tab === "settings" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">CANAIS E PREFERÊNCIAS</div><h1>Configurações</h1><p>Gerencie as conexões do seu atendimento.</p></div></div><section className="surface-card integration-card"><div className="integration-logo">◉</div><div className="integration-copy"><span className="status-label"><i className="status-dot offline" /> Não conectado</span><h2>WhatsApp Business Platform</h2><p>Para receber e responder mensagens reais, será necessário conectar uma conta do WhatsApp Business pela plataforma oficial da Meta, configurar webhooks e credenciais seguras no servidor.</p><a className="text-link" href="https://developers.facebook.com/docs/whatsapp/cloud-api/" target="_blank" rel="noreferrer">Consultar documentação oficial da Meta ↗</a></div><button className="outline-btn" onClick={() => window.open("https://developers.facebook.com/apps/", "_blank")}>Preparar conexão</button></section><section className="surface-card account-card"><h2>Conta</h2><p>{user.email}</p><button className="outline-btn" onClick={signout}>Sair da conta</button></section></div>}
