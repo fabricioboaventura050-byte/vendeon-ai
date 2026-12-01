@@ -105,3 +105,14 @@
 .company-preview-head p{margin:0;color:#75887b}
 .company-preview-detail{margin:22px 0;overflow-wrap:anywhere}.company-preview-detail p{line-height:1.6}
 @media(max-width:760px){.company-fields{grid-template-columns:1fr}.company-fields .company-wide{grid-column:auto}}
+
+/* Identidade visual demonstrativa da empresa */
+.company-identity{margin-top:25px;border-top:1px solid var(--line);padding-top:22px}
+.company-identity h3{font-size:16px;margin:0 0 5px}
+.company-identity>p{color:#75887b;font-size:12px;line-height:1.6;margin:0 0 16px}
+.company-palette{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.company-color{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 12px;font:inherit;font-size:12px;color:#52675b;cursor:pointer}
+.company-color.active{border-color:#158653;box-shadow:0 0 0 2px #d7efe1}
+.company-color span{display:block;width:18px;height:18px;border-radius:50%;flex-shrink:0}
+.company-style-label{display:grid;gap:8px;font-size:12px;font-weight:700;color:#4e6256;max-width:300px}
+.company-style-label select{width:100%;border:1px solid var(--line);border-radius:10px;padding:13px;font:inherit;font-size:13px;background:#fff;color:var(--text)}
