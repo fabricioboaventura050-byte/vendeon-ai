@@ -47,6 +47,8 @@ export default function Home() {
   const [productName, setProductName] = useState("");
   const [productPrice, setProductPrice] = useState("");
   const [productDescription, setProductDescription] = useState("");
+  const [productSearch, setProductSearch] = useState("");
+  const [productDrafts, setProductDrafts] = useState<{ name: string; description: string; price: number }[]>([]);
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -211,20 +213,19 @@ if (!session) {
     setDraft("");
   }
 
-  async function addProduct(e: React.FormEvent) {
+  function addProduct(e: React.FormEvent) {
     e.preventDefault();
-    if (!supabase) return;
-    setBusy(true);
-    const { error } = await supabase.from("products").insert({
-      name: productName, description: productDescription || null, price: Number(productPrice) || 0, active: true
-    });
-    setBusy(false);
-    if (error) setMessage(error.message);
-    else {
-      setProductName(""); setProductPrice(""); setProductDescription("");
-      setMessage("Produto adicionado à sua base de conhecimento."); loadData();
+    const price = Number(productPrice);
+    if (!productName.trim() || !Number.isFinite(price) || price < 0) {
+      setMessage("Confira o nome e o preço do produto."); return;
     }
+    setProductDrafts(current => [...current, { name: productName.trim(), description: productDescription.trim(), price }]);
+    setProductName(""); setProductPrice(""); setProductDescription("");
+    setMessage("Rascunho criado apenas nesta sessão. Nenhum dado foi salvo no banco.");
   }
+
+  const filteredProducts = products.filter(p => `${p.name} ${p.description || ""}`.toLowerCase().includes(productSearch.toLowerCase()));
+  const filteredProductDrafts = productDrafts.filter(p => `${p.name} ${p.description}`.toLowerCase().includes(productSearch.toLowerCase()));
 
   if (loading) return <main className="auth-screen"><div className="auth-card">Carregando VENDEON AI...</div></main>;
 
@@ -326,7 +327,14 @@ if (!session) {
         <p className="dashboard-disclaimer">Cadastro, edição e exclusão serão implementados após validação das permissões por empresa e do backup restaurável.</p>
       </div>}
 
-      {tab === "knowledge" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">BASE DE CONHECIMENTO</div><h1>Produtos e respostas</h1><p>Cadastre informações para preparar o atendimento da IA.</p></div></div><section className="surface-card"><h2>Adicionar produto ou serviço</h2><form className="product-form" onSubmit={addProduct}><input required value={productName} onChange={e => setProductName(e.target.value)} placeholder="Nome do produto ou serviço" /><input type="number" min="0" step=".01" required value={productPrice} onChange={e => setProductPrice(e.target.value)} placeholder="Preço (R$)" /><input value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Descrição (opcional)" /><button className="connect-btn" disabled={busy}>Salvar informação</button></form><div className="table-wrap"><table><thead><tr><th>Produto</th><th>Descrição</th><th>Preço</th></tr></thead><tbody>{products.map(p => <tr key={p.id}><td><b>{p.name}</b></td><td>{p.description || "—"}</td><td>{Number(p.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td></tr>)}{products.length === 0 && <tr><td colSpan={3} className="empty-state">Nenhum produto cadastrado.</td></tr>}</tbody></table></div></section></div>}
+      {tab === "knowledge" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">CATÁLOGO E BASE DE RESPOSTAS</div><h1>Produtos e respostas</h1><p>Consulte o catálogo existente e prepare novos produtos sem alterar o banco de dados.</p></div></div>
+        <section className="surface-card"><h2>Pesquisar produtos</h2><input className="crm-search" aria-label="Pesquisar produtos" placeholder="Buscar por nome ou descrição" value={productSearch} onChange={e => setProductSearch(e.target.value)} /><div className="crm-summary"><span>{filteredProducts.length} cadastrados</span><span>{filteredProductDrafts.length} rascunhos nesta sessão</span></div></section>
+        <section className="surface-card"><h2>Preparar produto ou serviço</h2><p>Rascunho temporário: não é enviado ao Supabase e desaparece ao recarregar a página.</p><form className="product-form" onSubmit={addProduct}><input required value={productName} onChange={e => setProductName(e.target.value)} placeholder="Nome do produto ou serviço" /><input type="number" min="0" step=".01" required value={productPrice} onChange={e => setProductPrice(e.target.value)} placeholder="Preço (R$)" /><input value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Descrição (opcional)" /><button className="connect-btn" type="submit">Adicionar rascunho</button></form></section>
+        <section className="surface-card"><h2>Produtos cadastrados</h2><p>Consulta somente leitura aos produtos existentes.</p><div className="table-wrap"><table><thead><tr><th>Produto</th><th>Descrição</th><th>Preço</th></tr></thead><tbody>{filteredProducts.map(p => <tr key={p.id}><td><b>{p.name}</b></td><td>{p.description || "—"}</td><td>{Number(p.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td></tr>)}{filteredProducts.length === 0 && <tr><td colSpan={3} className="empty-state">Nenhum produto cadastrado encontrado.</td></tr>}</tbody></table></div></section>
+        <section className="surface-card"><h2>Rascunhos de produtos</h2><div className="product-drafts">{filteredProductDrafts.map((p, i) => <div className="product-draft" key={i}><div><b>{p.name}</b><p>{p.description || "Sem descrição"}</p></div><strong>{p.price.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</strong></div>)}{filteredProductDrafts.length === 0 && <p className="empty-state">Nenhum rascunho nesta sessão.</p>}</div></section>
+        <section className="surface-card"><h2>Respostas comerciais sugeridas</h2><p>Modelos para revisão humana. Não são enviados automaticamente.</p><div className="response-examples"><div><b>Saudação</b><p>Olá! Como podemos ajudar você hoje?</p></div><div><b>Preço e disponibilidade</b><p>Vou confirmar o preço e a disponibilidade com nossa equipe.</p></div><div><b>Atendimento humano</b><p>Claro! Vou encaminhar sua solicitação para um atendente.</p></div></div></section>
+        <p className="dashboard-disclaimer">IA desativada. Rascunhos não são persistidos; nenhuma informação foi gravada ou alterada no banco.</p>
+      </div>}
 
       {tab === "settings" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">CANAIS E PREFERÊNCIAS</div><h1>Configurações</h1><p>Gerencie as conexões do seu atendimento.</p></div></div><section className="surface-card integration-card"><div className="integration-logo">◉</div><div className="integration-copy"><span className="status-label"><i className="status-dot offline" /> Não conectado</span><h2>WhatsApp Business Platform</h2><p>Para receber e responder mensagens reais, será necessário conectar uma conta do WhatsApp Business pela plataforma oficial da Meta, configurar webhooks e credenciais seguras no servidor.</p><a className="text-link" href="https://developers.facebook.com/docs/whatsapp/cloud-api/" target="_blank" rel="noreferrer">Consultar documentação oficial da Meta ↗</a></div><button className="outline-btn" onClick={() => window.open("https://developers.facebook.com/apps/", "_blank")}>Preparar conexão</button></section><section className="surface-card account-card"><h2>Conta</h2><p>{user.email}</p><button className="outline-btn" onClick={signout}>Sair da conta</button></section></div>}
 
