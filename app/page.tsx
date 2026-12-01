@@ -52,6 +52,8 @@ export default function Home() {
   const [productDescription, setProductDescription] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const [selectedPlan, setSelectedPlan] = useState<"Inicial" | "Profissional" | "Empresarial">("Inicial");
+  const [demoPrices, setDemoPrices] = useState<Record<"Inicial" | "Profissional" | "Empresarial", string>>({Inicial:"59,90",Profissional:"129,90",Empresarial:"249,90"});
+  const [demoSubscriptionPreview, setDemoSubscriptionPreview] = useState(false);
   const [companyDraftName, setCompanyDraftName] = useState("");
   const [companyDraftSector, setCompanyDraftSector] = useState("Varejo");
   const [companyDraftDescription, setCompanyDraftDescription] = useState("");
@@ -361,15 +363,15 @@ if (!session) {
         <p className="dashboard-disclaimer">IA desativada. Rascunhos não são persistidos; nenhuma informação foi gravada ou alterada no banco.</p>
       </div>}
 
-      {tab === "plans" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">PREPARAÇÃO COMERCIAL</div><h1>Planos e assinaturas</h1><p>Compare modelos de planos para oferecer a VENDEON AI a outras empresas.</p></div></div>
-        <div className="info-box">Esta é uma demonstração de planos. Não há preços definidos, assinatura ativa, cobrança, checkout ou mudança de permissões. O plano exibido no cabeçalho não é alterado por esta seleção.</div>
+      {tab === "plans" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">PREPARAÇÃO COMERCIAL</div><h1>Planos e assinaturas</h1><p>Defina valores ilustrativos e simule como um cliente veria a escolha do plano.</p></div></div>
+        <div className="info-box">Demonstração sem cobranças. Os valores abaixo são sugestões editáveis, não preços oficiais. Não há checkout, assinatura ativa ou alteração de permissões. Nenhuma informação é salva no banco de dados.</div>
         <div className="plans-grid">{([
           { name: "Inicial" as const, subtitle: "Para começar", features: ["Painel e caixa de entrada", "Consulta de contatos", "Catálogo de produtos"] },
           { name: "Profissional" as const, subtitle: "Para equipes em crescimento", features: ["Recursos do Inicial", "Preparação de automações", "Gestão de equipe (planejada)"] },
           { name: "Empresarial" as const, subtitle: "Para operações maiores", features: ["Recursos do Profissional", "Múltiplos atendentes (planejado)", "Relatórios avançados (planejados)"] }
-        ]).map(plan => <section className={`surface-card plan-card ${selectedPlan === plan.name ? "plan-selected" : ""}`} key={plan.name}><span className="eyebrow">MODELO DE PLANO</span><h2>{plan.name}</h2><p>{plan.subtitle}</p><strong>Preço a definir</strong><ul>{plan.features.map(feature => <li key={feature}>{feature}</li>)}</ul><button type="button" className={selectedPlan === plan.name ? "connect-btn" : "outline-btn"} onClick={() => setSelectedPlan(plan.name)}>{selectedPlan === plan.name ? "Selecionado na prévia" : "Selecionar para comparar"}</button></section>)}</div>
-        <section className="surface-card"><h2>Prévia da seleção</h2><p><b>Plano escolhido para simulação:</b> {selectedPlan}</p><p>Esta escolha só existe nesta sessão e não altera sua conta ou os recursos disponíveis.</p></section>
-        <section className="surface-card"><h2>Antes de vender assinaturas</h2><p>Será necessário definir preços e limites, implementar isolamento entre empresas, permissões, cobrança segura e cancelamento. A publicação dependerá do backup restaurável e de testes de segurança.</p></section>
+        ]).map(plan => <section className={`surface-card plan-card ${selectedPlan === plan.name ? "plan-selected" : ""}`} key={plan.name}><span className="eyebrow">MODELO DE PLANO · VALOR SUGERIDO</span><h2>{plan.name}</h2><p>{plan.subtitle}</p><label className="demo-price-label">Preço mensal de exemplo (R$)<input inputMode="decimal" maxLength={10} value={demoPrices[plan.name]} onChange={e => {setDemoPrices(old=>({...old,[plan.name]:e.target.value.replace(/[^0-9,.]/g,"")}));setDemoSubscriptionPreview(false);}} aria-label={`Preço mensal de exemplo do plano ${plan.name}`}/></label><ul>{plan.features.map(feature => <li key={feature}>{feature}</li>)}</ul><button type="button" className={selectedPlan === plan.name ? "connect-btn" : "outline-btn"} onClick={() => {setSelectedPlan(plan.name);setDemoSubscriptionPreview(false);}}>{selectedPlan === plan.name ? "Selecionado na prévia" : "Selecionar para comparar"}</button></section>)}</div>
+        <section className="surface-card"><h2>Simulação de contratação</h2><p>Plano selecionado: <b>{selectedPlan}</b></p><p>Valor mensal ilustrativo: <b>R$ {demoPrices[selectedPlan] || "não informado"}</b></p><button type="button" className="connect-btn" onClick={() => setDemoSubscriptionPreview(true)}>Simular contratação</button>{demoSubscriptionPreview && <div className="demo-subscription-result" role="status"><strong>Simulação concluída</strong><p>Exemplo de escolha: plano {selectedPlan}, R$ {demoPrices[selectedPlan] || "não informado"} por mês.</p><p>Nenhuma assinatura foi criada e nenhum pagamento foi realizado. Este botão não contrata serviços.</p></div>}</section>
+        <section className="surface-card"><h2>Antes de vender assinaturas reais</h2><p>Precisamos confirmar os preços e limites comerciais, concluir o backup restaurável, validar o isolamento entre empresas e implementar permissões, cobrança segura e cancelamento. Automações e WhatsApp continuam sujeitos a testes reais.</p></section>
       </div>}
 
       {tab === "company-preview" && <div className="standard-page">
