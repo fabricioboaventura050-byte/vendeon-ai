@@ -91,3 +91,17 @@
 .plan-card ul{padding-left:18px;line-height:1.9;color:#56685c;font-size:12px;flex:1}
 .plan-card button{width:100%;min-height:42px}
 @media(max-width:1000px){.plans-grid{grid-template-columns:1fr}}
+
+/* Cadastro demonstrativo de empresas, sem persistência */
+.company-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+.company-fields label{display:grid;gap:8px;font-size:12px;font-weight:700;color:#4e6256}
+.company-fields .company-wide{grid-column:1/-1}
+.company-fields input,.company-fields select,.company-fields textarea{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:13px;font:inherit;font-size:13px;color:var(--text);background:#fff}
+.company-fields textarea{resize:vertical;line-height:1.6}
+.company-fields input:focus,.company-fields select:focus,.company-fields textarea:focus{outline:2px solid #9fd4b5;outline-offset:1px}
+.company-preview-head{display:flex;align-items:center;gap:16px}
+.company-preview-icon{display:grid;place-items:center;flex-shrink:0;width:60px;height:60px;border-radius:15px;background:#158653;color:white;font-size:27px;font-weight:800}
+.company-preview-head h2{margin:4px 0;font-size:22px;overflow-wrap:anywhere}
+.company-preview-head p{margin:0;color:#75887b}
+.company-preview-detail{margin:22px 0;overflow-wrap:anywhere}.company-preview-detail p{line-height:1.6}
+@media(max-width:760px){.company-fields{grid-template-columns:1fr}.company-fields .company-wide{grid-column:auto}}
