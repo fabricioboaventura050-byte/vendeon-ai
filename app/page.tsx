@@ -20,6 +20,7 @@ const navItems = [
   { id: "automation", label: "Automações", icon: "✧" },
   { id: "contacts", label: "Contatos", icon: "♙" },
   { id: "knowledge", label: "Produtos e respostas", icon: "▣" },
+  { id: "plans", label: "Planos", icon: "◇" },
   { id: "settings", label: "Configurações", icon: "⚙" }
 ];
 
@@ -48,6 +49,7 @@ export default function Home() {
   const [productPrice, setProductPrice] = useState("");
   const [productDescription, setProductDescription] = useState("");
   const [productSearch, setProductSearch] = useState("");
+  const [selectedPlan, setSelectedPlan] = useState<"Inicial" | "Profissional" | "Empresarial">("Inicial");
   const [agentName, setAgentName] = useState("Assistente VENDEON");
   const [agentGreeting, setAgentGreeting] = useState("Olá! Como posso ajudar você hoje?");
   const [agentTone, setAgentTone] = useState<"profissional" | "amigavel" | "objetivo">("profissional");
@@ -344,6 +346,17 @@ if (!session) {
         <section className="surface-card"><h2>Rascunhos de produtos</h2><div className="product-drafts">{filteredProductDrafts.map((p, i) => <div className="product-draft" key={i}><div><b>{p.name}</b><p>{p.description || "Sem descrição"}</p></div><strong>{p.price.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</strong></div>)}{filteredProductDrafts.length === 0 && <p className="empty-state">Nenhum rascunho nesta sessão.</p>}</div></section>
         <section className="surface-card"><h2>Respostas comerciais sugeridas</h2><p>Modelos para revisão humana. Não são enviados automaticamente.</p><div className="response-examples"><div><b>Saudação</b><p>Olá! Como podemos ajudar você hoje?</p></div><div><b>Preço e disponibilidade</b><p>Vou confirmar o preço e a disponibilidade com nossa equipe.</p></div><div><b>Atendimento humano</b><p>Claro! Vou encaminhar sua solicitação para um atendente.</p></div></div></section>
         <p className="dashboard-disclaimer">IA desativada. Rascunhos não são persistidos; nenhuma informação foi gravada ou alterada no banco.</p>
+      </div>}
+
+      {tab === "plans" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">PREPARAÇÃO COMERCIAL</div><h1>Planos e assinaturas</h1><p>Compare modelos de planos para oferecer a VENDEON AI a outras empresas.</p></div></div>
+        <div className="info-box">Esta é uma demonstração de planos. Não há preços definidos, assinatura ativa, cobrança, checkout ou mudança de permissões. O plano exibido no cabeçalho não é alterado por esta seleção.</div>
+        <div className="plans-grid">{([
+          { name: "Inicial" as const, subtitle: "Para começar", features: ["Painel e caixa de entrada", "Consulta de contatos", "Catálogo de produtos"] },
+          { name: "Profissional" as const, subtitle: "Para equipes em crescimento", features: ["Recursos do Inicial", "Preparação de automações", "Gestão de equipe (planejada)"] },
+          { name: "Empresarial" as const, subtitle: "Para operações maiores", features: ["Recursos do Profissional", "Múltiplos atendentes (planejado)", "Relatórios avançados (planejados)"] }
+        ]).map(plan => <section className={`surface-card plan-card ${selectedPlan === plan.name ? "plan-selected" : ""}`} key={plan.name}><span className="eyebrow">MODELO DE PLANO</span><h2>{plan.name}</h2><p>{plan.subtitle}</p><strong>Preço a definir</strong><ul>{plan.features.map(feature => <li key={feature}>{feature}</li>)}</ul><button type="button" className={selectedPlan === plan.name ? "connect-btn" : "outline-btn"} onClick={() => setSelectedPlan(plan.name)}>{selectedPlan === plan.name ? "Selecionado na prévia" : "Selecionar para comparar"}</button></section>)}</div>
+        <section className="surface-card"><h2>Prévia da seleção</h2><p><b>Plano escolhido para simulação:</b> {selectedPlan}</p><p>Esta escolha só existe nesta sessão e não altera sua conta ou os recursos disponíveis.</p></section>
+        <section className="surface-card"><h2>Antes de vender assinaturas</h2><p>Será necessário definir preços e limites, implementar isolamento entre empresas, permissões, cobrança segura e cancelamento. A publicação dependerá do backup restaurável e de testes de segurança.</p></section>
       </div>}
 
       {tab === "settings" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">CANAIS E PREFERÊNCIAS</div><h1>Configurações</h1><p>Gerencie as conexões do seu atendimento.</p></div></div><section className="surface-card integration-card"><div className="integration-logo">◉</div><div className="integration-copy"><span className="status-label"><i className="status-dot offline" /> Não conectado</span><h2>WhatsApp Business Platform</h2><p>Para receber e responder mensagens reais, será necessário conectar uma conta do WhatsApp Business pela plataforma oficial da Meta, configurar webhooks e credenciais seguras no servidor.</p><a className="text-link" href="https://developers.facebook.com/docs/whatsapp/cloud-api/" target="_blank" rel="noreferrer">Consultar documentação oficial da Meta ↗</a></div><button className="outline-btn" onClick={() => window.open("https://developers.facebook.com/apps/", "_blank")}>Preparar conexão</button></section><section className="surface-card account-card"><h2>Conta</h2><p>{user.email}</p><button className="outline-btn" onClick={signout}>Sair da conta</button></section></div>}
