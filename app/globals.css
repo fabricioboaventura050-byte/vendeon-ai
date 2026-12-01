@@ -59,3 +59,12 @@
 .crm-conversation b{font-size:12px;overflow-wrap:anywhere}
 .crm-conversation small{font-size:11px;color:var(--muted)}
 @media(max-width:760px){.crm-conversation{flex-wrap:wrap}.crm-conversation .outline-btn{margin-left:auto}}
+
+/* Catálogo e modelos de resposta em modo seguro */
+.product-drafts,.response-examples{display:grid;gap:10px;margin-top:14px}
+.product-draft,.response-examples>div{padding:14px;border:1px solid var(--line);border-radius:10px;background:#fbfdfb}
+.product-draft{display:flex;justify-content:space-between;align-items:start;gap:12px}
+.product-draft b,.response-examples b{font-size:12px}
+.product-draft p,.response-examples p{font-size:11px;color:var(--muted);line-height:1.6;margin:6px 0 0}
+.product-draft strong{color:#116b42;font-size:12px;white-space:nowrap}
+@media(max-width:760px){.product-draft{flex-wrap:wrap}}
