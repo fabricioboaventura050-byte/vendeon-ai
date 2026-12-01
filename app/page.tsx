@@ -23,6 +23,7 @@ const navItems = [
   { id: "plans", label: "Planos", icon: "◇" },
   { id: "company-preview", label: "Minha empresa", icon: "▦" },
   { id: "companies-demo", label: "Gerenciar empresas", icon: "▥" },
+  { id: "subscriptions-demo", label: "Assinaturas", icon: "▤" },
   { id: "settings", label: "Configurações", icon: "⚙" }
 ];
 
@@ -65,6 +66,7 @@ export default function Home() {
   const [companyDemoSearch, setCompanyDemoSearch] = useState("");
   const [companyDemoPlan, setCompanyDemoPlan] = useState("Todos");
   const [companyDemoStatus, setCompanyDemoStatus] = useState("Todos");
+  const [subscriptionDemoFilter, setSubscriptionDemoFilter] = useState("Todas");
   const [agentName, setAgentName] = useState("Assistente VENDEON");
   const [agentGreeting, setAgentGreeting] = useState("Olá! Como posso ajudar você hoje?");
   const [agentTone, setAgentTone] = useState<"profissional" | "amigavel" | "objetivo">("profissional");
@@ -406,6 +408,19 @@ if (!session) {
           {name:"Grupo Solaris (exemplo)",plan:"Empresarial",status:"Planejado"}
         ]).some(item=>(companyDemoPlan==="Todos"||item.plan===companyDemoPlan)&&(companyDemoStatus==="Todos"||item.status===companyDemoStatus)&&item.name.toLocaleLowerCase("pt-BR").includes(companyDemoSearch.toLocaleLowerCase("pt-BR").trim()))&&<p className="company-demo-empty">Nenhuma empresa de exemplo corresponde aos filtros.</p>}</div>
         </section><section className="surface-card"><h2>Próximas etapas para uso real</h2><p>Antes de cadastrar clientes reais, precisamos concluir o backup restaurável, validar o isolamento de dados entre empresas, definir permissões de administradores e testar os fluxos de assinatura e pagamento.</p><div className="info-box">Esta página é somente leitura e não oferece cadastro, alteração de planos, cobrança ou acesso a dados de clientes.</div></section>
+      </div>}
+
+      {tab === "subscriptions-demo" && <div className="standard-page">
+        <div className="page-heading"><div><div className="eyebrow">ASSINATURAS · DEMONSTRAÇÃO</div><h1>Gestão de assinaturas</h1><p>Visualize como poderá acompanhar os planos e vencimentos das empresas clientes.</p></div></div>
+        <div className="info-box">Dados inteiramente fictícios para demonstração. Nenhuma assinatura foi criada, nenhum pagamento foi processado e esta tela não consulta nem grava informações de cobrança.</div>
+        <section className="surface-card"><h2>Resumo de exemplo</h2><div className="company-demo-stats"><div><span>Assinaturas fictícias</span><strong>3</strong></div><div><span>Em dia (simulação)</span><strong>1</strong></div><div><span>Pendentes ou vencidas (simulação)</span><strong>2</strong></div></div>
+        <label className="company-style-label">Filtrar situação<select value={subscriptionDemoFilter} onChange={e=>setSubscriptionDemoFilter(e.target.value)}><option>Todas</option><option>Em dia</option><option>Pendente</option><option>Vencida</option></select></label>
+        <div className="company-demo-list" style={{marginTop:20}}>{([
+          {name:"Loja Horizonte (exemplo)",plan:"Inicial",price:"R$ 59,90",due:"10/12/2026",status:"Em dia"},
+          {name:"Estúdio Aurora (exemplo)",plan:"Profissional",price:"R$ 129,90",due:"15/12/2026",status:"Pendente"},
+          {name:"Grupo Solaris (exemplo)",plan:"Empresarial",price:"R$ 249,90",due:"20/11/2026",status:"Vencida"}
+        ]).filter(item=>subscriptionDemoFilter==="Todas"||item.status===subscriptionDemoFilter).map(item=><article className="company-demo-item" key={item.name}><div className="company-demo-name"><strong>{item.name}</strong><span>Plano {item.plan} · {item.price}/mês · Vencimento ilustrativo: {item.due}</span></div><div className="company-demo-tags"><span>{item.status} · exemplo</span></div></article>)}{subscriptionDemoFilter!=="Todas" && !(["Em dia","Pendente","Vencida"].includes(subscriptionDemoFilter)) && <p>Nenhum registro de exemplo.</p>}</div></section>
+        <section className="surface-card"><h2>O que falta para funcionar de verdade?</h2><p>Backup completo e restauração testada, isolamento de empresas, permissões administrativas, integração segura com provedor de pagamento e tratamento de cancelamentos e inadimplência.</p><div className="info-box">Esta tela não possui botões de cobrança ou alteração de assinaturas reais. Os vencimentos são datas fixas de exemplo, não informações atuais de clientes.</div></section>
       </div>}
 
       {tab === "settings" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">CANAIS E PREFERÊNCIAS</div><h1>Configurações</h1><p>Gerencie as conexões do seu atendimento.</p></div></div><section className="surface-card integration-card"><div className="integration-logo">◉</div><div className="integration-copy"><span className="status-label"><i className="status-dot offline" /> Não conectado</span><h2>WhatsApp Business Platform</h2><p>Para receber e responder mensagens reais, será necessário conectar uma conta do WhatsApp Business pela plataforma oficial da Meta, configurar webhooks e credenciais seguras no servidor.</p><a className="text-link" href="https://developers.facebook.com/docs/whatsapp/cloud-api/" target="_blank" rel="noreferrer">Consultar documentação oficial da Meta ↗</a></div><button className="outline-btn" onClick={() => window.open("https://developers.facebook.com/apps/", "_blank")}>Preparar conexão</button></section><section className="surface-card account-card"><h2>Conta</h2><p>{user.email}</p><button className="outline-btn" onClick={signout}>Sair da conta</button></section></div>}
