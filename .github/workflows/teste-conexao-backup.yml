@@ -65,3 +65,30 @@ jobs:
             fi
           fi
           rm -f probe-error.log
+      - name: Inventory schema coverage without reading customer rows
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Aggregated metadata only: no customer data, table names, or secrets printed.
+          result="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "
+            BEGIN READ ONLY;
+            SELECT n.nspname || '|' || count(*) || '|' ||
+                   count(*) FILTER (WHERE c.relrowsecurity) || '|' ||
+                   count(*) FILTER (WHERE has_table_privilege(current_user,c.oid,'SELECT'))
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid=c.relnamespace
+            WHERE c.relkind IN ('r','p') AND n.nspname IN ('public','auth','storage','realtime')
+            GROUP BY n.nspname ORDER BY n.nspname;
+            COMMIT;
+          " | grep -E '^(public|auth|storage|realtime)\\|[0-9]+\\|[0-9]+\\|[0-9]+$')"
+          if [[ -z "$result" ]]; then
+            echo "::error::Metadata inventory returned no rows."
+            exit 1
+          fi
+          while IFS='|' read -r schema total rls selectable; do
+            echo "::notice::INVENTORY $schema: tables=$total rls=$rls select_privilege=$selectable"
+            if [[ "$selectable" != "$total" ]]; then
+              echo "::warning::Missing SELECT privileges in $schema; complete dump not yet possible."
+            fi
+          done <<< "$result"
+          echo "::notice::Metadata-only readiness inventory completed; no customer rows exported."
