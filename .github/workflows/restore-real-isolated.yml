@@ -60,7 +60,7 @@ jobs:
             pg_restore --list >/dev/null
           set +e
           gpg --quiet --batch --yes --pinentry-mode loopback --passphrase-fd 3 --decrypt "$RUNNER_TEMP/encrypted/database.dump.gpg" 3<<<"$GPG_PASSPHRASE" |
-            pg_restore --exit-on-error --no-owner --no-acl --dbname=restore_validation --verbose=false > /dev/null 2>"$RUNNER_TEMP/restore-errors"
+            pg_restore --exit-on-error --no-owner --no-acl --dbname=restore_validation > /dev/null 2>"$RUNNER_TEMP/restore-errors"
           status=$?
           set -e
           if [[ "$status" -ne 0 ]]; then
