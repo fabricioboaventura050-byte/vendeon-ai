@@ -1,0 +1,45 @@
+# Manual connection test only. No dumps, schema changes, or deployments.
+name: Teste seguro - conexao backup PostgreSQL
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  connection-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PGHOST: ${{ secrets.BACKUP_PGHOST }}
+      PGPORT: ${{ secrets.BACKUP_PGPORT }}
+      PGDATABASE: ${{ secrets.BACKUP_PGDATABASE }}
+      PGUSER: vendeon_backup_reader
+      PGPASSWORD: ${{ secrets.BACKUP_READER_PASSWORD }}
+      PGSSLMODE: require
+      PGCONNECT_TIMEOUT: '10'
+    steps:
+      - name: Validate secret presence without printing values
+        shell: bash
+        run: |
+          set -euo pipefail
+          for var in PGHOST PGPORT PGDATABASE PGPASSWORD; do
+            if [[ -z "${!var:-}" ]]; then
+              echo "::error::Required configuration missing: $var"
+              exit 1
+            fi
+          done
+      - name: Install PostgreSQL client
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+      - name: Verify login and read-only role attributes
+        shell: bash
+        run: |
+          set -euo pipefail
+          result="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "BEGIN READ ONLY; SELECT CASE WHEN current_user = 'vendeon_backup_reader' AND pg_has_role(current_user, 'pg_read_all_data', 'MEMBER') AND NOT pg_has_role(current_user, 'pg_write_all_data', 'MEMBER') AND NOT (SELECT rolbypassrls OR rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication FROM pg_roles WHERE rolname=current_user) THEN 'PASS' ELSE 'FAIL' END; COMMIT;" | grep -E '^(PASS|FAIL)$' | tail -n 1)"
+          if [[ "$result" != PASS ]]; then
+            echo "::error::Connection succeeded but backup role privilege checks failed"
+            exit 1
+          fi
+          echo "::notice::PASS: PostgreSQL authentication and role permission checks succeeded. No data exported. RLS may prevent a complete dump."
