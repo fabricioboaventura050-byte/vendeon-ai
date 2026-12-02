@@ -92,3 +92,19 @@ jobs:
             fi
           done <<< "$result"
           echo "::notice::Metadata-only readiness inventory completed; no customer rows exported."
+      - name: Verify backup encryption key without revealing it
+        shell: bash
+        env:
+          BACKUP_GPG_PASSPHRASE: ${{ secrets.BACKUP_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${BACKUP_GPG_PASSPHRASE:-}" ]]; then
+            echo "::error::Backup encryption key is missing"
+            exit 1
+          fi
+          umask 077
+          printf 'VENDEON-BACKUP-KEY-TEST' | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output="$RUNNER_TEMP/key-check.gpg" 3<<<"$BACKUP_GPG_PASSPHRASE"
+          result="$(gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --decrypt "$RUNNER_TEMP/key-check.gpg" 3<<<"$BACKUP_GPG_PASSPHRASE" 2>/dev/null)"
+          rm -f "$RUNNER_TEMP/key-check.gpg"
+          test "$result" = 'VENDEON-BACKUP-KEY-TEST'
+          echo "::notice::Encryption secret available; AES256 encryption/decryption verified on synthetic text only."
