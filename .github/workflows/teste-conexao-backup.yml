@@ -1,4 +1,4 @@
-# Manual connection test only. No dumps, schema changes, or deployments.
+# Isolated connection and RLS probe. No saved data, schema changes, or deployments.
 name: Teste seguro - conexao backup PostgreSQL
 on:
   workflow_dispatch:
@@ -48,3 +48,20 @@ jobs:
             exit 1
           fi
           echo "::notice::PASS: PostgreSQL authentication and role permission checks succeeded. No data exported. RLS may prevent a complete dump."
+      - name: Probe data export against RLS without retaining rows
+        shell: bash
+        run: |
+          set -euo pipefail
+          # pg_dump streams rows directly to /dev/null: no file, artifact, or log of data.
+          # The default pg_dump mode refuses to silently skip rows protected by RLS.
+          if pg_dump --data-only --no-owner --no-privileges --table=public.leads --file=/dev/null > /dev/null 2> probe-error.log; then
+            echo "::notice::PROBE_OK: pg_dump can read public.leads with current role; output discarded."
+          else
+            if grep -Eiq 'row.level security|row security|query would be affected by row-level security' probe-error.log; then
+              echo "::warning::RLS_BLOCKED: pg_dump cannot export public.leads without RLS bypass. No data retained."
+            else
+              echo "::error::EXPORT_PROBE_FAILED: pg_dump could not export public.leads. Error details withheld to avoid leaking connection metadata."
+              exit 1
+            fi
+          fi
+          rm -f probe-error.log
