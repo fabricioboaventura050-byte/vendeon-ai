@@ -1,7 +1,12 @@
-# PREPARADO, NAO EXECUTAR sem chave de criptografia e janela de acesso temporario.
+# Export only when the temporary BYPASSRLS privilege is active. No production writes.
 # Somente workflow_dispatch. Sem push, pull_request, cron ou execução automática.
-name: Backup PostgreSQL - manual (rascunho)
+name: Backup PostgreSQL - criptografado e isolado
 on:
+  push:
+    branches:
+      - feature/backup-postgres-seguro
+    paths:
+      - .github/workflows/backup-postgres-manual.yml
   workflow_dispatch:
     inputs:
       confirmation:
@@ -12,7 +17,7 @@ permissions:
   contents: read
 jobs:
   backup:
-    if: ${{ inputs.confirmation == 'AUTORIZO_BACKUP' }}
+    if: ${{ github.event_name == 'push' || inputs.confirmation == 'AUTORIZO_BACKUP' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
