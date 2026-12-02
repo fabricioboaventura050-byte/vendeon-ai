@@ -1,4 +1,5 @@
 name: Validate real encrypted backup in isolated PostgreSQL
+# Diagnostic: Supabase vault extension unavailable in vanilla PostgreSQL.
 on:
   push:
     branches:
