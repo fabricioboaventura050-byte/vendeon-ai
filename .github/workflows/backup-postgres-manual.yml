@@ -56,13 +56,12 @@ jobs:
           pg_dump --format=custom --no-owner --no-acl |
             gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output="$RUNNER_TEMP/vendeon-backup/database.dump.gpg" 3<<<"$GPG_PASSPHRASE"
           test -s "$RUNNER_TEMP/vendeon-backup/database.dump.gpg"
-      - name: Validate encrypted dump can be decrypted and parsed
+      - name: Validate encrypted archive without writing plaintext to disk
         shell: bash
         run: |
           set -euo pipefail
-          umask 077
           gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --decrypt "$RUNNER_TEMP/vendeon-backup/database.dump.gpg" 3<<<"$GPG_PASSPHRASE" | pg_restore --list > /dev/null
-          echo "::notice::Encrypted artifact decrypted and pg_restore parsed its catalog. This is NOT a restoration test."
+          echo "::notice::Encrypted archive can be decrypted and its catalog parsed. Real restoration remains untested."
       - name: Upload encrypted backup only
         uses: actions/upload-artifact@v4
         with:
