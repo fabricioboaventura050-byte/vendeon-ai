@@ -1,4 +1,4 @@
-# RASCUNHO: NÃO EXECUTAR até revisão e autorização específica.
+# PREPARADO, NAO EXECUTAR sem chave de criptografia e janela de acesso temporario.
 # Somente workflow_dispatch. Sem push, pull_request, cron ou execução automática.
 name: Backup PostgreSQL - manual (rascunho)
 on:
@@ -18,17 +18,17 @@ jobs:
     env:
       PGHOST: ${{ secrets.BACKUP_PGHOST }}
       PGPORT: ${{ secrets.BACKUP_PGPORT }}
-      PGUSER: ${{ secrets.BACKUP_PGUSER }}
-      PGPASSWORD: ${{ secrets.BACKUP_PGPASSWORD }}
+      PGUSER: vendeon_backup_reader.sxubtpgixvfquvaededs
+      PGPASSWORD: ${{ secrets.BACKUP_READER_PASSWORD }}
       PGDATABASE: ${{ secrets.BACKUP_PGDATABASE }}
-      PGSSLMODE: verify-full
+      PGSSLMODE: require
       GPG_PASSPHRASE: ${{ secrets.BACKUP_GPG_PASSPHRASE }}
     steps:
       - name: Validate required secrets
         shell: bash
         run: |
           set -euo pipefail
-          for name in PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE GPG_PASSPHRASE; do
+          for name in PGHOST PGPORT PGPASSWORD PGDATABASE GPG_PASSPHRASE; do
             if [[ -z "${!name:-}" ]]; then echo "::error::Missing secret: $name"; exit 1; fi
           done
       - name: Install PostgreSQL 17 client
@@ -38,26 +38,30 @@ jobs:
           sudo apt-get install -y -qq postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -qq postgresql-client-17
-      - name: Export and encrypt without plaintext artifact upload
+      - name: Confirm temporary export permission
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT rolbypassrls FROM pg_roles WHERE rolname=current_user")" = t || {
+            echo "::error::Temporary BYPASSRLS is not active. Refusing incomplete backup."
+            exit 1
+          }
+      - name: Stream export directly into AES256 encryption
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           mkdir -p "$RUNNER_TEMP/vendeon-backup"
-          pg_dump --version
-          pg_dump --format=custom --no-owner --no-acl --file="$RUNNER_TEMP/vendeon-backup/database.dump"
-          printf '%s' "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output="$RUNNER_TEMP/vendeon-backup/database.dump.gpg" "$RUNNER_TEMP/vendeon-backup/database.dump"
-          rm -f "$RUNNER_TEMP/vendeon-backup/database.dump"
-          gpg --list-packets "$RUNNER_TEMP/vendeon-backup/database.dump.gpg" >/dev/null
+          # Never write a plaintext dump to disk or an artifact.
+          pg_dump --format=custom --no-owner --no-acl |
+            gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output="$RUNNER_TEMP/vendeon-backup/database.dump.gpg" 3<<<"$GPG_PASSPHRASE"
+          test -s "$RUNNER_TEMP/vendeon-backup/database.dump.gpg"
       - name: Validate encrypted dump can be decrypted and parsed
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          verify_dump="$RUNNER_TEMP/vendeon-backup/verify.dump"
-          trap 'rm -f "$verify_dump"' EXIT
-          printf '%s' "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --decrypt --output "$verify_dump" "$RUNNER_TEMP/vendeon-backup/database.dump.gpg"
-          pg_restore --list "$verify_dump" > /dev/null
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --decrypt "$RUNNER_TEMP/vendeon-backup/database.dump.gpg" 3<<<"$GPG_PASSPHRASE" | pg_restore --list > /dev/null
           echo "::notice::Encrypted artifact decrypted and pg_restore parsed its catalog. This is NOT a restoration test."
       - name: Upload encrypted backup only
         uses: actions/upload-artifact@v4
