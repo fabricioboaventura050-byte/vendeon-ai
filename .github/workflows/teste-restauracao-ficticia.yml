@@ -1,0 +1,48 @@
+# Teste isolado com dados fictícios. Não usa Secrets nem Supabase.
+# Somente execução manual após revisão; não é prova de restauração de produção.
+name: Teste de restauração fictícia (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: tester
+          POSTGRES_PASSWORD: ficticio_apenas_teste
+          POSTGRES_DB: origem_teste
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tester -d origem_teste"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: tester
+      PGPASSWORD: ficticio_apenas_teste
+      PGSSLMODE: disable
+    steps:
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+      - name: Create synthetic data and backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -d origem_teste -v ON_ERROR_STOP=1 -c 'CREATE TABLE exemplo (id integer PRIMARY KEY, nome text NOT NULL);'
+          psql -d origem_teste -v ON_ERROR_STOP=1 -c "INSERT INTO exemplo VALUES (1, 'registro ficticio'), (2, 'outro registro ficticio');"
+          pg_dump -d origem_teste -Fc -f "$RUNNER_TEMP/exemplo.dump"
+          createdb destino_teste
+          pg_restore --exit-on-error --no-owner --no-acl -d destino_teste "$RUNNER_TEMP/exemplo.dump"
+          count=$(psql -d destino_teste -At -c 'SELECT count(*) FROM exemplo')
+          test "$count" = "2"
+          echo "::notice::Restauracao de dados ficticios em banco isolado aprovada; nao valida backup Supabase."
