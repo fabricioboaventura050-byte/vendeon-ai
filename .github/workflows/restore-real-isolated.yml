@@ -1,0 +1,70 @@
+name: Validate real encrypted backup in isolated PostgreSQL
+on:
+  push:
+    branches:
+      - feature/backup-postgres-seguro
+    paths:
+      - .github/workflows/restore-real-isolated.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: restore_tester
+          POSTGRES_PASSWORD: temporary_synthetic_local_only
+          POSTGRES_DB: restore_validation
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restore_tester -d restore_validation"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: restore_tester
+      PGPASSWORD: temporary_synthetic_local_only
+      PGDATABASE: restore_validation
+      PGSSLMODE: disable
+      GPG_PASSPHRASE: ${{ secrets.BACKUP_GPG_PASSPHRASE }}
+    steps:
+      - name: Retrieve existing encrypted backup from trusted run
+        uses: actions/download-artifact@v4
+        with:
+          name: vendeon-postgres-encrypted
+          run-id: 46995736743
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/encrypted
+      - name: Install PostgreSQL 17 client
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 || sudo apt-get install -y -qq postgresql-client
+      - name: Validate archive and attempt isolated restore
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GPG_PASSPHRASE"
+          test -s "$RUNNER_TEMP/encrypted/database.dump.gpg"
+          umask 077
+          # Never save decrypted customer data or emit SQL/data in logs.
+          gpg --quiet --batch --yes --pinentry-mode loopback --passphrase-fd 3 --decrypt "$RUNNER_TEMP/encrypted/database.dump.gpg" 3<<<"$GPG_PASSPHRASE" |
+            pg_restore --list >/dev/null
+          set +e
+          gpg --quiet --batch --yes --pinentry-mode loopback --passphrase-fd 3 --decrypt "$RUNNER_TEMP/encrypted/database.dump.gpg" 3<<<"$GPG_PASSPHRASE" |
+            pg_restore --exit-on-error --no-owner --no-acl --dbname=restore_validation --verbose=false > /dev/null 2>"$RUNNER_TEMP/restore-errors"
+          status=$?
+          set -e
+          if [[ "$status" -ne 0 ]]; then
+            echo "::warning::Real archive cannot yet restore into vanilla PostgreSQL 17. Supabase-specific roles/extensions/schema may be required. Error details intentionally withheld."
+            exit 1
+          fi
+          echo "::notice::Real archive restored into isolated PostgreSQL 17. Further table counts and Supabase-specific functionality validation required."
