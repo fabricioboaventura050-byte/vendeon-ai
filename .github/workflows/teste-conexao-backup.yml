@@ -12,7 +12,7 @@ jobs:
       PGHOST: ${{ secrets.BACKUP_PGHOST }}
       PGPORT: ${{ secrets.BACKUP_PGPORT }}
       PGDATABASE: ${{ secrets.BACKUP_PGDATABASE }}
-      PGUSER: vendeon_backup_reader
+      PGUSER: vendeon_backup_reader.sxubtpgixvfquvaededs
       PGPASSWORD: ${{ secrets.BACKUP_READER_PASSWORD }}
       PGSSLMODE: require
       PGCONNECT_TIMEOUT: '10'
