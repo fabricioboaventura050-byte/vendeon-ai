@@ -1,8 +1,13 @@
 # Teste isolado com dados fictícios. Não usa Secrets nem Supabase.
-# Somente execução manual após revisão; não é prova de restauração de produção.
+# Automatico somente na branch isolada; nao e prova de restauracao de producao.
 name: Teste de restauração fictícia (manual)
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/backup-postgres-seguro
+    paths:
+      - .github/workflows/teste-restauracao-ficticia.yml
 permissions:
   contents: read
 jobs:
