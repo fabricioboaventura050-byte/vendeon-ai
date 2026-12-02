@@ -2,11 +2,6 @@
 # Somente workflow_dispatch. Sem push, pull_request, cron ou execução automática.
 name: Backup PostgreSQL - criptografado e isolado
 on:
-  push:
-    branches:
-      - feature/backup-postgres-seguro
-    paths:
-      - .github/workflows/backup-postgres-manual.yml
   workflow_dispatch:
     inputs:
       confirmation:
