@@ -49,6 +49,16 @@ jobs:
           printf '%s' "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output="$RUNNER_TEMP/vendeon-backup/database.dump.gpg" "$RUNNER_TEMP/vendeon-backup/database.dump"
           rm -f "$RUNNER_TEMP/vendeon-backup/database.dump"
           gpg --list-packets "$RUNNER_TEMP/vendeon-backup/database.dump.gpg" >/dev/null
+      - name: Validate encrypted dump can be decrypted and parsed
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          verify_dump="$RUNNER_TEMP/vendeon-backup/verify.dump"
+          trap 'rm -f "$verify_dump"' EXIT
+          printf '%s' "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --decrypt --output "$verify_dump" "$RUNNER_TEMP/vendeon-backup/database.dump.gpg"
+          pg_restore --list "$verify_dump" > /dev/null
+          echo "::notice::Encrypted artifact decrypted and pg_restore parsed its catalog. This is NOT a restoration test."
       - name: Upload encrypted backup only
         uses: actions/upload-artifact@v4
         with:
@@ -58,4 +68,4 @@ jobs:
           if-no-files-found: error
       - name: Warn that restoration validation is not yet implemented
         run: |
-          echo "::warning::Dump encrypted; RESTORE NOT TESTED. Do not mark as complete or restorable."
+          echo "::warning::Encrypted dump format checked; RESTORE NOT TESTED. Do not mark as complete or restorable."
