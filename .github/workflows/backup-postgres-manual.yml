@@ -1,0 +1,61 @@
+# RASCUNHO: NÃO EXECUTAR até revisão e autorização específica.
+# Somente workflow_dispatch. Sem push, pull_request, cron ou execução automática.
+name: Backup PostgreSQL - manual (rascunho)
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Digite AUTORIZO_BACKUP para executar após revisar plano e secrets'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  backup:
+    if: ${{ inputs.confirmation == 'AUTORIZO_BACKUP' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PGHOST: ${{ secrets.BACKUP_PGHOST }}
+      PGPORT: ${{ secrets.BACKUP_PGPORT }}
+      PGUSER: ${{ secrets.BACKUP_PGUSER }}
+      PGPASSWORD: ${{ secrets.BACKUP_PGPASSWORD }}
+      PGDATABASE: ${{ secrets.BACKUP_PGDATABASE }}
+      PGSSLMODE: verify-full
+      GPG_PASSPHRASE: ${{ secrets.BACKUP_GPG_PASSPHRASE }}
+    steps:
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE GPG_PASSPHRASE; do
+            if [[ -z "${!name:-}" ]]; then echo "::error::Missing secret: $name"; exit 1; fi
+          done
+      - name: Install PostgreSQL 17 client
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+      - name: Export and encrypt without plaintext artifact upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/vendeon-backup"
+          pg_dump --version
+          pg_dump --format=custom --no-owner --no-acl --file="$RUNNER_TEMP/vendeon-backup/database.dump"
+          printf '%s' "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output="$RUNNER_TEMP/vendeon-backup/database.dump.gpg" "$RUNNER_TEMP/vendeon-backup/database.dump"
+          rm -f "$RUNNER_TEMP/vendeon-backup/database.dump"
+          gpg --list-packets "$RUNNER_TEMP/vendeon-backup/database.dump.gpg" >/dev/null
+      - name: Upload encrypted backup only
+        uses: actions/upload-artifact@v4
+        with:
+          name: vendeon-postgres-encrypted
+          path: ${{ runner.temp }}/vendeon-backup/database.dump.gpg
+          retention-days: 7
+          if-no-files-found: error
+      - name: Warn that restoration validation is not yet implemented
+        run: |
+          echo "::warning::Dump encrypted; RESTORE NOT TESTED. Do not mark as complete or restorable."
