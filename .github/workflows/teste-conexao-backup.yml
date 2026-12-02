@@ -2,6 +2,11 @@
 name: Teste seguro - conexao backup PostgreSQL
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/backup-postgres-seguro
+    paths:
+      - .github/workflows/teste-conexao-backup.yml
 permissions:
   contents: read
 jobs:
