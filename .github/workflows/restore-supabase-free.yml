@@ -1,0 +1,79 @@
+name: Free isolated restore using Supabase PostgreSQL image
+on:
+  push:
+    branches: [feature/backup-postgres-seguro]
+    paths: [.github/workflows/restore-supabase-free.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      GPG_PASSPHRASE: ${{ secrets.BACKUP_GPG_PASSPHRASE }}
+      PGPASSWORD: local_test_only
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGDATABASE: postgres
+      PGUSER: postgres
+      PGSSLMODE: disable
+    steps:
+      - name: Download encrypted production backup
+        uses: actions/download-artifact@v4
+        with:
+          name: vendeon-postgres-encrypted
+          run-id: 46995736743
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/encrypted
+      - name: Start isolated Supabase PostgreSQL 17
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull supabase/postgres:17.6.1.136
+          docker run -d --name restore-supabase -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=local_test_only -e POSTGRES_DB=postgres supabase/postgres:17.6.1.136
+          for i in $(seq 1 90); do
+            if docker exec restore-supabase pg_isready -U postgres -d postgres >/dev/null 2>&1; then
+              echo "::notice::Isolated Supabase Postgres is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Supabase image did not become ready"
+          exit 1
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 || sudo apt-get install -y -qq postgresql-client
+      - name: Validate and restore real archive into isolated container
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GPG_PASSPHRASE"
+          test -s "$RUNNER_TEMP/encrypted/database.dump.gpg"
+          umask 077
+          gpg --quiet --batch --yes --pinentry-mode loopback --passphrase-fd 3 --decrypt "$RUNNER_TEMP/encrypted/database.dump.gpg" 3<<<"$GPG_PASSPHRASE" | pg_restore --list >/dev/null
+          set +e
+          gpg --quiet --batch --yes --pinentry-mode loopback --passphrase-fd 3 --decrypt "$RUNNER_TEMP/encrypted/database.dump.gpg" 3<<<"$GPG_PASSPHRASE" |
+            pg_restore --no-owner --no-acl --exit-on-error -d postgres >/dev/null 2>"$RUNNER_TEMP/restore-errors"
+          status=$?
+          set -e
+          if [[ "$status" -ne 0 ]]; then
+            if grep -q 'already exists' "$RUNNER_TEMP/restore-errors"; then
+              echo "::warning::RESTORE_CLASS=EXISTING_OBJECT"
+            elif grep -q 'does not exist' "$RUNNER_TEMP/restore-errors"; then
+              echo "::warning::RESTORE_CLASS=MISSING_DEPENDENCY"
+            elif grep -q 'permission denied' "$RUNNER_TEMP/restore-errors"; then
+              echo "::warning::RESTORE_CLASS=PERMISSION"
+            else
+              echo "::warning::RESTORE_CLASS=OTHER"
+            fi
+            echo "::error::Full restore is not yet validated. No database records or SQL were logged."
+            exit 1
+          fi
+          count=$(psql -qAt -c "SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname='public'")
+          echo "::notice::Isolated restore completed. Public table count=$count"
+          test "$count" -ge 12
+      - name: Destroy temporary database
+        if: always()
+        run: docker rm -f restore-supabase >/dev/null 2>&1 || true
