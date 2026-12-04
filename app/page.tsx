@@ -208,44 +208,49 @@ if (chats.length > 0) setActiveChat(chats[0].id);
 
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault();
-    if (!draft.trim() || !activeConversation || sending) return;
+    if (!draft.trim() || !activeConversation || sending || !supabase) return;
     const phone = activeConversation.phone.replace(/\D/g, "");
     const text = draft.trim();
-    if (!supabase) return;
-
-const { data: { session } } = await supabase.auth.getSession();
-
-if (!session) {
-  alert("Faça login novamente para enviar mensagens.");
-  return;
-}
-   setSending(true);
-   try {
-  const response = await fetch("/api/send-message", {
-    method: "POST",
-    headers: {
-  "Content-Type": "application/json",
-  Authorization: `Bearer ${session.access_token}`,
-},
-    body: JSON.stringify({ to: phone, text }),
-  });
-
-  if (!response.ok) {
-    setMessage("Não foi possível enviar a mensagem. Verifique a integração com a Meta e tente novamente.");
-    return;
-  }
-} catch (error) {
-  setMessage("Falha de conexão ao enviar. A mensagem não foi confirmada.");
-  return;
-   } finally {
-    setSending(false);
-   }
-    const now = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-    setConversations(current => current.map(c => c.id === activeChat ? {
-      ...c, preview: draft, time: now,
-      messages: [...c.messages, { id: Date.now(), from: "agent", text: draft.trim(), time: now }]
-    } : c));
-    setDraft("");
+    const chatId = activeConversation.id;
+    setSending(true);
+    setMessage("");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setMessage("Faça login novamente para enviar mensagens.");
+        return;
+      }
+      const response = await fetch("/api/send-message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ to: phone, text }),
+      });
+      const result = await response.json().catch(() => null);
+      if (result?.deliveryUnknown || !result || (response.ok && result.success !== true)) {
+        setMessage("Envio não confirmado. Confira a conversa antes de reenviar.");
+        alert("Envio não confirmado. Confira a conversa antes de reenviar.");
+        return;
+      }
+      if (!response.ok || result.success !== true) {
+        setMessage(typeof result.error === "string" ? result.error : "Não foi possível enviar a mensagem.");
+        return;
+      }
+      const now = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      setConversations(current => current.map(c => c.id === chatId ? {
+        ...c, preview: text, time: now,
+        messages: [...c.messages, { id: Date.now(), from: "agent", text, time: now }]
+      } : c));
+      setDraft(current => current.trim() === text ? "" : current);
+      if (result.historySaved !== true) {
+        setMessage("Mensagem aceita pela Meta, mas histórico não salvo. Não reenvie.");
+        alert("Mensagem aceita pela Meta, mas histórico não salvo. Não reenvie.");
+      }
+    } catch {
+      setMessage("Envio não confirmado. Confira a conversa antes de reenviar.");
+      alert("Envio não confirmado. Confira a conversa antes de reenviar.");
+    } finally {
+      setSending(false);
+    }
   }
 
   function addProduct(e: React.FormEvent) {
