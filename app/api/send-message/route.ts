@@ -18,8 +18,9 @@ export async function POST(request: NextRequest) {
     const ownerId = process.env.VENDEON_OWNER_UID;
     const whatsappToken = process.env.WHATSAPP_ACCESS_TOKEN;
     const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-    if (!url || !anonKey || !ownerId || !whatsappToken || !phoneId) {
+    if (!url || !anonKey || !ownerId || !whatsappToken || !phoneId || !serviceKey) {
       return NextResponse.json(
         { error: "Configuração incompleta" },
         { status: 503 }
@@ -95,9 +96,32 @@ export async function POST(request: NextRequest) {
 
     const result = await response.json();
 
+    const messageId = result.messages?.[0]?.id;
+    if (typeof messageId !== "string" || !messageId) {
+      return NextResponse.json({ success: false, deliveryUnknown: true, error: "Meta não retornou identificador. Verifique antes de reenviar." }, { status: 502 });
+    }
+
+    // Meta has accepted the message; a history failure must not trigger a second send.
+    let historySaved = false;
+    try {
+      const admin = createClient(url, serviceKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { error: historyError } = await admin.from("whatsapp_messages").upsert({
+        message_id: messageId,
+        phone_number: result.contacts?.[0]?.wa_id ?? to,
+        message_text: message.trim(),
+        direction: "outgoing",
+      }, { onConflict: "message_id", ignoreDuplicates: true });
+      historySaved = !historyError;
+    } catch {
+      historySaved = false;
+    }
     return NextResponse.json({
       success: true,
-      messageId: result.messages?.[0]?.id ?? null,
+      messageId,
+      historySaved,
+      warning: historySaved ? undefined : "Mensagem aceita pela Meta, mas histórico não salvo. Não reenvie automaticamente.",
     });
   } catch {
     return NextResponse.json(
