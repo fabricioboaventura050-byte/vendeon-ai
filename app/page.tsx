@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { useRouter } from "next/navigation";
 
 type Lead = { id: string; name: string; email: string | null; phone: string | null; stage: string; interest: string | null; value: number };
 type Customer = { id: string; name: string; email: string | null; phone: string | null };
@@ -32,8 +33,9 @@ const navItems = [
 ];
 
 export default function Home() {
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(supabase));
   const [mode, setMode] = useState<"login" | "signup">("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -66,7 +68,6 @@ export default function Home() {
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [contactSearch, setContactSearch] = useState("");
-  const [sending, setSending] = useState(false);
   const [conversationFilter, setConversationFilter] = useState<"all" | "unread">("all");
   const [productName, setProductName] = useState("");
   const [productPrice, setProductPrice] = useState("");
@@ -103,12 +104,15 @@ export default function Home() {
 
 
   useEffect(() => {
-    if (!supabase) { setLoading(false); return; }
+    if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => {
       setUser(data.session?.user ?? null);
       setLoading(false);
     });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      if (!session) { setConversations([]); setActiveChat(""); }
+    });
     return () => subscription.unsubscribe();
   }, []);
 
@@ -149,8 +153,8 @@ export default function Home() {
   }
 
   useEffect(() => {
-    if (!user) { setConversations([]); setActiveChat(""); return; }
-    void loadData(user.id);
+    if (!user) return;
+    void Promise.resolve().then(() => loadData(user.id));
     const generation = ++inboxGeneration.current;
     let running = false;
     let stopped = false;
@@ -188,8 +192,11 @@ export default function Home() {
       } catch (error) { console.error("Erro ao atualizar conversas", error); }
       finally { running = false; if (!stopped) setLoadingMessages(false); }
     }
-    setLoadingMessages(true);
-    void refresh();
+    void Promise.resolve().then(() => {
+      if (stopped) return;
+      setLoadingMessages(true);
+      void refresh();
+    });
     const timer = setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 5000);
     return () => { stopped = true; clearInterval(timer); };
   }, [user]);
@@ -210,6 +217,7 @@ export default function Home() {
   async function signout() {
     await supabase?.auth.signOut();
     setLeads([]); setProducts([]);
+    setConversations([]); setActiveChat("");
   }
 
   const activeConversation = conversations.find(c => c.id === activeChat) ?? conversations[0];
@@ -225,7 +233,6 @@ export default function Home() {
     const text = draft.trim();
     const chatId = activeConversation.id;
     sendingRef.current = true;
-    setSending(true);
     setMessage("");
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -263,7 +270,6 @@ export default function Home() {
       alert("Envio não confirmado. Confira a conversa antes de reenviar.");
     } finally {
       sendingRef.current = false;
-      setSending(false);
     }
   }
 
@@ -425,7 +431,7 @@ export default function Home() {
       <div className="brand"><span className="brand-mark">V</span><b>VENDEON<span> AI</span></b></div>
       <div className="workspace"><span className="workspace-dot" /><div><small>ESPAÇO DE TRABALHO</small><strong>{user.user_metadata.company_name || "Minha empresa"}</strong></div><span className="chevron">⌄</span></div>
       <div className="nav-caption">MENU PRINCIPAL</div>
-      <nav>{navItems.map(item => <button key={item.id} className={`nav-item ${tab === item.id ? "active" : ""}`} onClick={() => item.id === "company-preview" ? window.location.assign("/empresa") : setTab(item.id)}><span className="nav-icon">{item.icon}</span>{item.label}{item.id === "inbox" && conversations.length > 0 && <em>{conversations.length}</em>}</button>)}</nav>
+      <nav>{navItems.map(item => <button key={item.id} className={`nav-item ${tab === item.id ? "active" : ""}`} onClick={() => item.id === "company-preview" ? router.push("/empresa") : setTab(item.id)}><span className="nav-icon">{item.icon}</span>{item.label}{item.id === "inbox" && conversations.length > 0 && <em>{conversations.length}</em>}</button>)}</nav>
       <div className="sidebar-bottom">
         <div className="connection-mini"><span className="status-dot offline" /><div><b>WhatsApp não conectado</b><small>Conecte sua conta para começar</small></div></div>
         <button className="profile" onClick={signout}><span className="avatar">{(user.email || "U").slice(0,1).toUpperCase()}</span><span><b>{user.email}</b><small>Sair da conta</small></span><span className="profile-more">⋯</span></button>

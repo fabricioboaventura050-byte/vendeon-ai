@@ -4,6 +4,10 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const runtime = "nodejs";
 
+type JsonRecord = Record<string, unknown>;
+const isRecord = (value: unknown): value is JsonRecord =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
@@ -66,75 +70,82 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  let payload: any;
-
+  let parsed: unknown;
   try {
-    payload = JSON.parse(body);
+    parsed = JSON.parse(body);
   } catch {
     return new NextResponse("JSON inválido", { status: 400 });
   }
 
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    return new NextResponse("Payload inválido", { status: 400 });
-  }
-
+  if (!isRecord(parsed)) return new NextResponse("Payload inválido", { status: 400 });
+  const payload = parsed;
   if (payload.object !== "whatsapp_business_account") {
     return NextResponse.json({ received: true });
   }
 
-  const messages: {
-    message_id: string;
-    phone_number: string;
-    contact_name: string | null;
-    message_text: string | null;
-    direction: string;
-    organization_id: string;
-  }[] = [];
-
+  const entries = Array.isArray(payload.entry) ? payload.entry : [];
   const incomingPhoneIds = new Set<string>();
-  for (const entry of Array.isArray(payload.entry) ? payload.entry : []) {
-    for (const change of Array.isArray(entry?.changes) ? entry.changes : []) {
-      if (change?.field === "messages" && typeof change.value?.metadata?.phone_number_id === "string") {
-        incomingPhoneIds.add(change.value.metadata.phone_number_id);
-      }
+  for (const rawEntry of entries) {
+    if (!isRecord(rawEntry)) continue;
+    const changes = Array.isArray(rawEntry.changes) ? rawEntry.changes : [];
+    for (const rawChange of changes) {
+      if (!isRecord(rawChange) || rawChange.field !== "messages") continue;
+      const value = isRecord(rawChange.value) ? rawChange.value : {};
+      const metadata = isRecord(value.metadata) ? value.metadata : {};
+      if (typeof metadata.phone_number_id === "string") incomingPhoneIds.add(metadata.phone_number_id);
     }
   }
   if (incomingPhoneIds.size === 0) return NextResponse.json({ received: true });
 
   const phoneId = Array.from(incomingPhoneIds)[0];
   if (incomingPhoneIds.size > 1) return new NextResponse("Múltiplas contas no mesmo evento não são aceitas", { status: 400 });
+  const lookupUrl = supabaseUrl + "/rest/v1/organizations?whatsapp_phone_number_id=eq." +
+    encodeURIComponent(phoneId) + "&select=id&limit=1";
   const organizationLookup = await fetch(
-    `${supabaseUrl}/rest/v1/organizations?whatsapp_phone_number_id=eq.${encodeURIComponent(phoneId)}&select=id&limit=1`,
-    { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }, cache: "no-store" }
+    lookupUrl,
+    { headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey }, cache: "no-store" }
   );
   if (!organizationLookup.ok) return new NextResponse("Não foi possível identificar a empresa", { status: 500 });
-  const organizationRows = await organizationLookup.json();
-  const organizationId = Array.isArray(organizationRows) ? organizationRows[0]?.id : null;
+  const organizationRows: unknown = await organizationLookup.json();
+  const organizationId = Array.isArray(organizationRows) && isRecord(organizationRows[0]) ? organizationRows[0].id : null;
   if (typeof organizationId !== "string") return NextResponse.json({ received: true });
 
-  for (const entry of Array.isArray(payload.entry) ? payload.entry : []) {
-    for (const change of Array.isArray(entry?.changes) ? entry.changes : []) {
-      if (change?.field !== "messages") continue;
+  const messages: {
+    message_id: string;
+    phone_number: string;
+    contact_name: string | null;
+    message_text: string | null;
+    direction: "incoming";
+    organization_id: string;
+  }[] = [];
 
-      const value = change.value ?? {};
-      if (String(value.metadata?.phone_number_id ?? '') !== phoneId) continue;
+  for (const rawEntry of entries) {
+    if (!isRecord(rawEntry)) continue;
+    const changes = Array.isArray(rawEntry.changes) ? rawEntry.changes : [];
+    for (const rawChange of changes) {
+      if (!isRecord(rawChange) || rawChange.field !== "messages") continue;
+      const value = isRecord(rawChange.value) ? rawChange.value : {};
+      const metadata = isRecord(value.metadata) ? value.metadata : {};
+      if (metadata.phone_number_id !== phoneId) continue;
       const contacts = Array.isArray(value.contacts) ? value.contacts : [];
+      const incomingMessages = Array.isArray(value.messages) ? value.messages : [];
 
-      for (const message of Array.isArray(value.messages) ? value.messages : []) {
-        if (typeof message?.id !== "string" || !message.id || typeof message?.from !== "string" || !message.from) continue;
-
-        const contact = contacts.find(
-          (item: any) => item?.wa_id === message.from
-        );
+      for (const rawMessage of incomingMessages) {
+        if (!isRecord(rawMessage) || typeof rawMessage.id !== "string" || !rawMessage.id ||
+          typeof rawMessage.from !== "string" || !rawMessage.from) continue;
+        const contact = contacts.find(item => isRecord(item) && item.wa_id === rawMessage.from);
+        const profile = isRecord(contact) && isRecord(contact.profile) ? contact.profile : null;
+        const textObject = isRecord(rawMessage.text) ? rawMessage.text : null;
+        const messageType = typeof rawMessage.type === "string" ? rawMessage.type : "unknown";
+        const messageText = messageType === "text"
+          ? (typeof textObject?.body === "string" ? textObject.body : null)
+          : "[" + messageType + "]";
 
         messages.push({
-          message_id: message.id,
-          phone_number: message.from,
-          contact_name: typeof contact?.profile?.name === "string" ? contact.profile.name : null,
-          message_text:
-            message.type === "text"
-              ? (typeof message.text?.body === "string" ? message.text.body : null)
-              : `[${typeof message.type === "string" ? message.type : "unknown"}]`,
+          message_id: rawMessage.id,
+          phone_number: rawMessage.from,
+          contact_name: typeof profile?.name === "string" ? profile.name : null,
+          message_text: messageText,
           direction: "incoming",
           organization_id: organizationId,
         });
@@ -142,17 +153,15 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  if (messages.length === 0) {
-    return NextResponse.json({ received: true });
-  }
+  if (messages.length === 0) return NextResponse.json({ received: true });
 
   const response = await fetch(
-    `${supabaseUrl}/rest/v1/whatsapp_messages?on_conflict=message_id`,
+    supabaseUrl + "/rest/v1/whatsapp_messages?on_conflict=message_id",
     {
       method: "POST",
       headers: {
         apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
+        Authorization: "Bearer " + serviceKey,
         "Content-Type": "application/json",
         Prefer: "resolution=ignore-duplicates",
       },
@@ -162,11 +171,10 @@ export async function POST(request: NextRequest) {
 
   if (!response.ok) {
     console.error("Erro ao salvar mensagens:", response.status);
-    return new NextResponse("Erro ao armazenar mensagens", {
-      status: 500,
-    });
+    return new NextResponse("Erro ao armazenar mensagens", { status: 500 });
   }
 
   return NextResponse.json({ received: true });
+
 }
 
