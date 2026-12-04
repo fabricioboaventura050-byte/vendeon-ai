@@ -83,6 +83,10 @@ console.log("Diagnóstico da assinatura:", {
     return new NextResponse("JSON inválido", { status: 400 });
   }
 
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return new NextResponse("Payload inválido", { status: 400 });
+  }
+
   if (payload.object !== "whatsapp_business_account") {
     return NextResponse.json({ received: true });
   }
@@ -95,29 +99,29 @@ console.log("Diagnóstico da assinatura:", {
     direction: string;
   }[] = [];
 
-  for (const entry of payload.entry ?? []) {
-    for (const change of entry.changes ?? []) {
-      if (change.field !== "messages") continue;
+  for (const entry of Array.isArray(payload.entry) ? payload.entry : []) {
+    for (const change of Array.isArray(entry?.changes) ? entry.changes : []) {
+      if (change?.field !== "messages") continue;
 
       const value = change.value ?? {};
       if (String(value.metadata?.phone_number_id ?? '') !== phoneId) continue;
-      const contacts = value.contacts ?? [];
+      const contacts = Array.isArray(value.contacts) ? value.contacts : [];
 
-      for (const message of value.messages ?? []) {
-        if (!message.id || !message.from) continue;
+      for (const message of Array.isArray(value.messages) ? value.messages : []) {
+        if (typeof message?.id !== "string" || !message.id || typeof message?.from !== "string" || !message.from) continue;
 
         const contact = contacts.find(
-          (item: any) => item.wa_id === message.from
+          (item: any) => item?.wa_id === message.from
         );
 
         messages.push({
           message_id: message.id,
           phone_number: message.from,
-          contact_name: contact?.profile?.name ?? null,
+          contact_name: typeof contact?.profile?.name === "string" ? contact.profile.name : null,
           message_text:
             message.type === "text"
-              ? message.text?.body ?? null
-              : `[${message.type ?? "unknown"}]`,
+              ? (typeof message.text?.body === "string" ? message.text.body : null)
+              : `[${typeof message.type === "string" ? message.type : "unknown"}]`,
           direction: "incoming",
         });
       }
