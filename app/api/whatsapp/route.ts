@@ -30,10 +30,11 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const appSecret = process.env.META_APP_SECRET;
+  const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (!appSecret || !supabaseUrl || !serviceKey) {
+  if (!appSecret || !supabaseUrl || !serviceKey || !phoneId) {
     return new NextResponse("Servidor não configurado", {
       status: 503,
     });
@@ -99,6 +100,7 @@ console.log("Diagnóstico da assinatura:", {
       if (change.field !== "messages") continue;
 
       const value = change.value ?? {};
+      if (String(value.metadata?.phone_number_id ?? '') !== phoneId) continue;
       const contacts = value.contacts ?? [];
 
       for (const message of value.messages ?? []) {
