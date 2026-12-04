@@ -30,11 +30,10 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const appSecret = process.env.META_APP_SECRET;
-  const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (!appSecret || !supabaseUrl || !serviceKey || !phoneId) {
+  if (!appSecret || !supabaseUrl || !serviceKey) {
     return new NextResponse("Servidor não configurado", {
       status: 503,
     });
@@ -42,11 +41,6 @@ export async function POST(request: NextRequest) {
 
   const body = await request.text();
   const signature = request.headers.get("x-hub-signature-256");
-console.log("Diagnóstico WhatsApp:", {
-  assinaturaPresente: Boolean(signature),
-  formatoSha256: signature?.startsWith("sha256=") ?? false,
-  appSecretConfigurado: Boolean(appSecret),
-});
   if (!signature?.startsWith("sha256=")) {
     return new NextResponse("Assinatura ausente", {
       status: 401,
@@ -66,9 +60,6 @@ console.log("Diagnóstico WhatsApp:", {
     .digest();
 
   const received = Buffer.from(receivedHex, "hex");
-console.log("Diagnóstico da assinatura:", {
-  assinaturaValida: timingSafeEqual(expected, received),
-});
   if (!timingSafeEqual(expected, received)) {
     return new NextResponse("Assinatura inválida", {
       status: 401,
@@ -97,7 +88,29 @@ console.log("Diagnóstico da assinatura:", {
     contact_name: string | null;
     message_text: string | null;
     direction: string;
+    organization_id: string;
   }[] = [];
+
+  const incomingPhoneIds = new Set<string>();
+  for (const entry of Array.isArray(payload.entry) ? payload.entry : []) {
+    for (const change of Array.isArray(entry?.changes) ? entry.changes : []) {
+      if (change?.field === "messages" && typeof change.value?.metadata?.phone_number_id === "string") {
+        incomingPhoneIds.add(change.value.metadata.phone_number_id);
+      }
+    }
+  }
+  if (incomingPhoneIds.size === 0) return NextResponse.json({ received: true });
+
+  const phoneId = Array.from(incomingPhoneIds)[0];
+  if (incomingPhoneIds.size > 1) return new NextResponse("Múltiplas contas no mesmo evento não são aceitas", { status: 400 });
+  const organizationLookup = await fetch(
+    `${supabaseUrl}/rest/v1/organizations?whatsapp_phone_number_id=eq.${encodeURIComponent(phoneId)}&select=id&limit=1`,
+    { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }, cache: "no-store" }
+  );
+  if (!organizationLookup.ok) return new NextResponse("Não foi possível identificar a empresa", { status: 500 });
+  const organizationRows = await organizationLookup.json();
+  const organizationId = Array.isArray(organizationRows) ? organizationRows[0]?.id : null;
+  if (typeof organizationId !== "string") return NextResponse.json({ received: true });
 
   for (const entry of Array.isArray(payload.entry) ? payload.entry : []) {
     for (const change of Array.isArray(entry?.changes) ? entry.changes : []) {
@@ -123,6 +136,7 @@ console.log("Diagnóstico da assinatura:", {
               ? (typeof message.text?.body === "string" ? message.text.body : null)
               : `[${typeof message.type === "string" ? message.type : "unknown"}]`,
           direction: "incoming",
+          organization_id: organizationId,
         });
       }
     }
@@ -155,3 +169,4 @@ console.log("Diagnóstico da assinatura:", {
 
   return NextResponse.json({ received: true });
 }
+

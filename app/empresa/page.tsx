@@ -3,49 +3,63 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
+import Link from "next/link";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 
 export default function EmpresaPage() {
   const [nome, setNome] = useState("");
+  const [organizationId, setOrganizationId] = useState("");
+  const [role, setRole] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [mensagem, setMensagem] = useState("");
   const [autenticado, setAutenticado] = useState(false);
   const [verificando, setVerificando] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      setAutenticado(!!data.user);
+    let mounted = true;
+    async function carregarEmpresa() {
+      if (!supabase) { setMensagem("Supabase não configurado."); setVerificando(false); return; }
+      const { data: userData } = await supabase.auth.getUser();
+      const user = userData.user;
+      if (!mounted) return;
+      setAutenticado(!!user);
+      if (!user) { setVerificando(false); return; }
+      const { data: membership } = await supabase.from("organization_members")
+        .select("organization_id, role").eq("user_id", user.id).limit(1).maybeSingle();
+      if (!mounted) return;
+      if (!membership) { setMensagem("Não há uma empresa vinculada a esta conta."); setVerificando(false); return; }
+      setOrganizationId(membership.organization_id);
+      setRole(membership.role);
+      const { data: organization, error } = await supabase.from("organizations")
+        .select("name").eq("id", membership.organization_id).maybeSingle();
+      if (!mounted) return;
+      if (error || !organization) setMensagem("Não foi possível carregar os dados da empresa.");
+      else setNome(organization.name);
       setVerificando(false);
-    });
+    }
+    void carregarEmpresa();
+    return () => { mounted = false; };
   }, []);
 
-  async function criarEmpresa(e: React.FormEvent) {
+  async function salvarEmpresa(e: React.FormEvent) {
     e.preventDefault();
-
-    if (!nome.trim()) return;
-
-    setCarregando(true);
-    setMensagem("");
-
-    const { data, error } = await supabase.rpc(
-      "create_company",
-      { company_name: nome.trim() }
-    );
-
-    setCarregando(false);
-
-    if (error) {
-      setMensagem("Erro: " + error.message);
+    if (!supabase || !organizationId || !nome.trim()) return;
+    if (!["owner", "admin"].includes(role)) {
+      setMensagem("Somente o proprietário ou administrador pode alterar os dados da empresa.");
       return;
     }
-
-    setMensagem("Empresa cadastrada com sucesso!");
-    setNome("");
-    console.log("Empresa criada:", data);
+    setCarregando(true);
+    setMensagem("");
+    const { error } = await supabase.from("organizations")
+      .update({ name: nome.trim() })
+      .eq("id", organizationId);
+    setCarregando(false);
+    if (error) { setMensagem("Não foi possível salvar o nome da empresa. Confira suas permissões."); return; }
+    await supabase.auth.updateUser({ data: { company_name: nome.trim() } });
+    setMensagem("Nome da empresa atualizado.");
   }
 
   return (
@@ -70,17 +84,17 @@ export default function EmpresaPage() {
           VENDEON AI
         </h1>
 
-        <h2>Cadastrar empresa</h2>
+        <h2>Dados da empresa</h2>
 
         {verificando ? (
           <p>Verificando sua conta...</p>
         ) : !autenticado ? (
           <>
             <p>Entre na sua conta para continuar.</p>
-            <a href="/">Fazer login</a>
+            <Link href="/">Fazer login</Link>
           </>
         ) : (
-          <form onSubmit={criarEmpresa}>
+          <form onSubmit={salvarEmpresa}>
             <label htmlFor="nomeEmpresa">
               Nome da empresa
             </label>
@@ -105,7 +119,7 @@ export default function EmpresaPage() {
 
             <button
               type="submit"
-              disabled={carregando}
+              disabled={carregando || !["owner", "admin"].includes(role)}
               style={{
                 width: "100%",
                 padding: 14,
@@ -117,8 +131,8 @@ export default function EmpresaPage() {
               }}
             >
               {carregando
-                ? "Cadastrando..."
-                : "Criar empresa"}
+                ? "Salvando..."
+                : "Salvar alterações"}
             </button>
           </form>
         )}
@@ -126,9 +140,10 @@ export default function EmpresaPage() {
         {mensagem && <p role="status">{mensagem}</p>}
 
         <p>
-          <a href="/">Voltar ao painel</a>
+          <Link href="/">Voltar ao painel</Link>
         </p>
       </section>
     </main>
   );
 }
+

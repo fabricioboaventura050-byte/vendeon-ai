@@ -16,8 +16,7 @@ export async function GET(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  const ownerId = process.env.VENDEON_OWNER_UID;
-  if (!url || !anonKey || !ownerId) {
+  if (!url || !anonKey) {
     return NextResponse.json(
       { error: "Configuração incompleta" },
       { status: 500 }
@@ -40,10 +39,6 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (auth.user.id !== ownerId) {
-    return NextResponse.json({ error: "Acesso não permitido" }, { status: 403 });
-  }
-
   const { data, error } = await supabase
     .from("whatsapp_messages")
     .select("*")
@@ -59,3 +54,4 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({ messages: data ?? [] });
 }
+

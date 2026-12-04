@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 
 type Lead = { id: string; name: string; email: string | null; phone: string | null; stage: string; interest: string | null; value: number };
+type Customer = { id: string; name: string; email: string | null; phone: string | null };
 type Product = { id: string; name: string; description: string | null; price: number; active: boolean };
 type ChatMessage = { id: string; from: "client" | "agent"; text: string; time: string };
 type Conversation = { id: string; name: string; phone: string; preview: string; time: string; unread: number; messages: ChatMessage[] };
@@ -41,7 +42,21 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState("dashboard");
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [organizationId, setOrganizationId] = useState("");
+  const [memberRole, setMemberRole] = useState<"owner" | "admin" | "agent" | "analyst" | "">("");
+  const [whatsappPhoneId, setWhatsappPhoneId] = useState("");
+  const [whatsappPhoneIdDraft, setWhatsappPhoneIdDraft] = useState("");
+  const [leadName, setLeadName] = useState("");
+  const [leadEmail, setLeadEmail] = useState("");
+  const [leadPhone, setLeadPhone] = useState("");
+  const [leadInterest, setLeadInterest] = useState("");
+  const [leadValue, setLeadValue] = useState("0");
+  const [leadStage, setLeadStage] = useState("Novo");
+  const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
   const [conversations, setConversations] = useState(initialConversations);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [activeChat, setActiveChat] = useState("");
@@ -85,7 +100,7 @@ export default function Home() {
   const [agentTone, setAgentTone] = useState<"profissional" | "amigavel" | "objetivo">("profissional");
   const [agentEscalation, setAgentEscalation] = useState("Quando o cliente solicitar atendimento humano ou quando preço, estoque e prazo não estiverem confirmados.");
   const [agentPreview, setAgentPreview] = useState(false);
-  const [productDrafts, setProductDrafts] = useState<{ name: string; description: string; price: number }[]>([]);
+
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -97,19 +112,45 @@ export default function Home() {
     return () => subscription.unsubscribe();
   }, []);
 
-  async function loadData() {
+  async function loadData(userId: string) {
     if (!supabase) return;
-    const [l, p] = await Promise.all([
+    const { data: membership, error: membershipError } = await supabase
+      .from("organization_members")
+      .select("organization_id, role")
+      .eq("user_id", userId)
+      .limit(1)
+      .maybeSingle();
+    if (membershipError || !membership) {
+      setOrganizationId("");
+      setMemberRole("");
+      setLeads([]);
+      setCustomers([]);
+      setProducts([]);
+      setMessage("Sua conta ainda não está vinculada a uma empresa. Verifique a configuração do espaço de trabalho.");
+      return;
+    }
+    setOrganizationId(membership.organization_id);
+    setMemberRole(membership.role);
+    const [l, c, p, org] = await Promise.all([
       supabase.from("leads").select("*").order("created_at", { ascending: false }),
-      supabase.from("products").select("*").order("created_at", { ascending: false })
+      supabase.from("customers").select("id, name, email, phone").order("created_at", { ascending: false }),
+      supabase.from("products").select("*").order("created_at", { ascending: false }),
+      supabase.from("organizations").select("whatsapp_phone_number_id").eq("id", membership.organization_id).maybeSingle()
     ]);
-    if (!l.error) setLeads((l.data || []) as Lead[]);
-    if (!p.error) setProducts((p.data || []) as Product[]);
+    const configuredPhoneId = org.data?.whatsapp_phone_number_id || "";
+    setWhatsappPhoneId(configuredPhoneId);
+    setWhatsappPhoneIdDraft(configuredPhoneId);
+    if (l.error) setMessage("Não foi possível carregar os clientes desta empresa.");
+    else setLeads((l.data || []) as Lead[]);
+    if (c.error) setMessage("Não foi possível carregar a lista de clientes desta empresa.");
+    else setCustomers((c.data || []) as Customer[]);
+    if (p.error) setMessage("Não foi possível carregar os produtos desta empresa.");
+    else setProducts((p.data || []) as Product[]);
   }
 
   useEffect(() => {
     if (!user) { setConversations([]); setActiveChat(""); return; }
-    loadData();
+    void loadData(user.id);
     const generation = ++inboxGeneration.current;
     let running = false;
     let stopped = false;
@@ -151,7 +192,7 @@ export default function Home() {
     void refresh();
     const timer = setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 5000);
     return () => { stopped = true; clearInterval(timer); };
-  }, [user?.id]);
+  }, [user]);
 
   async function authenticate(e: React.FormEvent) {
     e.preventDefault();
@@ -226,19 +267,127 @@ export default function Home() {
     }
   }
 
-  function addProduct(e: React.FormEvent) {
+  async function addCustomer(e: React.FormEvent) {
     e.preventDefault();
-    const price = Number(productPrice);
-    if (!productName.trim() || !Number.isFinite(price) || price < 0) {
-      setMessage("Confira o nome e o preço do produto."); return;
+    if (!supabase || !organizationId || !customerName.trim()) {
+      setMessage("Informe o nome e aguarde o carregamento da empresa.");
+      return;
     }
-    setProductDrafts(current => [...current, { name: productName.trim(), description: productDescription.trim(), price }]);
+    const { data, error } = await supabase.from("customers").insert({
+      organization_id: organizationId,
+      name: customerName.trim(),
+      email: customerEmail.trim() || null,
+      phone: customerPhone.trim() || null
+    }).select("id, name, email, phone").single();
+    if (error || !data) {
+      setMessage("Não foi possível cadastrar o cliente. Confira sua permissão na empresa.");
+      return;
+    }
+    setCustomers(current => [data as Customer, ...current]);
+    setCustomerName(""); setCustomerEmail(""); setCustomerPhone("");
+    setMessage("Cliente cadastrado com sucesso.");
+  }
+
+  async function addLead(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase || !organizationId || !leadName.trim()) {
+      setMessage("Informe um nome e aguarde o carregamento da empresa.");
+      return;
+    }
+    const numericValue = Number(leadValue.replace(",", "."));
+    if (!Number.isFinite(numericValue) || numericValue < 0) {
+      setMessage("Informe um valor válido para a oportunidade.");
+      return;
+    }
+    const { data, error } = await supabase.from("leads").insert({
+      organization_id: organizationId,
+      name: leadName.trim(),
+      email: leadEmail.trim() || null,
+      phone: leadPhone.trim() || null,
+      interest: leadInterest.trim() || null,
+      stage: leadStage,
+      value: numericValue
+    }).select("*").single();
+    if (error || !data) {
+      setMessage("Não foi possível cadastrar o cliente. Confira sua permissão na empresa.");
+      return;
+    }
+    setLeads(current => [data as Lead, ...current]);
+    setLeadName(""); setLeadEmail(""); setLeadPhone(""); setLeadInterest("");
+    setLeadValue("0"); setLeadStage("Novo");
+    setMessage("Cliente cadastrado com sucesso.");
+  }
+
+  async function addProduct(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase || !organizationId || !productName.trim()) {
+      setMessage("Informe o nome e aguarde o carregamento da empresa.");
+      return;
+    }
+    const price = Number(productPrice.replace(",", "."));
+    if (!Number.isFinite(price) || price < 0) {
+      setMessage("Confira o preço do produto.");
+      return;
+    }
+    const { data, error } = await supabase.from("products").insert({
+      organization_id: organizationId,
+      name: productName.trim(),
+      description: productDescription.trim() || null,
+      price,
+      active: true
+    }).select("*").single();
+    if (error || !data) {
+      setMessage("Não foi possível cadastrar o produto. A função de administrador é necessária.");
+      return;
+    }
+    setProducts(current => [data as Product, ...current]);
     setProductName(""); setProductPrice(""); setProductDescription("");
-    setMessage("Rascunho criado apenas nesta sessão. Nenhum dado foi salvo no banco.");
+    setMessage("Produto cadastrado com sucesso.");
+  }
+
+  async function saveWhatsAppPhoneId(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase || !organizationId || !["owner", "admin"].includes(memberRole)) {
+      setMessage("Somente proprietário ou administrador pode alterar a integração.");
+      return;
+    }
+    const value = whatsappPhoneIdDraft.trim();
+    if (value && !/^\\d{5,30}$/.test(value)) {
+      setMessage("Informe somente o ID numérico do telefone comercial fornecido pela Meta.");
+      return;
+    }
+    const { data, error } = await supabase.from("organizations")
+      .update({ whatsapp_phone_number_id: value || null })
+      .eq("id", organizationId)
+      .select("whatsapp_phone_number_id")
+      .maybeSingle();
+    if (error || !data) {
+      setMessage("Não foi possível salvar o ID da Meta. Confira sua permissão e tente novamente.");
+      return;
+    }
+    const saved = data.whatsapp_phone_number_id || "";
+    setWhatsappPhoneId(saved);
+    setWhatsappPhoneIdDraft(saved);
+    setMessage("ID do telefone salvo. A conexão ainda precisa ser validada com a Meta.");
+  }
+
+  async function changeLeadStage(leadId: string, stage: string) {
+    if (!supabase) return;
+    const { error } = await supabase.from("leads").update({ stage }).eq("id", leadId);
+    if (error) { setMessage("Não foi possível atualizar a etapa deste cliente."); return; }
+    setLeads(current => current.map(lead => lead.id === leadId ? { ...lead, stage } : lead));
+  }
+
+  async function deleteLead(leadId: string) {
+    if (!supabase || !window.confirm("Excluir este cliente e oportunidade?")) return;
+    const { error } = await supabase.from("leads").delete().eq("id", leadId);
+    if (error) { setMessage("Não foi possível excluir este registro. Apenas administradores podem excluí-lo."); return; }
+    setLeads(current => current.filter(lead => lead.id !== leadId));
+    setMessage("Registro excluído.");
   }
 
   const filteredProducts = products.filter(p => `${p.name} ${p.description || ""}`.toLowerCase().includes(productSearch.toLowerCase()));
-  const filteredProductDrafts = productDrafts.filter(p => `${p.name} ${p.description}`.toLowerCase().includes(productSearch.toLowerCase()));
+  const filteredCustomers = customers.filter(customer => `${customer.name} ${customer.email || ""} ${customer.phone || ""}`.toLowerCase().includes(contactSearch.trim().toLowerCase()));
 
   if (loading) return <main className="auth-screen"><div className="auth-card">Carregando VENDEON AI...</div></main>;
 
@@ -276,7 +425,7 @@ export default function Home() {
       <div className="brand"><span className="brand-mark">V</span><b>VENDEON<span> AI</span></b></div>
       <div className="workspace"><span className="workspace-dot" /><div><small>ESPAÇO DE TRABALHO</small><strong>{user.user_metadata.company_name || "Minha empresa"}</strong></div><span className="chevron">⌄</span></div>
       <div className="nav-caption">MENU PRINCIPAL</div>
-      <nav>{navItems.map(item => <button key={item.id} className={`nav-item ${tab === item.id ? "active" : ""}`} onClick={() => setTab(item.id)}><span className="nav-icon">{item.icon}</span>{item.label}{item.id === "inbox" && conversations.length > 0 && <em>{conversations.length}</em>}</button>)}</nav>
+      <nav>{navItems.map(item => <button key={item.id} className={`nav-item ${tab === item.id ? "active" : ""}`} onClick={() => item.id === "company-preview" ? window.location.assign("/empresa") : setTab(item.id)}><span className="nav-icon">{item.icon}</span>{item.label}{item.id === "inbox" && conversations.length > 0 && <em>{conversations.length}</em>}</button>)}</nav>
       <div className="sidebar-bottom">
         <div className="connection-mini"><span className="status-dot offline" /><div><b>WhatsApp não conectado</b><small>Conecte sua conta para começar</small></div></div>
         <button className="profile" onClick={signout}><span className="avatar">{(user.email || "U").slice(0,1).toUpperCase()}</span><span><b>{user.email}</b><small>Sair da conta</small></span><span className="profile-more">⋯</span></button>
@@ -293,7 +442,7 @@ export default function Home() {
         <div className="dashboard-metrics">
           <section className="surface-card metric-card"><span>Conversas carregadas</span><strong>{conversations.length}</strong><small>Registros agrupados por contato na caixa de entrada</small></section>
           <section className="surface-card metric-card"><span>Mensagens carregadas</span><strong>{totalMessages}</strong><small>Mensagens retornadas pela API nesta sessão</small></section>
-          <section className="surface-card metric-card"><span>Contatos cadastrados</span><strong>{leads.length}</strong><small>Registros disponíveis na lista de contatos</small></section>
+          <section className="surface-card metric-card"><span>Clientes cadastrados</span><strong>{customers.length}</strong><small>Registros da empresa ativa</small></section>
           <section className="surface-card metric-card"><span>Produtos cadastrados</span><strong>{products.length}</strong><small>Itens disponíveis na base de produtos</small></section>
         </div>
         <div className="dashboard-panels">
@@ -319,8 +468,8 @@ export default function Home() {
             {activeConversation ? <>
               <div className="chat-header"><button type="button" className="mobile-back" onClick={() => setMobileChatOpen(false)} aria-label="Voltar às conversas">←</button><span className="contact-avatar">{activeConversation.name.split(" ").map(x => x[0]).slice(0,2).join("")}</span><div><b>{activeConversation.name}</b><small>{activeConversation.phone} · atendimento</small></div><button className="subtle-icon chat-menu">•••</button></div>
               <div className="chat-body"><div className="date-chip">Hoje</div>{activeConversation.messages.map(m => <div key={m.id} className={`message-row ${m.from === "agent" ? "outgoing" : "incoming"}`}><div className="chat-bubble">{m.text}<small>{m.time} {m.from === "agent" ? "✓✓" : ""}</small></div></div>)}</div>
-              <form className="composer" onSubmit={sendMessage}><input value={draft} onChange={e => setDraft(e.target.value)} placeholder="Digite uma mensagem..." /><button className="send-btn" disabled={!draft.trim() || sending} aria-label="Enviar mensagem">➤</button></form>
-              <div className="demo-warning">O envio usa a API configurada. Só considere entregue após confirmação no WhatsApp.</div>
+              <form className="composer" onSubmit={sendMessage}><input value={draft} onChange={e => setDraft(e.target.value)} placeholder="Envio desativado no ambiente de testes" disabled /><button className="send-btn" disabled aria-label="Envio desativado">➤</button></form>
+              <div className="demo-warning">Envio real bloqueado nesta branch de testes. Nenhuma mensagem será enviada.</div>
             </> : <div className="empty-state">Selecione uma conversa.</div>}
           </section>
           <aside className="details-panel"><div className="details-title">Atendimento com IA</div><div className="ai-card"><span className="ai-spark">✧</span><b>Agente VENDEON</b><p>Seu assistente poderá responder clientes automaticamente quando a integração estiver configurada.</p><span className="status-label"><i className="status-dot offline" /> Desativado</span><button className="outline-btn" onClick={() => setTab("automation")}>Configurar agente</button></div><div className="details-title second-title">Detalhes do contato</div><div className="contact-detail"><span className="contact-avatar large">{activeConversation?.name.split(" ").map(x => x[0]).slice(0,2).join("") || "?"}</span><b>{activeConversation?.name || "Contato"}</b><small>{activeConversation?.phone || ""}</small><span className="detail-tag">Novo contato</span></div></aside>
@@ -336,22 +485,24 @@ export default function Home() {
 
       {tab === "contacts" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">RELACIONAMENTO</div><h1>Contatos</h1><p>Consulte os clientes cadastrados e os contatos identificados nas conversas.</p></div></div>
         <section className="surface-card">
-          <h2>Pesquisar contatos</h2>
-          <input className="crm-search" value={contactSearch} onChange={e => setContactSearch(e.target.value)} placeholder="Buscar por nome, telefone ou e-mail" aria-label="Pesquisar contatos" />
-          <div className="crm-summary"><span>{filteredLeads.length} cadastrados</span><span>{conversationContacts.length} nas conversas</span></div>
+          <h2>Pesquisar clientes</h2>
+          <input className="crm-search" value={contactSearch} onChange={e => setContactSearch(e.target.value)} placeholder="Buscar por nome, telefone ou e-mail" aria-label="Pesquisar clientes" />
+          <div className="crm-summary"><span>{filteredCustomers.length} clientes cadastrados</span><span>{conversationContacts.length} contatos nas conversas</span></div>
         </section>
-        <section className="surface-card"><h2>Clientes cadastrados</h2><p>Registros existentes na tabela de contatos. Nenhuma alteração é feita nesta tela.</p><div className="table-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th>Etapa</th></tr></thead><tbody>{filteredLeads.map(l => <tr key={l.id}><td><b>{l.name}</b></td><td>{l.email || "—"}</td><td>{l.phone || "—"}</td><td><span className="detail-tag">{l.stage}</span></td></tr>)}{filteredLeads.length === 0 && <tr><td colSpan={4} className="empty-state">Nenhum cliente cadastrado encontrado.</td></tr>}</tbody></table></div></section>
+        <section className="surface-card"><h2>Cadastrar cliente</h2><form className="product-form" onSubmit={addCustomer}><input required maxLength={120} value={customerName} onChange={e=>setCustomerName(e.target.value)} placeholder="Nome do cliente" /><input type="email" maxLength={254} value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} placeholder="E-mail (opcional)" /><input type="tel" maxLength={32} value={customerPhone} onChange={e=>setCustomerPhone(e.target.value)} placeholder="Telefone (opcional)" /><button className="connect-btn" type="submit" disabled={!organizationId}>Cadastrar cliente</button></form><p>Os dados são salvos na lista de clientes desta empresa e protegidos pelo RLS.</p></section>
+        <section className="surface-card"><h2>Clientes cadastrados</h2><div className="table-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th></tr></thead><tbody>{filteredCustomers.map(customer => <tr key={customer.id}><td><b>{customer.name}</b></td><td>{customer.email || "—"}</td><td>{customer.phone || "—"}</td></tr>)}{filteredCustomers.length === 0 && <tr><td colSpan={3} className="empty-state">Nenhum cliente cadastrado encontrado.</td></tr>}</tbody></table></div></section>
+        <section className="surface-card"><h2>Cadastrar oportunidade no CRM</h2><form className="product-form" onSubmit={addLead}><input required maxLength={120} value={leadName} onChange={e=>setLeadName(e.target.value)} placeholder="Nome do contato" /><input type="email" maxLength={254} value={leadEmail} onChange={e=>setLeadEmail(e.target.value)} placeholder="E-mail (opcional)" /><input type="tel" maxLength={32} value={leadPhone} onChange={e=>setLeadPhone(e.target.value)} placeholder="Telefone (opcional)" /><input maxLength={160} value={leadInterest} onChange={e=>setLeadInterest(e.target.value)} placeholder="Interesse (opcional)" /><input inputMode="decimal" maxLength={20} value={leadValue} onChange={e=>setLeadValue(e.target.value)} aria-label="Valor da oportunidade" placeholder="Valor da oportunidade (R$)" /><select value={leadStage} onChange={e=>setLeadStage(e.target.value)} aria-label="Etapa do CRM"><option>Novo</option><option>Em contato</option><option>Negociação</option><option>Ganho</option><option>Perdido</option></select><button className="connect-btn" type="submit" disabled={!organizationId || !["owner","admin","agent"].includes(memberRole)}>Criar oportunidade</button></form></section>
+        <section className="surface-card"><h2>Funil de vendas</h2><p>Atualize a etapa; a exclusão é reservada a administradores e proprietários.</p><div className="table-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th>Interesse</th><th>Etapa</th><th>Valor</th><th>Ações</th></tr></thead><tbody>{filteredLeads.map(l => <tr key={l.id}><td><b>{l.name}</b></td><td>{l.email || "—"}</td><td>{l.phone || "—"}</td><td>{l.interest || "—"}</td><td><select value={l.stage} disabled={!["owner","admin","agent"].includes(memberRole)} onChange={e=>void changeLeadStage(l.id,e.target.value)} aria-label={"Etapa de " + l.name}><option>Novo</option><option>Em contato</option><option>Negociação</option><option>Ganho</option><option>Perdido</option></select></td><td>{Number(l.value).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</td><td>{["owner","admin"].includes(memberRole)&&<button type="button" className="outline-btn" onClick={()=>void deleteLead(l.id)}>Excluir</button>}</td></tr>)}{filteredLeads.length === 0 && <tr><td colSpan={7} className="empty-state">Nenhuma oportunidade no funil.</td></tr>}</tbody></table></div></section>
         <section className="surface-card"><h2>Contatos das conversas</h2><p>Identificados pelas mensagens recebidas. Ainda não são clientes cadastrados no CRM.</p><div className="crm-conversation-list">{conversationContacts.map(c => <div className="crm-conversation" key={c.phone}><span className="contact-avatar">{c.name.slice(0,2).toUpperCase()}</span><div><b>{c.name}</b><small>{c.phone}</small></div><button className="outline-btn" onClick={() => { setActiveChat(c.id); setMobileChatOpen(true); setTab("inbox"); }}>Ver conversa</button></div>)}{conversationContacts.length === 0 && <p className="empty-state">Nenhum contato de conversa encontrado.</p>}</div></section>
-        <p className="dashboard-disclaimer">Cadastro, edição e exclusão serão implementados após validação das permissões por empresa e do backup restaurável.</p>
+        <p className="dashboard-disclaimer">Cada empresa vê apenas seus registros. Convites de equipe e envio pelo WhatsApp permanecem bloqueados nesta prévia.</p>
       </div>}
 
-      {tab === "knowledge" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">CATÁLOGO E BASE DE RESPOSTAS</div><h1>Produtos e respostas</h1><p>Consulte o catálogo existente e prepare novos produtos sem alterar o banco de dados.</p></div></div>
-        <section className="surface-card"><h2>Pesquisar produtos</h2><input className="crm-search" aria-label="Pesquisar produtos" placeholder="Buscar por nome ou descrição" value={productSearch} onChange={e => setProductSearch(e.target.value)} /><div className="crm-summary"><span>{filteredProducts.length} cadastrados</span><span>{filteredProductDrafts.length} rascunhos nesta sessão</span></div></section>
-        <section className="surface-card"><h2>Preparar produto ou serviço</h2><p>Rascunho temporário: não é enviado ao Supabase e desaparece ao recarregar a página.</p><form className="product-form" onSubmit={addProduct}><input required value={productName} onChange={e => setProductName(e.target.value)} placeholder="Nome do produto ou serviço" /><input type="number" min="0" step=".01" required value={productPrice} onChange={e => setProductPrice(e.target.value)} placeholder="Preço (R$)" /><input value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Descrição (opcional)" /><button className="connect-btn" type="submit">Adicionar rascunho</button></form></section>
-        <section className="surface-card"><h2>Produtos cadastrados</h2><p>Consulta somente leitura aos produtos existentes.</p><div className="table-wrap"><table><thead><tr><th>Produto</th><th>Descrição</th><th>Preço</th></tr></thead><tbody>{filteredProducts.map(p => <tr key={p.id}><td><b>{p.name}</b></td><td>{p.description || "—"}</td><td>{Number(p.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td></tr>)}{filteredProducts.length === 0 && <tr><td colSpan={3} className="empty-state">Nenhum produto cadastrado encontrado.</td></tr>}</tbody></table></div></section>
-        <section className="surface-card"><h2>Rascunhos de produtos</h2><div className="product-drafts">{filteredProductDrafts.map((p, i) => <div className="product-draft" key={i}><div><b>{p.name}</b><p>{p.description || "Sem descrição"}</p></div><strong>{p.price.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</strong></div>)}{filteredProductDrafts.length === 0 && <p className="empty-state">Nenhum rascunho nesta sessão.</p>}</div></section>
+      {tab === "knowledge" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">CATÁLOGO E BASE DE RESPOSTAS</div><h1>Produtos e respostas</h1><p>Cadastre e consulte produtos da empresa ativa.</p></div></div>
+        <section className="surface-card"><h2>Pesquisar produtos</h2><input className="crm-search" aria-label="Pesquisar produtos" placeholder="Buscar por nome ou descrição" value={productSearch} onChange={e => setProductSearch(e.target.value)} /><div className="crm-summary"><span>{filteredProducts.length} produtos cadastrados</span></div></section>
+        <section className="surface-card"><h2>Cadastrar produto ou serviço</h2><p>O cadastro será salvo na empresa ativa. Somente proprietário ou administrador pode cadastrar produtos.</p><form className="product-form" onSubmit={addProduct}><input required maxLength={120} value={productName} onChange={e => setProductName(e.target.value)} placeholder="Nome do produto ou serviço" /><input inputMode="decimal" maxLength={20} required value={productPrice} onChange={e => setProductPrice(e.target.value)} placeholder="Preço (R$)" /><input maxLength={1000} value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Descrição (opcional)" /><button className="connect-btn" type="submit" disabled={!organizationId || !["owner","admin"].includes(memberRole)}>Cadastrar produto</button></form></section>
+        <section className="surface-card"><h2>Produtos cadastrados</h2><p>Produtos da empresa ativa.</p><div className="table-wrap"><table><thead><tr><th>Produto</th><th>Descrição</th><th>Preço</th></tr></thead><tbody>{filteredProducts.map(p => <tr key={p.id}><td><b>{p.name}</b></td><td>{p.description || "—"}</td><td>{Number(p.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td></tr>)}{filteredProducts.length === 0 && <tr><td colSpan={3} className="empty-state">Nenhum produto cadastrado encontrado.</td></tr>}</tbody></table></div></section>
         <section className="surface-card"><h2>Respostas comerciais sugeridas</h2><p>Modelos para revisão humana. Não são enviados automaticamente.</p><div className="response-examples"><div><b>Saudação</b><p>Olá! Como podemos ajudar você hoje?</p></div><div><b>Preço e disponibilidade</b><p>Vou confirmar o preço e a disponibilidade com nossa equipe.</p></div><div><b>Atendimento humano</b><p>Claro! Vou encaminhar sua solicitação para um atendente.</p></div></div></section>
-        <p className="dashboard-disclaimer">IA desativada. Rascunhos não são persistidos; nenhuma informação foi gravada ou alterada no banco.</p>
+        <p className="dashboard-disclaimer">A IA segue desativada e não responde automaticamente. Os produtos cadastrados são salvos no espaço de trabalho atual.</p>
       </div>}
 
       {tab === "plans" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">PREPARAÇÃO COMERCIAL</div><h1>Planos e assinaturas</h1><p>Defina valores ilustrativos e simule como um cliente veria a escolha do plano.</p></div></div>
@@ -439,9 +590,10 @@ export default function Home() {
         <section className="surface-card"><h2>Antes das notificações reais</h2><p>Será necessário concluir o backup completo e restaurável, validar isolamento e permissões entre empresas e implementar eventos confiáveis. A integração WhatsApp e a IA permanecem sem ativação por esta tela.</p></section>
       </div>}
 
-      {tab === "settings" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">CANAIS E PREFERÊNCIAS</div><h1>Configurações</h1><p>Gerencie as conexões do seu atendimento.</p></div></div><section className="surface-card integration-card"><div className="integration-logo">◉</div><div className="integration-copy"><span className="status-label"><i className="status-dot offline" /> Não conectado</span><h2>WhatsApp Business Platform</h2><p>Para receber e responder mensagens reais, será necessário conectar uma conta do WhatsApp Business pela plataforma oficial da Meta, configurar webhooks e credenciais seguras no servidor.</p><a className="text-link" href="https://developers.facebook.com/docs/whatsapp/cloud-api/" target="_blank" rel="noreferrer">Consultar documentação oficial da Meta ↗</a></div><button className="outline-btn" onClick={() => window.open("https://developers.facebook.com/apps/", "_blank")}>Preparar conexão</button></section><section className="surface-card"><div className="eyebrow">GESTÃO DE EQUIPE · SIMULAÇÃO</div><h2>Equipe e permissões</h2><p>Prepare como os membros da equipe poderão acessar o espaço de trabalho. As opções abaixo são apenas uma prévia local e não alteram usuários ou permissões reais.</p><div className="info-box">Nenhum convite será enviado. Não há gravação de dados ou modificação das políticas de segurança do Supabase.</div><label className="company-style-label" style={{marginTop:20}}>Função de exemplo<select value={teamDemoRole} onChange={e=>{setTeamDemoRole(e.target.value as "Administrador" | "Atendente" | "Visualizador");setTeamDemoPreview(false);}}><option>Administrador</option><option>Atendente</option><option>Visualizador</option></select></label><button type="button" className="connect-btn" style={{marginTop:16}} onClick={()=>setTeamDemoPreview(true)}>Visualizar permissões</button>{teamDemoPreview && <div className="demo-subscription-result" role="status"><strong>{teamDemoRole} · prévia de permissões</strong><p>{teamDemoRole==="Administrador"?"Modelo futuro: gerenciar configurações, equipe e atendimentos da própria empresa.":teamDemoRole==="Atendente"?"Modelo futuro: consultar e responder conversas atribuídas, sem administrar faturamento ou permissões.":"Modelo futuro: consultar relatórios autorizados, sem editar conversas, equipe ou configurações."}</p><p>Estas regras são propostas de interface, não controles de acesso implementados no servidor.</p></div>}</section><section className="surface-card"><div className="eyebrow">SEGURANÇA · PLANEJAMENTO</div><h2>Proteção dos dados das empresas</h2><p>Antes de habilitar usuários reais, será necessário validar isolamento entre empresas, regras de acesso no banco, autenticação e trilha de auditoria. O backup completo e restaurável continua obrigatório antes de migrações.</p></section><section className="surface-card account-card"><h2>Conta</h2><p>{user.email}</p><button className="outline-btn" onClick={signout}>Sair da conta</button></section></div>}
+      {tab === "settings" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">CANAIS E PREFERÊNCIAS</div><h1>Configurações</h1><p>Gerencie as conexões do seu atendimento.</p></div></div><section className="surface-card integration-card"><div className="integration-logo">◉</div><div className="integration-copy"><span className="status-label"><i className="status-dot offline" /> Não conectado</span><h2>WhatsApp Business Platform</h2><p>Para receber e responder mensagens reais, será necessário conectar uma conta do WhatsApp Business pela plataforma oficial da Meta, configurar webhooks e credenciais seguras no servidor.</p><a className="text-link" href="https://developers.facebook.com/docs/whatsapp/cloud-api/" target="_blank" rel="noreferrer">Consultar documentação oficial da Meta ↗</a></div><button className="outline-btn" onClick={() => window.open("https://developers.facebook.com/apps/", "_blank")}>Preparar conexão</button></section><section className="surface-card"><div className="eyebrow">WEBHOOK OFICIAL · CONFIGURAÇÃO DE TESTE</div><h2>Identificação do telefone Meta</h2><p>Informe o ID numérico do telefone comercial cadastrado no aplicativo Meta. Este ID identifica a empresa para registrar mensagens recebidas.</p><div className="info-box">Esta configuração não conecta o WhatsApp nem ativa respostas. O envio real e a IA continuam desativados. O segredo do aplicativo e a chave do servidor nunca devem ser colocados aqui.</div><form className="product-form" onSubmit={saveWhatsAppPhoneId}><input inputMode="numeric" maxLength={30} value={whatsappPhoneIdDraft} onChange={e=>setWhatsappPhoneIdDraft(e.target.value.replace(/\\D/g,""))} placeholder="ID numérico do telefone Meta" aria-label="ID numérico do telefone Meta" disabled={!["owner","admin"].includes(memberRole)} /><button type="submit" className="connect-btn" disabled={!organizationId || !["owner","admin"].includes(memberRole)}>Salvar identificação</button></form><p>{whatsappPhoneId ? "ID salvo. A recepção ainda não foi validada." : "Nenhum ID configurado."}</p></section><section className="surface-card"><div className="eyebrow">GESTÃO DE EQUIPE · SIMULAÇÃO</div><h2>Equipe e permissões</h2><p>Prepare como os membros da equipe poderão acessar o espaço de trabalho. As opções abaixo são apenas uma prévia local e não alteram usuários ou permissões reais.</p><div className="info-box">Nenhum convite será enviado. Não há gravação de dados ou modificação das políticas de segurança do Supabase.</div><label className="company-style-label" style={{marginTop:20}}>Função de exemplo<select value={teamDemoRole} onChange={e=>{setTeamDemoRole(e.target.value as "Administrador" | "Atendente" | "Visualizador");setTeamDemoPreview(false);}}><option>Administrador</option><option>Atendente</option><option>Visualizador</option></select></label><button type="button" className="connect-btn" style={{marginTop:16}} onClick={()=>setTeamDemoPreview(true)}>Visualizar permissões</button>{teamDemoPreview && <div className="demo-subscription-result" role="status"><strong>{teamDemoRole} · prévia de permissões</strong><p>{teamDemoRole==="Administrador"?"Modelo futuro: gerenciar configurações, equipe e atendimentos da própria empresa.":teamDemoRole==="Atendente"?"Modelo futuro: consultar e responder conversas atribuídas, sem administrar faturamento ou permissões.":"Modelo futuro: consultar relatórios autorizados, sem editar conversas, equipe ou configurações."}</p><p>Estas regras são propostas de interface, não controles de acesso implementados no servidor.</p></div>}</section><section className="surface-card"><div className="eyebrow">SEGURANÇA · PLANEJAMENTO</div><h2>Proteção dos dados das empresas</h2><p>Antes de habilitar usuários reais, será necessário validar isolamento entre empresas, regras de acesso no banco, autenticação e trilha de auditoria. O backup completo e restaurável continua obrigatório antes de migrações.</p></section><section className="surface-card account-card"><h2>Conta</h2><p>{user.email}</p><button className="outline-btn" onClick={signout}>Sair da conta</button></section></div>}
 
       <footer className="footer">VENDEON AI <span>•</span> Central de atendimento · Prévia de interface</footer>
     </section>
   </main>;
                                                                         }
+
