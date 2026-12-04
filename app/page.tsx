@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 
 type Lead = { id: string; name: string; email: string | null; phone: string | null; stage: string; interest: string | null; value: number };
 type Product = { id: string; name: string; description: string | null; price: number; active: boolean };
-type ChatMessage = { id: number; from: "client" | "agent"; text: string; time: string };
-type Conversation = { id: number; name: string; phone: string; preview: string; time: string; unread: number; messages: ChatMessage[] };
+type ChatMessage = { id: string; from: "client" | "agent"; text: string; time: string };
+type Conversation = { id: string; name: string; phone: string; preview: string; time: string; unread: number; messages: ChatMessage[] };
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -44,7 +44,9 @@ export default function Home() {
   const [products, setProducts] = useState<Product[]>([]);
   const [conversations, setConversations] = useState(initialConversations);
   const [loadingMessages, setLoadingMessages] = useState(false);
-  const [activeChat, setActiveChat] = useState(1);
+  const [activeChat, setActiveChat] = useState("");
+  const inboxGeneration = useRef(0);
+  const sendingRef = useRef(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
@@ -105,83 +107,52 @@ export default function Home() {
     if (!p.error) setProducts((p.data || []) as Product[]);
   }
 
-  async function loadMessages() {
-  if (!supabase) return;
-
-  setLoadingMessages(true);
-
-  try {
-    const { data: { session } } =
-      await supabase.auth.getSession();
-
-    if (!session) return;
-
-    const response = await fetch("/api/messages", {
-      headers: {
-        Authorization: `Bearer ${session.access_token}`,
-      },
-    });
-
-    if (!response.ok) {
-      console.error("Erro ao buscar mensagens");
-      return;
-    }
-
-    const { messages } = await response.json();
-    const chats: Conversation[] = Object.values(
-  (messages as any[]).reduce((grupos: Record<string, any>, msg: any) => {
-    const phone = msg.phone_number || "Desconhecido";
-
-    if (!grupos[phone]) {
-      grupos[phone] = {
-        id: Object.keys(grupos).length + 1,
-        name: msg.contact_name || phone,
-        phone,
-        preview: "",
-        time: "",
-        unread: 0,
-        messages: [],
-      };
-    }
-
-    grupos[phone].messages.unshift({
-      id: grupos[phone].messages.length + 1,
-      from: msg.direction === "outgoing" ? "agent" : "client",
-      text: msg.message_text || "",
-      time: new Date(msg.created_at).toLocaleTimeString("pt-BR", {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    });
-
-    if (!grupos[phone].preview) {
-      grupos[phone].preview = msg.message_text || "";
-      grupos[phone].time = new Date(msg.created_at).toLocaleTimeString("pt-BR", {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    }
-
-    return grupos;
-  }, {})
-) as Conversation[];
-
-setConversations(chats);
-if (chats.length > 0) setActiveChat(chats[0].id);
-  } catch (error) {
-    console.error("Erro:", error);
-  } finally {
-    setLoadingMessages(false);
-  }
-  }
-  
-
   useEffect(() => {
-  if (user) {
+    if (!user) { setConversations([]); setActiveChat(""); return; }
     loadData();
-    loadMessages();
-  }
-}, [user]);
+    const generation = ++inboxGeneration.current;
+    let running = false;
+    let stopped = false;
+    async function refresh() {
+      if (!supabase || stopped || running || sendingRef.current) return;
+      running = true;
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session || stopped) return;
+        const response = await fetch("/api/messages", { cache: "no-store", headers: { Authorization: `Bearer ${session.access_token}` } });
+        if (!response.ok) {
+          if (!stopped && (response.status === 401 || response.status === 403)) { setConversations([]); setActiveChat(""); }
+          return;
+        }
+        const { messages } = await response.json();
+        if (!Array.isArray(messages) || stopped || generation !== inboxGeneration.current || sendingRef.current) return;
+        const groups = new Map<string, Conversation>();
+        const seen = new Set<string>();
+        for (const msg of messages) {
+          if (typeof msg?.phone_number !== "string" || typeof msg?.message_id !== "string" || seen.has(msg.message_id)) continue;
+          seen.add(msg.message_id);
+          const phone = msg.phone_number;
+          const time = new Date(msg.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+          let chat = groups.get(phone);
+          if (!chat) {
+            chat = { id: phone, name: msg.contact_name || phone, phone, preview: msg.message_text || "", time, unread: 0, messages: [] };
+            groups.set(phone, chat);
+          }
+          if (chat.name === phone && msg.contact_name) chat.name = msg.contact_name;
+          chat.messages.unshift({ id: msg.message_id, from: msg.direction === "outgoing" ? "agent" : "client", text: msg.message_text || "", time });
+        }
+        const chats = Array.from(groups.values());
+        setConversations(chats);
+        setActiveChat(current => groups.has(current) ? current : chats[0]?.id ?? "");
+      } catch (error) { console.error("Erro ao atualizar conversas", error); }
+      finally { running = false; if (!stopped) setLoadingMessages(false); }
+    }
+    setLoadingMessages(true);
+    void refresh();
+    const timer = setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 5000);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [user?.id]);
+
   async function authenticate(e: React.FormEvent) {
     e.preventDefault();
     if (!supabase) return;
@@ -208,10 +179,11 @@ if (chats.length > 0) setActiveChat(chats[0].id);
 
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault();
-    if (!draft.trim() || !activeConversation || sending || !supabase) return;
+    if (!draft.trim() || !activeConversation || sendingRef.current || !supabase) return;
     const phone = activeConversation.phone.replace(/\D/g, "");
     const text = draft.trim();
     const chatId = activeConversation.id;
+    sendingRef.current = true;
     setSending(true);
     setMessage("");
     try {
@@ -238,7 +210,7 @@ if (chats.length > 0) setActiveChat(chats[0].id);
       const now = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
       setConversations(current => current.map(c => c.id === chatId ? {
         ...c, preview: text, time: now,
-        messages: [...c.messages, { id: Date.now(), from: "agent", text, time: now }]
+        messages: [...c.messages, { id: result.messageId, from: "agent", text, time: now }]
       } : c));
       setDraft(current => current.trim() === text ? "" : current);
       if (result.historySaved !== true) {
@@ -249,6 +221,7 @@ if (chats.length > 0) setActiveChat(chats[0].id);
       setMessage("Envio não confirmado. Confira a conversa antes de reenviar.");
       alert("Envio não confirmado. Confira a conversa antes de reenviar.");
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }
