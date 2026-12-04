@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
     const to = body?.to;
     const message = body?.text;
 
@@ -61,7 +61,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const response = await fetch(
+    let response: Response;
+    try {
+      response = await fetch(
       `https://graph.facebook.com/v22.0/${phoneId}/messages`,
       {
         method: "POST",
@@ -79,7 +81,14 @@ export async function POST(request: NextRequest) {
       }
     );
 
+    } catch {
+      return NextResponse.json({ success: false, deliveryUnknown: true, error: "Não foi possível confirmar o envio. Confira a conversa antes de reenviar." }, { status: 502 });
+    }
+
     if (!response.ok) {
+      if (response.status >= 500 || response.status === 408) {
+        return NextResponse.json({ success: false, deliveryUnknown: true, error: "Resultado do envio incerto. Confira a conversa antes de reenviar." }, { status: 502 });
+      }
   const metaError = await response.json().catch(() => ({}));
 
   console.error("Erro da API Meta:", {
@@ -94,9 +103,9 @@ export async function POST(request: NextRequest) {
   );
     }
 
-    const result = await response.json();
+    const result = await response.json().catch(() => null);
 
-    const messageId = result.messages?.[0]?.id;
+    const messageId = result?.messages?.[0]?.id;
     if (typeof messageId !== "string" || !messageId) {
       return NextResponse.json({ success: false, deliveryUnknown: true, error: "Meta não retornou identificador. Verifique antes de reenviar." }, { status: 502 });
     }
