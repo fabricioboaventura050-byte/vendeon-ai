@@ -59,6 +59,7 @@ export default function Home() {
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [editingCustomerId, setEditingCustomerId] = useState("");
   const [conversations, setConversations] = useState(initialConversations);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [activeChat, setActiveChat] = useState("");
@@ -72,6 +73,7 @@ export default function Home() {
   const [productName, setProductName] = useState("");
   const [productPrice, setProductPrice] = useState("");
   const [productDescription, setProductDescription] = useState("");
+  const [editingProductId, setEditingProductId] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const [selectedPlan, setSelectedPlan] = useState<"Inicial" | "Profissional" | "Empresarial">("Inicial");
   const [demoPrices, setDemoPrices] = useState<Record<"Inicial" | "Profissional" | "Empresarial", string>>({Inicial:"59,90",Profissional:"129,90",Empresarial:"249,90"});
@@ -279,19 +281,40 @@ export default function Home() {
       setMessage("Informe o nome e aguarde o carregamento da empresa.");
       return;
     }
-    const { data, error } = await supabase.from("customers").insert({
-      organization_id: organizationId,
+    const values = {
       name: customerName.trim(),
       email: customerEmail.trim() || null,
       phone: customerPhone.trim() || null
-    }).select("id, name, email, phone").single();
+    };
+    const query = editingCustomerId
+      ? supabase.from("customers").update(values).eq("id", editingCustomerId).eq("organization_id", organizationId)
+      : supabase.from("customers").insert({ organization_id: organizationId, ...values });
+    const { data, error } = await query.select("id, name, email, phone").single();
     if (error || !data) {
       setMessage("Não foi possível cadastrar o cliente. Confira sua permissão na empresa.");
       return;
     }
-    setCustomers(current => [data as Customer, ...current]);
+    setCustomers(current => editingCustomerId
+      ? current.map(customer => customer.id === editingCustomerId ? data as Customer : customer)
+      : [data as Customer, ...current]);
+    const wasEditing = Boolean(editingCustomerId);
+    setEditingCustomerId("");
     setCustomerName(""); setCustomerEmail(""); setCustomerPhone("");
-    setMessage("Cliente cadastrado com sucesso.");
+    setMessage(wasEditing ? "Cliente atualizado." : "Cliente cadastrado com sucesso.");
+  }
+
+  function editCustomer(customer: Customer) {
+    setEditingCustomerId(customer.id); setCustomerName(customer.name);
+    setCustomerEmail(customer.email || ""); setCustomerPhone(customer.phone || "");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function deleteCustomer(customer: Customer) {
+    if (!supabase || !["owner", "admin"].includes(memberRole) || !window.confirm(`Excluir o cadastro de ${customer.name}?`)) return;
+    const { error } = await supabase.from("customers").delete().eq("id", customer.id).eq("organization_id", organizationId);
+    if (error) { setMessage("Não foi possível excluir o cliente. Confira sua permissão."); return; }
+    setCustomers(current => current.filter(item => item.id !== customer.id));
+    setMessage("Cliente excluído.");
   }
 
   async function addLead(e: React.FormEvent) {
@@ -335,20 +358,41 @@ export default function Home() {
       setMessage("Confira o preço do produto.");
       return;
     }
-    const { data, error } = await supabase.from("products").insert({
-      organization_id: organizationId,
+    const values = {
       name: productName.trim(),
       description: productDescription.trim() || null,
-      price,
-      active: true
-    }).select("*").single();
+      price
+    };
+    const query = editingProductId
+      ? supabase.from("products").update(values).eq("id", editingProductId).eq("organization_id", organizationId)
+      : supabase.from("products").insert({ organization_id: organizationId, ...values, active: true });
+    const { data, error } = await query.select("*").single();
     if (error || !data) {
       setMessage("Não foi possível cadastrar o produto. A função de administrador é necessária.");
       return;
     }
-    setProducts(current => [data as Product, ...current]);
+    setProducts(current => editingProductId
+      ? current.map(product => product.id === editingProductId ? data as Product : product)
+      : [data as Product, ...current]);
+    const wasEditing = Boolean(editingProductId);
+    setEditingProductId("");
     setProductName(""); setProductPrice(""); setProductDescription("");
-    setMessage("Produto cadastrado com sucesso.");
+    setMessage(wasEditing ? "Produto atualizado." : "Produto cadastrado com sucesso.");
+  }
+
+  function editProduct(product: Product) {
+    setEditingProductId(product.id); setProductName(product.name);
+    setProductPrice(String(product.price)); setProductDescription(product.description || "");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function toggleProduct(product: Product) {
+    if (!supabase || !["owner", "admin"].includes(memberRole)) return;
+    const { data, error } = await supabase.from("products").update({ active: !product.active })
+      .eq("id", product.id).eq("organization_id", organizationId).select("*").single();
+    if (error || !data) { setMessage("Não foi possível alterar o status do produto."); return; }
+    setProducts(current => current.map(item => item.id === product.id ? data as Product : item));
+    setMessage(product.active ? "Produto arquivado." : "Produto ativado.");
   }
 
   async function saveWhatsAppPhoneId(e: React.FormEvent) {
@@ -431,7 +475,11 @@ export default function Home() {
       <div className="brand"><span className="brand-mark">V</span><b>VENDEON<span> AI</span></b></div>
       <div className="workspace"><span className="workspace-dot" /><div><small>ESPAÇO DE TRABALHO</small><strong>{user.user_metadata.company_name || "Minha empresa"}</strong></div><span className="chevron">⌄</span></div>
       <div className="nav-caption">MENU PRINCIPAL</div>
-      <nav>{navItems.map(item => <button key={item.id} className={`nav-item ${tab === item.id ? "active" : ""}`} onClick={() => item.id === "company-preview" ? router.push("/empresa") : setTab(item.id)}><span className="nav-icon">{item.icon}</span>{item.label}{item.id === "inbox" && conversations.length > 0 && <em>{conversations.length}</em>}</button>)}</nav>
+      <nav>{navItems.map(item => <button key={item.id} className={`nav-item ${tab === item.id ? "active" : ""}`} onClick={() => {
+        const routes: Record<string, string> = { "company-preview": "/empresa", automation: "/agente", plans: "/planos", "subscriptions-demo": "/planos", "reports-demo": "/relatorios", "team-demo": "/equipe", "notifications-demo": "/notificacoes" };
+        const destination = routes[item.id];
+        if (destination) router.push(destination); else setTab(item.id);
+      }}><span className="nav-icon">{item.icon}</span>{item.label}{item.id === "inbox" && conversations.length > 0 && <em>{conversations.length}</em>}</button>)}</nav>
       <div className="sidebar-bottom">
         <div className="connection-mini"><span className="status-dot offline" /><div><b>WhatsApp não conectado</b><small>Conecte sua conta para começar</small></div></div>
         <button className="profile" onClick={signout}><span className="avatar">{(user.email || "U").slice(0,1).toUpperCase()}</span><span><b>{user.email}</b><small>Sair da conta</small></span><span className="profile-more">⋯</span></button>
@@ -495,8 +543,8 @@ export default function Home() {
           <input className="crm-search" value={contactSearch} onChange={e => setContactSearch(e.target.value)} placeholder="Buscar por nome, telefone ou e-mail" aria-label="Pesquisar clientes" />
           <div className="crm-summary"><span>{filteredCustomers.length} clientes cadastrados</span><span>{conversationContacts.length} contatos nas conversas</span></div>
         </section>
-        <section className="surface-card"><h2>Cadastrar cliente</h2><form className="product-form" onSubmit={addCustomer}><input required maxLength={120} value={customerName} onChange={e=>setCustomerName(e.target.value)} placeholder="Nome do cliente" /><input type="email" maxLength={254} value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} placeholder="E-mail (opcional)" /><input type="tel" maxLength={32} value={customerPhone} onChange={e=>setCustomerPhone(e.target.value)} placeholder="Telefone (opcional)" /><button className="connect-btn" type="submit" disabled={!organizationId}>Cadastrar cliente</button></form><p>Os dados são salvos na lista de clientes desta empresa e protegidos pelo RLS.</p></section>
-        <section className="surface-card"><h2>Clientes cadastrados</h2><div className="table-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th></tr></thead><tbody>{filteredCustomers.map(customer => <tr key={customer.id}><td><b>{customer.name}</b></td><td>{customer.email || "—"}</td><td>{customer.phone || "—"}</td></tr>)}{filteredCustomers.length === 0 && <tr><td colSpan={3} className="empty-state">Nenhum cliente cadastrado encontrado.</td></tr>}</tbody></table></div></section>
+        <section className="surface-card"><h2>{editingCustomerId ? "Editar cliente" : "Cadastrar cliente"}</h2><form className="product-form" onSubmit={addCustomer}><input required maxLength={120} value={customerName} onChange={e=>setCustomerName(e.target.value)} placeholder="Nome do cliente" /><input type="email" maxLength={254} value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} placeholder="E-mail (opcional)" /><input type="tel" maxLength={32} value={customerPhone} onChange={e=>setCustomerPhone(e.target.value)} placeholder="Telefone (opcional)" /><button className="connect-btn" type="submit" disabled={!organizationId || !["owner","admin","agent"].includes(memberRole)}>{editingCustomerId ? "Salvar alterações" : "Cadastrar cliente"}</button>{editingCustomerId&&<button className="outline-btn" type="button" onClick={()=>{setEditingCustomerId("");setCustomerName("");setCustomerEmail("");setCustomerPhone("");}}>Cancelar</button>}</form><p>Os dados são salvos na lista de clientes desta empresa e protegidos pelo RLS.</p></section>
+        <section className="surface-card"><h2>Clientes cadastrados</h2><div className="table-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th>Ações</th></tr></thead><tbody>{filteredCustomers.map(customer => <tr key={customer.id}><td><b>{customer.name}</b></td><td>{customer.email || "—"}</td><td>{customer.phone || "—"}</td><td><div className="notice-demo-actions"><button type="button" className="outline-btn" disabled={! ["owner","admin","agent"].includes(memberRole)} onClick={()=>editCustomer(customer)}>Editar</button>{["owner","admin"].includes(memberRole)&&<button type="button" className="outline-btn" onClick={()=>void deleteCustomer(customer)}>Excluir</button>}</div></td></tr>)}{filteredCustomers.length === 0 && <tr><td colSpan={4} className="empty-state">Nenhum cliente cadastrado encontrado.</td></tr>}</tbody></table></div></section>
         <section className="surface-card"><h2>Cadastrar oportunidade no CRM</h2><form className="product-form" onSubmit={addLead}><input required maxLength={120} value={leadName} onChange={e=>setLeadName(e.target.value)} placeholder="Nome do contato" /><input type="email" maxLength={254} value={leadEmail} onChange={e=>setLeadEmail(e.target.value)} placeholder="E-mail (opcional)" /><input type="tel" maxLength={32} value={leadPhone} onChange={e=>setLeadPhone(e.target.value)} placeholder="Telefone (opcional)" /><input maxLength={160} value={leadInterest} onChange={e=>setLeadInterest(e.target.value)} placeholder="Interesse (opcional)" /><input inputMode="decimal" maxLength={20} value={leadValue} onChange={e=>setLeadValue(e.target.value)} aria-label="Valor da oportunidade" placeholder="Valor da oportunidade (R$)" /><select value={leadStage} onChange={e=>setLeadStage(e.target.value)} aria-label="Etapa do CRM"><option>Novo</option><option>Em contato</option><option>Negociação</option><option>Ganho</option><option>Perdido</option></select><button className="connect-btn" type="submit" disabled={!organizationId || !["owner","admin","agent"].includes(memberRole)}>Criar oportunidade</button></form></section>
         <section className="surface-card"><h2>Funil de vendas</h2><p>Atualize a etapa; a exclusão é reservada a administradores e proprietários.</p><div className="table-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th>Interesse</th><th>Etapa</th><th>Valor</th><th>Ações</th></tr></thead><tbody>{filteredLeads.map(l => <tr key={l.id}><td><b>{l.name}</b></td><td>{l.email || "—"}</td><td>{l.phone || "—"}</td><td>{l.interest || "—"}</td><td><select value={l.stage} disabled={!["owner","admin","agent"].includes(memberRole)} onChange={e=>void changeLeadStage(l.id,e.target.value)} aria-label={"Etapa de " + l.name}><option>Novo</option><option>Em contato</option><option>Negociação</option><option>Ganho</option><option>Perdido</option></select></td><td>{Number(l.value).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</td><td>{["owner","admin"].includes(memberRole)&&<button type="button" className="outline-btn" onClick={()=>void deleteLead(l.id)}>Excluir</button>}</td></tr>)}{filteredLeads.length === 0 && <tr><td colSpan={7} className="empty-state">Nenhuma oportunidade no funil.</td></tr>}</tbody></table></div></section>
         <section className="surface-card"><h2>Contatos das conversas</h2><p>Identificados pelas mensagens recebidas. Ainda não são clientes cadastrados no CRM.</p><div className="crm-conversation-list">{conversationContacts.map(c => <div className="crm-conversation" key={c.phone}><span className="contact-avatar">{c.name.slice(0,2).toUpperCase()}</span><div><b>{c.name}</b><small>{c.phone}</small></div><button className="outline-btn" onClick={() => { setActiveChat(c.id); setMobileChatOpen(true); setTab("inbox"); }}>Ver conversa</button></div>)}{conversationContacts.length === 0 && <p className="empty-state">Nenhum contato de conversa encontrado.</p>}</div></section>
@@ -505,8 +553,8 @@ export default function Home() {
 
       {tab === "knowledge" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">CATÁLOGO E BASE DE RESPOSTAS</div><h1>Produtos e respostas</h1><p>Cadastre e consulte produtos da empresa ativa.</p></div></div>
         <section className="surface-card"><h2>Pesquisar produtos</h2><input className="crm-search" aria-label="Pesquisar produtos" placeholder="Buscar por nome ou descrição" value={productSearch} onChange={e => setProductSearch(e.target.value)} /><div className="crm-summary"><span>{filteredProducts.length} produtos cadastrados</span></div></section>
-        <section className="surface-card"><h2>Cadastrar produto ou serviço</h2><p>O cadastro será salvo na empresa ativa. Somente proprietário ou administrador pode cadastrar produtos.</p><form className="product-form" onSubmit={addProduct}><input required maxLength={120} value={productName} onChange={e => setProductName(e.target.value)} placeholder="Nome do produto ou serviço" /><input inputMode="decimal" maxLength={20} required value={productPrice} onChange={e => setProductPrice(e.target.value)} placeholder="Preço (R$)" /><input maxLength={1000} value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Descrição (opcional)" /><button className="connect-btn" type="submit" disabled={!organizationId || !["owner","admin"].includes(memberRole)}>Cadastrar produto</button></form></section>
-        <section className="surface-card"><h2>Produtos cadastrados</h2><p>Produtos da empresa ativa.</p><div className="table-wrap"><table><thead><tr><th>Produto</th><th>Descrição</th><th>Preço</th></tr></thead><tbody>{filteredProducts.map(p => <tr key={p.id}><td><b>{p.name}</b></td><td>{p.description || "—"}</td><td>{Number(p.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td></tr>)}{filteredProducts.length === 0 && <tr><td colSpan={3} className="empty-state">Nenhum produto cadastrado encontrado.</td></tr>}</tbody></table></div></section>
+        <section className="surface-card"><h2>{editingProductId ? "Editar produto ou serviço" : "Cadastrar produto ou serviço"}</h2><p>O cadastro será salvo na empresa ativa. Somente proprietário ou administrador pode gerenciar produtos.</p><form className="product-form" onSubmit={addProduct}><input required maxLength={120} value={productName} onChange={e => setProductName(e.target.value)} placeholder="Nome do produto ou serviço" /><input inputMode="decimal" maxLength={20} required value={productPrice} onChange={e => setProductPrice(e.target.value)} placeholder="Preço (R$)" /><input maxLength={1000} value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Descrição (opcional)" /><button className="connect-btn" type="submit" disabled={!organizationId || !["owner","admin"].includes(memberRole)}>{editingProductId ? "Salvar alterações" : "Cadastrar produto"}</button>{editingProductId&&<button className="outline-btn" type="button" onClick={()=>{setEditingProductId("");setProductName("");setProductPrice("");setProductDescription("");}}>Cancelar</button>}</form></section>
+        <section className="surface-card"><h2>Produtos cadastrados</h2><p>Produtos ativos e arquivados da empresa.</p><div className="table-wrap"><table><thead><tr><th>Produto</th><th>Descrição</th><th>Preço</th><th>Status</th><th>Ações</th></tr></thead><tbody>{filteredProducts.map(p => <tr key={p.id}><td><b>{p.name}</b></td><td>{p.description || "—"}</td><td>{Number(p.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td><td>{p.active ? "Ativo" : "Arquivado"}</td><td><div className="notice-demo-actions"><button type="button" className="outline-btn" disabled={! ["owner","admin"].includes(memberRole)} onClick={()=>editProduct(p)}>Editar</button><button type="button" className="outline-btn" disabled={! ["owner","admin"].includes(memberRole)} onClick={()=>void toggleProduct(p)}>{p.active ? "Arquivar" : "Ativar"}</button></div></td></tr>)}{filteredProducts.length === 0 && <tr><td colSpan={5} className="empty-state">Nenhum produto cadastrado encontrado.</td></tr>}</tbody></table></div></section>
         <section className="surface-card"><h2>Respostas comerciais sugeridas</h2><p>Modelos para revisão humana. Não são enviados automaticamente.</p><div className="response-examples"><div><b>Saudação</b><p>Olá! Como podemos ajudar você hoje?</p></div><div><b>Preço e disponibilidade</b><p>Vou confirmar o preço e a disponibilidade com nossa equipe.</p></div><div><b>Atendimento humano</b><p>Claro! Vou encaminhar sua solicitação para um atendente.</p></div></div></section>
         <p className="dashboard-disclaimer">A IA segue desativada e não responde automaticamente. Os produtos cadastrados são salvos no espaço de trabalho atual.</p>
       </div>}
