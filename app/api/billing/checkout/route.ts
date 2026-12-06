@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
         billingTypes: ["CREDIT_CARD"], chargeTypes: ["RECURRENT"], externalReference: contractId,
         callback: { successUrl: `${callbackBase}/planos?retorno=aguardando`, cancelUrl: `${callbackBase}/planos?retorno=cancelado`, expiredUrl: `${callbackBase}/planos?retorno=expirado` },
         items: [{ name: planCatalog[plan].label, quantity: 1, value: planCatalog[plan].amount }],
-        customerData: { name, email, cpfCnpj, phone: typeof body.phone === "string" ? body.phone.replace(/\D/g, "").slice(0, 20) : undefined },
+        customer: customerId,
         subscription: { cycle: "MONTHLY", nextDueDate: new Date(Date.now() + 86400000).toISOString().slice(0,10) },
         minutesToExpire: 60,
       }) });
