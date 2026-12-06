@@ -13,7 +13,7 @@ Configure no Vercel, sempre como segredo quando aplicável e somente para o Prev
 | `ASAAS_SANDBOX_ENABLED` | Manter `false` até validar todas as variáveis e o webhook. |
 | `ASAAS_SANDBOX_API_KEY` | Chave criada na conta Asaas Sandbox; nunca usar chave de Produção. |
 | `ASAAS_SANDBOX_WEBHOOK_TOKEN` | Segredo aleatório criado para autenticar o webhook; usar o mesmo valor no painel Sandbox do Asaas. Não reutilizar a chave de API. |
-| `ASAAS_SANDBOX_ACCOUNT_ID` | ID da conta Sandbox retornado pela API `GET /myAccount`. |
+| `ASAAS_SANDBOX_ACCOUNT_ID` | ID da conta Sandbox, campo `id` da resposta `GET /v3/myAccount/status`. |
 | `ASAAS_SANDBOX_RETURN_URL` | URL HTTPS do Preview desta branch, nunca o domínio de Produção. |
 | `NEXT_PUBLIC_SUPABASE_URL` | URL do projeto Supabase de testes autorizado. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Chave pública do mesmo projeto de testes. |
