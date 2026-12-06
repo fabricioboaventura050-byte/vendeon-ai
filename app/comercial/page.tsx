@@ -26,7 +26,7 @@ export default function ComercialHome() {
           </div>
           <p className="note">Marca e planos provisórios. Ainda não há contratação, cobrança ou automação com IA disponíveis nesta página.</p>
         </div>
-        <div className="hero-visual" aria-label="Ilustração demonstrativa de uma central de atendimento">
+        <div className="hero-visual" role="img" aria-label="Ilustração demonstrativa de uma central de atendimento">
           <div className="dashboard-card">
             <div className="dash-head"><span className="dash-title">VENDEON AI · Central</span><span className="demo-label">ILUSTRAÇÃO</span></div>
             <div className="dash-body">
