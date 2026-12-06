@@ -7,10 +7,11 @@ const links = [
   ["Início", "/comercial"],
   ["Funcionalidades", "/comercial/funcionalidades"],
   ["Planos", "/comercial/planos"],
+  ["Partners", "/comercial/partners"],
+  ["Support", "/comercial/support"],
+  ["Security", "/comercial/security"],
+  ["Agentes", "/comercial/agentes"],
   ["Sobre", "/comercial/sobre"],
-  ["Ajuda", "/comercial/ajuda"],
-  ["Academy", "/comercial/academy"],
-  ["FAQ", "/comercial/faq"],
 ];
 
 export default function SiteShell({ children }: { children: ReactNode }) {
@@ -49,11 +50,13 @@ export default function SiteShell({ children }: { children: ReactNode }) {
             <span>VENDEON <b>AI</b></span>
           </Link>
           <p>Inteligência que transforma conversas em vendas.</p>
-          <div className="footer-links">
-            <Link href="/comercial/planos">Planos em estudo</Link>
+          <nav className="footer-links" aria-label="Links institucionais">
+            <Link href="/comercial/academy">Academy</Link>
+            <Link href="/comercial/ajuda">Central de ajuda</Link>
             <Link href="/comercial/faq">Perguntas frequentes</Link>
-            <Link href="/comercial/pre-lancamento">Pré-lançamento</Link>
-          </div>
+            <Link href="/comercial/termos">Minuta de termos</Link>
+            <Link href="/comercial/privacidade">Minuta de privacidade</Link>
+          </nav>
           <small>© 2026 VENDEON AI · Marca e oferta em fase de validação.</small>
         </div>
       </footer>
