@@ -46,3 +46,7 @@
 @media(max-width:1060px) and (min-width:701px){.site-header-inner{align-items:flex-start;flex-wrap:wrap;padding-top:14px;padding-bottom:14px}.site-nav{justify-content:flex-end;flex:1;flex-wrap:wrap;max-width:calc(100% - 180px)}}
 @media(max-width:700px){.site-header-inner{align-items:center}.site-nav{font-size:14px}.site-nav a{min-height:42px;display:flex;align-items:center}.site-nav .nav-cta{justify-content:center}.footer-links a{padding:5px 0}}
 @media(prefers-reduced-motion:reduce){.info-card,.content-card,.price-card{animation:none}.comercial-site *{scroll-behavior:auto!important;transition:none!important}}
+
+/* Movimento reduzido e foco acessível em todos os controles navegáveis. */
+.comercial-site a:focus-visible,.comercial-site button:focus-visible,.comercial-site summary:focus-visible{outline:3px solid #116b35;outline-offset:3px;border-radius:5px}
+@media(prefers-reduced-motion:reduce){.comercial-site .button:hover{transform:none}}
