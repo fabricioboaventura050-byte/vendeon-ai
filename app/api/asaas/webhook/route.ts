@@ -12,10 +12,10 @@ export async function POST(request: NextRequest) {
   const a = Buffer.from(expected, "utf8");
   const b = Buffer.from(received, "utf8");
   if (a.length !== b.length || !timingSafeEqual(a, b)) return new NextResponse("Não autorizado", { status: 401 });
-  const length = Number(request.headers.get("content-length") ?? 0);
-  if (length > 256_000) return new NextResponse("Payload muito grande", { status: 413 });
+  const body = await request.text();
+  if (Buffer.byteLength(body, "utf8") > 256_000) return new NextResponse("Payload muito grande", { status: 413 });
   let payload: unknown;
-  try { payload = await request.json(); } catch { return new NextResponse("JSON inválido", { status: 400 }); }
+  try { payload = JSON.parse(body); } catch { return new NextResponse("JSON inválido", { status: 400 }); }
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return new NextResponse("Evento inválido", { status: 400 });
   const event = payload as Record<string, unknown>;
   const account = event.account as Record<string, unknown> | undefined;
