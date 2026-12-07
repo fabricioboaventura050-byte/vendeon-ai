@@ -2,7 +2,7 @@
 
 Data de referência: 06/12/2026  
 Branch: `feature/site-comercial-vendeon-ai`  
-Branch de comparação: `feature/whatsapp-integracao-validada`
+Branch de integração prevista: `feature/integracao-final-vendeon-ai`
 
 ## Escopo e rotas
 
@@ -53,9 +53,9 @@ Os valores de planos estão marcados como provisórios; pré-lançamento não en
 
 ## Comparação para futura integração
 
-Na comparação feita em 06/12/2026, as branches divergiam: a comercial estava dois commits à frente do ancestral comum e a branch da plataforma um commit à frente. O conjunto de arquivos comerciais é novo sob `app/comercial/`; a mudança exclusiva da plataforma alcança `app/page.tsx`, `app/globals.css`, rotas de plataforma, biblioteca Supabase, migrações e `schema.sql`. Não foi identificado caminho de arquivo simultaneamente modificado nas duas linhas no comparativo consultado.
+Na comparação atual (07/12/2026) com `feature/integracao-final-vendeon-ai`, a branch comercial está 5 commits à frente e 16 atrás do ancestral comum. O diff do lado comercial contém os arquivos em `app/comercial/` e este documento. O PR #1 está aberto em modo draft, aponta para a branch de integração, e o GitHub informa `mergeable=true`; não foi feito merge. A verificação é apenas do estado atual do PR e não substitui testes de integração contra a versão mais recente do destino.
 
-O risco imediato de conflito textual é baixo; ainda assim, antes de integração, atualize a branch comercial com a branch de plataforma e revise o diff novamente. Preserve o `app/layout.tsx` principal e o `app/globals.css` da plataforma: o layout comercial deve continuar escopado em `app/comercial/layout.tsx` e seu CSS em `app/comercial/site.css`. Não integrar migrações comerciais com mudanças de banco sem a autorização e os controles de backup correspondentes.
+Não identifiquei caminhos comerciais conflitantes no diff consultado, mas a branch de integração avançou 16 commits desde a base comum. Antes de considerar o site pronto para integração final, atualize a branch comercial com a branch de integração por um processo controlado e rode novamente build, rotas, testes e inspeção visual no Preview unificado. Preserve `app/layout.tsx` e `app/globals.css` da plataforma: o layout comercial permanece escopado em `app/comercial/layout.tsx` e seu CSS em `app/comercial/site.css`. Não integre migrações comerciais com mudanças de banco sem autorização e controles de backup correspondentes.
 
 ## Verificações disponíveis e limites
 
@@ -63,5 +63,6 @@ O risco imediato de conflito textual é baixo; ainda assim, antes de integraçã
 - O build registrou avisos de compatibilidade de peer dependency: ESLint 10.16.0 enquanto plugins usados por `eslint-config-next` declaram suporte até ESLint 9. Os avisos não impediram o build, mas a árvore deve ser alinhada na revisão de dependências.
 - A consulta de GitHub Actions por workflow disparado por push para aquele commit retornou nenhuma execução.
 - A inspeção visual autenticada em mobile e desktop ainda precisa ser concluída. Este documento não declara aprovação visual nem medição de Core Web Vitals.
+- Em 07/12/2026, o deployment do commit comercial documentado está READY e o status Vercel do GitHub é sucesso. A consulta de Actions para o evento `pull_request` não encontrou execuções.
 
 Não houve merge, alteração de produção, mudança de banco, cobrança, envio de mensagens ou ativação de IA nesta revisão.
