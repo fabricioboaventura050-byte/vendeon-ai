@@ -53,7 +53,7 @@ Os valores de planos estão marcados como provisórios; pré-lançamento não en
 
 ## Comparação para futura integração
 
-Na comparação atual (07/12/2026) com `feature/integracao-final-vendeon-ai`, a branch comercial está 5 commits à frente e 16 atrás do ancestral comum. O diff do lado comercial contém os arquivos em `app/comercial/` e este documento. O PR #1 está aberto em modo draft, aponta para a branch de integração, e o GitHub informa `mergeable=true`; não foi feito merge. A verificação é apenas do estado atual do PR e não substitui testes de integração contra a versão mais recente do destino.
+Na comparação atual (07/12/2026) com `feature/integracao-final-vendeon-ai`, a branch comercial está 6 commits à frente e 16 atrás do ancestral comum. O diff do lado comercial contém os arquivos em `app/comercial/` e este documento. O PR #1 está aberto em modo draft, aponta para a branch de integração, e o GitHub informa `mergeable=true`; não foi feito merge. A verificação é apenas do estado atual do PR e não substitui testes de integração contra a versão mais recente do destino.
 
 Não identifiquei caminhos comerciais conflitantes no diff consultado, mas a branch de integração avançou 16 commits desde a base comum. Antes de considerar o site pronto para integração final, atualize a branch comercial com a branch de integração por um processo controlado e rode novamente build, rotas, testes e inspeção visual no Preview unificado. Preserve `app/layout.tsx` e `app/globals.css` da plataforma: o layout comercial permanece escopado em `app/comercial/layout.tsx` e seu CSS em `app/comercial/site.css`. Não integre migrações comerciais com mudanças de banco sem autorização e controles de backup correspondentes.
 
