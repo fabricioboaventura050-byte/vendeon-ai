@@ -1,6 +1,6 @@
 # Integração da área comercial — VENDEON AI
 
-Data de referência: 06/12/2026  
+Data de referência: 08/12/2026  
 Branch: `feature/site-comercial-vendeon-ai`  
 Branch de integração prevista: `feature/integracao-final-vendeon-ai`
 
@@ -53,16 +53,19 @@ Os valores de planos estão marcados como provisórios; pré-lançamento não en
 
 ## Comparação para futura integração
 
-Na comparação feita em 07/12/2026 com `feature/integracao-final-vendeon-ai`, as histórias divergiram e o destino tem 16 commits posteriores ao ancestral comum que ainda não estão na branch comercial. O diff comercial contém arquivos novos em `app/comercial/` e este documento. O PR #1 está aberto como draft, aponta para a branch de integração e o estado de merge consultado foi `clean`/`mergeable=true`; não houve merge. Essa sinalização confirma ausência de conflito textual naquele momento, mas não substitui testes no Preview unificado.
+Na comparação atual com `feature/integracao-final-vendeon-ai`, as branches continuam divergentes: a comercial tem 8 commits próprios e está 16 commits atrás da base de integração. O diff da comercial contém somente este documento e novos arquivos sob `app/comercial/`; não há caminhos comerciais compartilhados com as alterações da base no diff consultado. O PR #1 permanece aberto, draft, sem merge, com `mergeable=true` no estado consultado. Isso indica que o GitHub não detectou conflito textual naquele momento, mas não substitui uma integração atualizada e os testes no Preview unificado.
 
 Não identifiquei caminhos comerciais conflitantes no diff consultado. Antes de considerar o site pronto para integração final, atualize a branch comercial com a branch de integração por um processo controlado e rode novamente build, rotas, testes e inspeção visual no Preview unificado. Preserve `app/layout.tsx` e `app/globals.css` da plataforma: o layout comercial permanece escopado em `app/comercial/layout.tsx` e seu CSS em `app/comercial/site.css`. Não integre migrações comerciais com mudanças de banco sem autorização e controles de backup correspondentes.
 
 ## Verificações disponíveis e limites
 
-- O deployment Vercel de Preview no commit `35d4e590b21c46932df78179ba70582fc347045d` estava READY. O build passou compilação, TypeScript e geração de 23 páginas estáticas, incluindo as 14 rotas acima.
-- O build registrou avisos de compatibilidade de peer dependency: ESLint 10.16.0 enquanto plugins usados por `eslint-config-next` declaram suporte até ESLint 9. Os avisos não impediram o build, mas a árvore deve ser alinhada na revisão de dependências.
-- A consulta de GitHub Actions por workflow disparado por push para aquele commit retornou nenhuma execução.
-- A inspeção visual autenticada em mobile e desktop ainda precisa ser concluída. Este documento não declara aprovação visual nem medição de Core Web Vitals.
-- Em 07/12/2026, o deployment do commit comercial documentado está READY e o status Vercel do GitHub é sucesso. A consulta de Actions para o evento `pull_request` não encontrou execuções.
+Revisão atualizada em 08/12/2026:
+
+- O Preview mais recente da branch comercial está READY no commit `1eccac540b754c496d3beedea586f140c833c28f`; o status Vercel no commit está como sucesso. O build compilou e gerou 23 páginas estáticas.
+- Foram conferidas estaticamente as 14 rotas comerciais: cada página tem um H1; os estilos incluem breakpoints para tablet/celular, foco visível e suporte a `prefers-reduced-motion`. Foram contados 30 links internos nas páginas; o único destino fora do namespace comercial é `/`, que existe como página principal do produto.
+- A comparação documental de planos na branch `feature/asaas-financeiro-sandbox` confirma os mesmos valores provisórios: START/Inicial R$ 59,90; PRO/Profissional R$ 129,90; BUSINESS/Empresarial R$ 249,90. A página comercial não chama o checkout nem habilita compra.
+- O build ainda registra `ERESOLVE overriding peer dependency`: ESLint 10.16.0 é utilizado com plugins de `eslint-config-next@16.4.5` cujos intervalos de peer dependency terminam em ESLint 9. A compilação conclui, mas o alinhamento do pacote e do lockfile deve ocorrer antes de tratar essa advertência como resolvida. Também aparece aviso do ambiente npm sobre `cache-dir`.
+- A consulta de GitHub Actions não retornou execuções para push nem para pull request no head comercial. A validação de build disponível é o Preview da Vercel.
+- A revisão visual presencial/interativa em celulares e desktops e a medição de Core Web Vitals não foram concluídas. Não foi usado navegador nem criada URL de compartilhamento; portanto, o relatório não afirma certificação visual ou de desempenho real.
 
 Não houve merge, alteração de produção, mudança de banco, cobrança, envio de mensagens ou ativação de IA nesta revisão.
