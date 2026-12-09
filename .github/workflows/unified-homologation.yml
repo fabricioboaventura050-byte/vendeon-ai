@@ -25,5 +25,5 @@ jobs:
       - run: npm run test:commercial
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
       - run: npm run build
+      - run: npm run test:e2e
