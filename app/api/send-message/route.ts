@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { POST as sendWhatsAppMessage } from "@/app/api/whatsapp/messages/route";
-import { ApiError, apiError, organizationAccess, parseExplicitOrganizationId, record, requireString } from "@/app/lib/whatsapp-server";
+import { ApiError, apiError, organizationAccess, record, requireString } from "@/app/lib/whatsapp-server";
+import { parseExplicitOrganizationId } from "@/app/lib/whatsapp-organization.mjs";
 
 export async function POST(request: NextRequest) {
   try {
