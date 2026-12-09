@@ -152,14 +152,14 @@ jobs:
           do $$ begin
             if not vendeon_private.user_has_org_role('20000000-0000-4000-8000-000000000001',array['owner']) then raise exception 'reactivation failed'; end if;
             if (select count(*) from public.admin_audit_logs where action in ('company.suspended','company.reactivated')) <> 2 then raise exception 'reactivation audit missing'; end if;
-          end $;
+          end $$;
           -- All following records exist only in this disposable PostgreSQL service.
-          do $ begin
+          do $$ begin
             if (select count(*) from public.admin_plans where (id,monthly_price) in
               (('Inicial',59.90),('Profissional',129.90),('Empresarial',249.90))) <> 3 then
               raise exception 'checkout plan seed contract mismatch';
             end if;
-          end $;
+          end $$;
           insert into public.billing_contracts(id,organization_id,request_id,plan,amount,billing_type,status,created_by)
           values('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
             '40000000-0000-4000-8000-000000000001','Inicial',59.90,'PIX','active',
@@ -170,7 +170,7 @@ jobs:
           set role service_role;
           select public.admin_write_audited_action('10000000-0000-4000-8000-000000000001','affiliate.create',
             '{"name":"Affiliate Test","email":"affiliate@example.test","commission_percent":10}'::jsonb);
-          do $ declare v_affiliate uuid; v_result jsonb; v_commission uuid; begin
+          do $$ declare v_affiliate uuid; v_result jsonb; v_commission uuid; begin
             select id into v_affiliate from public.admin_affiliates where email='affiliate@example.test';
             perform public.admin_write_audited_action('10000000-0000-4000-8000-000000000001','affiliate.assign-company',
               pg_catalog.jsonb_build_object('affiliate_id',v_affiliate,'organization_id','20000000-0000-4000-8000-000000000001'));
@@ -194,6 +194,6 @@ jobs:
               '{"email":"new-admin@example.test","role":"support"}'::jsonb);
             if (select status from public.admin_users where email='new-admin@example.test') <> 'pending_allowlist' then raise exception 'administrator request granted active access'; end if;
             if (select count(*) from public.admin_audit_logs where action in ('affiliate.assign-company','notification.prepare-external','admin.request')) <> 3 then raise exception 'administrative audit missing'; end if;
-          end $;
+          end $$;
           reset role;
           SQL
