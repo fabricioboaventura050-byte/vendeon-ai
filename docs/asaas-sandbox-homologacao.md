@@ -72,3 +72,15 @@ Os termos de uso e a política de privacidade publicados pela VENDEON devem cont
 - **Antes de ativar o webhook, conferir `sendType: SEQUENTIALLY`.** A documentação oficial do Asaas explica que esse modo preserva a ordem; `NON_SEQUENTIALLY` pode entregar eventos em paralelo. Eventos duplicados são deduplicados pela aplicação, mas eventos distintos fora de ordem podem afetar o estado da assinatura. Referências: [Criar webhook](https://docs.asaas.com/reference/criar-novo-webhook) e [Receber eventos](https://docs.asaas.com/docs/receba-eventos-do-asaas-no-seu-endpoint-de-webhook).
 - CI do commit validado: lint, 6 testes de contrato, `npm audit --audit-level=moderate`, TypeScript e build — sucesso. Preview `READY`; o módulo permanece fechado.
 - Pix, boleto, recorrência, renovação, inadimplência, cancelamento, estorno e reenvio de eventos seguem como cenários de ponta a ponta pendentes, a executar exclusivamente no Sandbox após a autorização do usuário para habilitar a flag. Nesta etapa não houve chamadas de cobrança, estorno, escrita no Supabase ou ativação do webhook.
+
+
+## Conferência de conexão das variáveis — 2026-12-09
+
+A auditoria server-side foi somente leitura e a rota temporária usada para ela já foi removida do branch.
+
+- As oito variáveis exigidas estão presentes apenas no escopo Preview da branch financeira. A flag continua `false`.
+- A chave Asaas foi aceita no host `https://api-sandbox.asaas.com/v3`; o Account ID retornado pelo endpoint oficial corresponde ao valor configurado na Vercel. Nenhum valor de API key foi exibido.
+- O Supabase autenticou uma consulta sem linhas ao projeto `vuwbvibolcmuoecdpuqx`. A URL e a chave pública do Preview correspondem ao projeto de testes e são diferentes das variáveis Supabase de Production.
+- O webhook registrado aponta para o endpoint da branch Preview, está desativado e usa entrega `SEQUENTIALLY`. Os eventos configurados cobrem checkout, assinaturas e pagamentos.
+- O Asaas não retorna o `authToken` nas consultas posteriores ao webhook. Portanto, a leitura da configuração não comprova que o token do Asaas é idêntico ao segredo do Preview. O módulo e o webhook permanecem desativados até essa correspondência ser validada por um evento autenticado. Não habilitar o Sandbox antes disso.
+- O teste de conectividade não criou cobranças, alterou webhook, gravou dados no Supabase nem fez chamadas de escrita ao Asaas. A rota temporária de diagnóstico foi removida após a conferência.
