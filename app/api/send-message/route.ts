@@ -7,6 +7,7 @@ export async function POST(request: NextRequest) {
   try {
     if (process.env.WHATSAPP_SEND_ENABLED !== "true") throw new ApiError(403, "Envio real permanece desativado até a autorização de destinatário de teste.");
     const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+    if (!body) throw new ApiError(400, "Dados inválidos.");
     const to = typeof body?.to === "string" ? body.to : "";
     const text = typeof body?.text === "string" ? body.text : "";
     if (!to || !text) throw new ApiError(400, "Destinatário e mensagem são obrigatórios.");

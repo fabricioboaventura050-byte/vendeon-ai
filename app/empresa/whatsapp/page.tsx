@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { getSupabaseBrowserClient } from "@/app/lib/supabase-browser";
 
 type MetaWindow = Window & { FB?: { init(options: Record<string, unknown>): void; login(callback: (response: Record<string, unknown>) => void, options: Record<string, unknown>): void }; fbAsyncInit?: () => void };
-declare const process: { env: { NEXT_PUBLIC_META_APP_ID?: string; NEXT_PUBLIC_META_CONFIG_ID?: string } };
+declare const process: { env: { NEXT_PUBLIC_META_APP_ID?: string; NEXT_PUBLIC_META_CONFIG_ID?: string; NEXT_PUBLIC_META_GRAPH_API_VERSION?: string } };
 
 export default function WhatsAppSetupPage() {
   const [organizationId, setOrganizationId] = useState("");

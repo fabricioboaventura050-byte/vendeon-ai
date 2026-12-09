@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     const data = new FormData();
     data.set("messaging_product", "whatsapp");
     data.set("type", file.type);
-    data.set("file", file, file.name.replace(/[^\p{L}\p{N}._-]/gu, "_").slice(0, 120));
+    data.set("file", file, file.name.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120));
     const response = await fetch(`https://graph.facebook.com/${graphVersion()}/${account.phone_number_id}/media`, {
       method: "POST", headers: { Authorization: `Bearer ${decryptToken(secret.encrypted_access_token, account.id)}` }, body: data, cache: "no-store",
     });
