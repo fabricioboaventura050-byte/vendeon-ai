@@ -72,7 +72,7 @@ create table if not exists public.admin_commissions (
   payment_amount numeric(12,2) check (payment_amount >= 0),
   commission_percent numeric(5,2) check (commission_percent between 0 and 100),
   amount numeric(12,2) not null check (amount >= 0),
-  status text not null default 'pending' check (status in ('pending','approved','void')),
+  status text not null default 'pending' check (status in ('pending','approved','paid','void')),
   period_start date not null,
   created_at timestamptz not null default now()
 );
@@ -80,7 +80,8 @@ alter table public.admin_commissions add column if not exists payment_id uuid re
 alter table public.admin_commissions add column if not exists payment_amount numeric(12,2);
 alter table public.admin_commissions add column if not exists commission_percent numeric(5,2);
 alter table public.admin_commissions drop constraint if exists admin_commissions_status_check;
-alter table public.admin_commissions add constraint admin_commissions_status_check check (status in ('pending','approved','void'));
+-- Keep legacy paid rows readable as history; no administrative RPC creates or transfers a payout.
+alter table public.admin_commissions add constraint admin_commissions_status_check check (status in ('pending','approved','paid','void'));
 create unique index if not exists admin_commissions_payment_id_uq on public.admin_commissions(payment_id) where payment_id is not null;
 create index if not exists admin_commissions_affiliate_idx on public.admin_commissions(affiliate_id,created_at desc);
 create table if not exists public.admin_support_tickets (
