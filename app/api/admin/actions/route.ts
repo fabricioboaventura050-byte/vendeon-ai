@@ -72,15 +72,39 @@ export async function POST(request: Request) {
       p_organization_id: organizationId, p_status: status, p_reason: reason, p_actor_id: userId,
     });
     result = { error: error ? { message: error.message } : null };
-  } else if (action === "commission.create") {
+  } else if (action === "affiliate.assign-company") {
     const affiliateId = text(body.affiliate_id, 80);
-    const organizationId = text(body.organization_id, 80) || null;
-    const value = amount(body.amount);
-    const period = text(body.period_start, 10);
-    if (!/^[0-9a-f-]{36}$/i.test(affiliateId) || (organizationId && !/^[0-9a-f-]{36}$/i.test(organizationId)) || value === null || !/^\d{4}-\d{2}-\d{2}$/.test(period)) {
-      return NextResponse.json({ error: "Afiliado, valor e período válidos são obrigatórios." }, { status: 400 });
+    const organizationId = text(body.organization_id, 80);
+    if (!/^[0-9a-f-]{36}$/i.test(affiliateId) || !/^[0-9a-f-]{36}$/i.test(organizationId)) {
+      return NextResponse.json({ error: "Informe um afiliado e uma empresa válidos." }, { status: 400 });
     }
-    result = await audited({ affiliate_id: affiliateId, organization_id: organizationId, amount: value, period_start: period });
+    result = await audited({ affiliate_id: affiliateId, organization_id: organizationId });
+  } else if (action === "commission.calculate") {
+    const paymentId = text(body.payment_id, 80);
+    if (!/^[0-9a-f-]{36}$/i.test(paymentId)) return NextResponse.json({ error: "Informe um pagamento confirmado válido." }, { status: 400 });
+    try {
+      result = await db.rpc("admin_calculate_commission", { p_payment_id: paymentId, p_actor_id: userId });
+    } catch {
+      result = { error: { message: "ADMIN_COMMISSION_CALCULATION_FAILED" } };
+    }
+  } else if (action === "commission.approve") {
+    const commissionId = text(body.commission_id, 80);
+    if (body.confirmed !== true) return NextResponse.json({ error: "Confirme a aprovação da comissão." }, { status: 400 });
+    if (!/^[0-9a-f-]{36}$/i.test(commissionId)) return NextResponse.json({ error: "Comissão inválida." }, { status: 400 });
+    try {
+      result = await db.rpc("admin_approve_commission", { p_commission_id: commissionId, p_actor_id: userId });
+    } catch {
+      result = { error: { message: "ADMIN_COMMISSION_APPROVAL_FAILED" } };
+    }
+  } else if (action === "notification.prepare-external") {
+    const organizationId = text(body.organization_id, 80);
+    const channel = text(body.channel, 20);
+    const title = text(body.title, 120);
+    const message = text(body.message, 1000);
+    if (!/^[0-9a-f-]{36}$/i.test(organizationId) || !["email", "whatsapp"].includes(channel) || !title || !message) {
+      return NextResponse.json({ error: "Empresa, canal, título e mensagem são obrigatórios." }, { status: 400 });
+    }
+    result = await audited({ organization_id: organizationId, channel, title, message });
   } else if (action === "affiliate.create") {
     const name = text(body.name, 120);
     const email = text(body.email, 254).toLowerCase();
