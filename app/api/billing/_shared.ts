@@ -11,6 +11,7 @@ export const planCatalog: Record<BillingPlan, { amount: number; label: string }>
 
 export function sandboxReady() {
   const returnUrl = process.env.ASAAS_SANDBOX_RETURN_URL;
+  const webhookToken = process.env.ASAAS_SANDBOX_WEBHOOK_TOKEN;
   let validReturn = false;
   try {
     const url = new URL(returnUrl ?? "");
@@ -20,7 +21,7 @@ export function sandboxReady() {
   }
   return process.env.ASAAS_SANDBOX_ENABLED === "true" &&
     Boolean(process.env.ASAAS_SANDBOX_API_KEY) &&
-    Boolean(process.env.ASAAS_SANDBOX_WEBHOOK_TOKEN) &&
+    typeof webhookToken === "string" && webhookToken.length >= 32 && webhookToken.length <= 255 && !/\\s/.test(webhookToken) &&
     Boolean(process.env.ASAAS_SANDBOX_ACCOUNT_ID) && validReturn &&
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) &&
