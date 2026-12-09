@@ -152,5 +152,48 @@ jobs:
           do $$ begin
             if not vendeon_private.user_has_org_role('20000000-0000-4000-8000-000000000001',array['owner']) then raise exception 'reactivation failed'; end if;
             if (select count(*) from public.admin_audit_logs where action in ('company.suspended','company.reactivated')) <> 2 then raise exception 'reactivation audit missing'; end if;
-          end $$;
+          end $;
+          -- All following records exist only in this disposable PostgreSQL service.
+          do $ begin
+            if (select count(*) from public.admin_plans where (id,monthly_price) in
+              (('Inicial',59.90),('Profissional',129.90),('Empresarial',249.90))) <> 3 then
+              raise exception 'checkout plan seed contract mismatch';
+            end if;
+          end $;
+          insert into public.billing_contracts(id,organization_id,request_id,plan,amount,billing_type,status,created_by)
+          values('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
+            '40000000-0000-4000-8000-000000000001','Inicial',59.90,'PIX','active',
+            '10000000-0000-4000-8000-000000000001');
+          insert into public.billing_payments(id,organization_id,contract_id,asaas_payment_id,status,amount,paid_at)
+          values('50000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
+            '30000000-0000-4000-8000-000000000001','payment-test-001','received',100.00,now());
+          set role service_role;
+          select public.admin_write_audited_action('10000000-0000-4000-8000-000000000001','affiliate.create',
+            '{"name":"Affiliate Test","email":"affiliate@example.test","commission_percent":10}'::jsonb);
+          do $ declare v_affiliate uuid; v_result jsonb; v_commission uuid; begin
+            select id into v_affiliate from public.admin_affiliates where email='affiliate@example.test';
+            perform public.admin_write_audited_action('10000000-0000-4000-8000-000000000001','affiliate.assign-company',
+              pg_catalog.jsonb_build_object('affiliate_id',v_affiliate,'organization_id','20000000-0000-4000-8000-000000000001'));
+            v_result := public.admin_calculate_commission('50000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001');
+            if (v_result->>'duplicate')::boolean or (v_result->>'amount')::numeric <> 10 then raise exception 'commission calculation result incorrect'; end if;
+            v_commission := (v_result->>'commission_id')::uuid;
+            v_result := public.admin_calculate_commission('50000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001');
+            if not (v_result->>'duplicate')::boolean then raise exception 'commission retry was not idempotent'; end if;
+            v_result := public.admin_approve_commission(v_commission,'10000000-0000-4000-8000-000000000001');
+            if (v_result->>'status') <> 'approved' then raise exception 'commission approval failed'; end if;
+            v_result := public.admin_approve_commission(v_commission,'10000000-0000-4000-8000-000000000001');
+            if not (v_result->>'duplicate')::boolean then raise exception 'commission approval retry was not idempotent'; end if;
+            if (select count(*) from public.admin_commissions where payment_id='50000000-0000-4000-8000-000000000001') <> 1 then raise exception 'duplicate commission persisted'; end if;
+            if (select status from public.admin_commissions where id=v_commission) <> 'approved' then raise exception 'approved status missing'; end if;
+            if (select count(*) from public.admin_audit_logs where action='commission.calculated') <> 1 then raise exception 'commission calculation audit missing or duplicated'; end if;
+            if (select count(*) from public.admin_audit_logs where action='commission.approved') <> 1 then raise exception 'commission approval audit missing or duplicated'; end if;
+            perform public.admin_write_audited_action('10000000-0000-4000-8000-000000000001','notification.prepare-external',
+              '{"organization_id":"20000000-0000-4000-8000-000000000001","channel":"email","title":"Test","message":"Draft only"}'::jsonb);
+            if (select count(*) from public.admin_notification_outbox where delivery_status='prepared_disabled') <> 1 then raise exception 'external message was not inert'; end if;
+            perform public.admin_write_audited_action('10000000-0000-4000-8000-000000000001','admin.request',
+              '{"email":"new-admin@example.test","role":"support"}'::jsonb);
+            if (select status from public.admin_users where email='new-admin@example.test') <> 'pending_allowlist' then raise exception 'administrator request granted active access'; end if;
+            if (select count(*) from public.admin_audit_logs where action in ('affiliate.assign-company','notification.prepare-external','admin.request')) <> 3 then raise exception 'administrative audit missing'; end if;
+          end $;
+          reset role;
           SQL
