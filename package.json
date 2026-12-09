@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test:asaas": "node --test tests/asaas-sandbox-contract.test.mjs",
-    "test:admin": "node --test app/admin/tests/admin-access.test.mjs"
+    "test:admin": "node --test app/admin/tests/admin-access.test.mjs tests/admin-billing-plan.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
