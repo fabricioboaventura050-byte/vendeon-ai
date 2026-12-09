@@ -95,7 +95,7 @@ test("agent configuration accepts a valid setup and rejects malformed values", (
 });
 
 test("database contract requires tenant RLS and serializes usage against the monthly limit", () => {
-  const sql = readFileSync(new URL("../migrations/20261209_test_vendeon_intelligence.sql", import.meta.url), "utf8");
+  const sql = readFileSync(new URL("../migrations/20261209_02_test_vendeon_intelligence.sql", import.meta.url), "utf8");
   for (const table of ["intelligence_agents", "intelligence_knowledge_entries", "intelligence_usage_limits", "intelligence_usage_events", "intelligence_audit_events"]) {
     assert.match(sql, new RegExp(`alter table public\\.${table} enable row level security`, "i"));
   }
