@@ -11,8 +11,9 @@
 - A base de integração contém rotas de autenticação de clientes, WhatsApp, agente de IA e cobrança Asaas Sandbox; migrações SQL e validações específicas de Asaas e WhatsApp.
 - Branches independentes consultadas: Work 1 `feature/asaas-financeiro-sandbox` (`f451104e`), Work 3 `feature/vendeon-admin` (`25447a9`), Work 4 `feature/whatsapp-integracao-final` (`2e964a1`), Work 5 `feature/vendeon-intelligence` (`359b95e`). Work 2 é a branch-base de integração, cujo commit observado era de 06/12/2026 (`62d58e0`).
 - Supabase de testes `vuwbvibolcmuoecdpuqx`: ativo e saudável, região `sa-east-1`, PostgreSQL 17.12. A listagem de migrações mostra 11 migrações aplicadas, incluindo fundação multiempresa, hardening e Sandbox Asaas. **Nenhuma migração foi aplicada nesta auditoria.**
+- Preview Vercel da branch VENDEON LAUNCH no commit `9880141`: deployment READY; GET `/` respondeu HTTP 200 e GET `/api/billing/status` respondeu HTTP 200 com `ready:false`. [Abrir Preview](https://vendeon-769zfmpju-vendeon-ai.vercel.app).
 - Advisories do Supabase em 09/12/2026: proteção contra senhas vazadas desativada; duas tabelas internas de cobrança com RLS e sem políticas; uma FK sem índice; 12 índices ainda não utilizados.
-- No commit `17ed26f`, GitHub Actions passou: 9 testes estáticos, lint, `npm audit --audit-level=moderate`, TypeScript e build. Um scanner de segredos foi acrescentado depois; a primeira execução detectou um falso positivo em atribuições vazias de `.env.example`. A regra foi corrigida para limitar o valor à mesma linha e a nova execução está em andamento.
+- No commit `9880141`, GitHub Actions passou com 9/9 testes estáticos, scanner de segredos dos arquivos versionados, lint, `npm audit --audit-level=moderate`, TypeScript e build. As primeiras execuções do scanner identificaram um falso positivo em atribuições vazias de `.env.example`; a regra foi corrigida para limitar o valor à mesma linha. [Execução aprovada](https://github.com/fabricioboaventura050-byte/vendeon-ai/actions/runs/48411193956). O scanner cobre a árvore atual, não o histórico Git completo.
 
 As leituras do banco e do GitHub foram somente leitura. Os testes automatizados da branch verificam contratos de segurança no código/migrações. Eles são testes estáticos, não substituem testes de autorização contra PostgreSQL nem teste ponta a ponta com usuários reais de homologação.
 
@@ -20,9 +21,9 @@ As leituras do banco e do GitHub foram somente leitura. Os testes automatizados 
 
 | Área | Estado | Evidência / critério de saída | Responsável pela correção |
 |---|---|---|---|
-| Contratos de bloqueio de IA e envio real | **Aprovado (9/9 contratos no commit 17ed26f)** | Teste confirma respostas 403 e ausência de chamada OpenAI/envio na base testada | Work 5 / Work 4 se falhar |
-| Salvaguardas de cobrança Sandbox | **Aprovado (teste estático no commit 17ed26f)** | Teste verifica URL fixa Sandbox, flag explícita, autorização de gestor e idempotência | Work 1 |
-| HMAC do webhook Meta e autenticação de mensagens | **Aprovado (teste estático no commit 17ed26f)** | Teste estático procura validação HMAC e autenticação de usuário; não envia mensagem | Work 4 |
+| Contratos de bloqueio de IA e envio real | **Aprovado (9/9 contratos no commit 9880141)** | Teste confirma respostas 403 e ausência de chamada OpenAI/envio na base testada | Work 5 / Work 4 se falhar |
+| Salvaguardas de cobrança Sandbox | **Aprovado (teste estático no commit 9880141)** | Teste verifica URL fixa Sandbox, flag explícita, autorização de gestor e idempotência | Work 1 |
+| HMAC do webhook Meta e autenticação de mensagens | **Aprovado (teste estático no commit 9880141)** | Teste estático procura validação HMAC e autenticação de usuário; não envia mensagem | Work 4 |
 | RLS e papéis no banco | **Parcial** | SQL revoga acesso público e ativa RLS; tabelas internas de cobrança sem política são restritas a `service_role`. Falta teste negativo com dois tenants e papéis | Work 1, Work 4 e Work 5; Work 2 integra |
 | Credenciais no histórico e variáveis de produção | **Pendente** | Foi conferido apenas o modelo `.env.example`; não foi executado scanner completo de histórico/segredos | Work 2 e responsável Vercel |
 | Migrações combinadas dos cinco Works | **Bloqueado** | Branch-base está atrasada em relação a commits dos Works; falta snapshot unificado e PostgreSQL descartável | Work 2 coordena; cada Work corrige sua migração |
