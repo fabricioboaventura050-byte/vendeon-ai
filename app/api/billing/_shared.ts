@@ -21,7 +21,7 @@ export function sandboxReady() {
   }
   return process.env.ASAAS_SANDBOX_ENABLED === "true" &&
     Boolean(process.env.ASAAS_SANDBOX_API_KEY) &&
-    typeof webhookToken === "string" && webhookToken.length >= 32 && webhookToken.length <= 255 && !/\\s/.test(webhookToken) &&
+    typeof webhookToken === "string" && webhookToken.length >= 32 && webhookToken.length <= 255 && !/\s/.test(webhookToken) &&
     Boolean(process.env.ASAAS_SANDBOX_ACCOUNT_ID) && validReturn &&
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) &&
