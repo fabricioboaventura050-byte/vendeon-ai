@@ -1,4 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "if [ -n \"$npm_config_cache_dir\" ]; then export npm_config_cache=\"$npm_config_cache_dir\"; elif [ -n \"$NPM_CONFIG_CACHE_DIR\" ]; then export npm_config_cache=\"$NPM_CONFIG_CACHE_DIR\"; fi; unset npm_config_cache_dir NPM_CONFIG_CACHE_DIR; npm ci --no-audit --no-fund"
+  "installCommand": "sh scripts/vercel-install.sh"
 }
