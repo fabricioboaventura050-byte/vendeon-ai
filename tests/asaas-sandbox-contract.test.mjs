@@ -62,7 +62,7 @@ test("billing tables keep tenant RLS and privileged webhook execution server-onl
   for (const table of ["billing_contracts", "asaas_billing_customers", "billing_payments", "asaas_webhook_events"]) {
     assert.match(migration, new RegExp(`alter table public\\.${table} enable row level security`, "i"), table);
   }
-  assert.match(migration, /auth\\.role\\(\\)[\\s\\S]{0,40}<>\\s*'service_role'/);
+  assert.match(migration, /coalesce\\(auth\\.role\\(\\),\\s*''\\)\\s*<>\\s*'service_role'/i);
   assert.match(migration, /revoke all on function public\.process_asaas_webhook\(jsonb\) from public, anon, authenticated/i);
   assert.match(migration, /grant execute on function public\.process_asaas_webhook\(jsonb\) to service_role/i);
 });
