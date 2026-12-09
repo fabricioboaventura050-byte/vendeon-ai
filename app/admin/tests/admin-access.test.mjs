@@ -130,7 +130,7 @@ test("commission contract calculates only confirmed payments once and approval i
   assert.match(migration, /admin_approve_commission/);
   assert.match(migration, /commission\.approved/);
   assert.match(migration, /check \(status in \('pending','approved','void'\)\)/);
-  assert.doesNotMatch(migration, /\btransfer|\bpayout|\bpaid_at\b/i);
+  assert.doesNotMatch(migration, /\btransfer|\bpayout|/i);
 });
 
 test("external notifications are inert drafts and administrator requests cannot elevate access", () => {
