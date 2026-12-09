@@ -53,7 +53,10 @@ export default function AdminPanel() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
   useEffect(() => {
     const client = getSupabaseBrowserClient();
     if (!client) return;

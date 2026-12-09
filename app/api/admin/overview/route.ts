@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { isDenied, requirePlatformAdmin } from "../_auth";
 
 export const dynamic = "force-dynamic";
+type DataRow = Record<string, unknown>;
+type Dataset = { data: DataRow[]; available: boolean; reason?: string };
 const selectColumns: Record<string, string> = {
   organizations: "id,name,created_at",
   customers: "id,organization_id,name,email,phone,created_at",
@@ -33,11 +35,11 @@ export async function GET(request: Request) {
     if (table === "whatsapp_usage_events") query = query.order("occurred_at", { ascending: false });
     else if (table !== "admin_notification_reads") query = query.order("created_at", { ascending: false });
     const { data, error } = await query.limit(5000);
-    return error ? { data: [] as Record<string, any>[], available: false, reason: "Tabela ou migração ainda indisponível" } : { data: (data ?? []) as Record<string, any>[], available: true };
+    return error ? { data: [] as DataRow[], available: false, reason: "Tabela ou migração ainda indisponível" } : { data: (data ?? []) as DataRow[], available: true };
   };
   const names = Object.keys(selectColumns);
   const entries = await Promise.all(names.map(async (name) => [name, await read(name)] as const));
-  const datasets = Object.fromEntries(entries) as Record<string, { data: Record<string, any>[]; available: boolean; reason?: string }>;
+  const datasets = Object.fromEntries(entries) as Record<string, Dataset>;
   const rows = (name: string) => datasets[name]?.data ?? [];
   const organizations = rows("organizations");
   const controls = new Map(rows("admin_company_controls").map((row) => [row.organization_id, row]));
@@ -53,7 +55,7 @@ export async function GET(request: Request) {
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const yearStart = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
-  const sumSince = (records: Record<string, any>[], dateField: string, from: Date, valueField: string) => records
+  const sumSince = (records: DataRow[], dateField: string, from: Date, valueField: string) => records
     .filter((item) => item[dateField] && Number.isFinite(Date.parse(String(item[dateField]))) && Date.parse(String(item[dateField])) >= from.getTime())
     .reduce((sum, item) => sum + (Number.isFinite(Number(item[valueField])) ? Number(item[valueField]) : 0), 0);
   const revenueMonth = datasets.billing_payments.available ? sumSince(paid, "paid_at", monthStart, "amount") : null;

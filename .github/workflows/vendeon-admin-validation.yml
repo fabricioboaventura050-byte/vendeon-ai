@@ -63,14 +63,15 @@ jobs:
           PGPASSWORD: postgres
         run: |
           set -euo pipefail
-          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f schema.sql
+          git fetch --no-tags origin feature/whatsapp-integracao-final
+          git show FETCH_HEAD:schema.sql > "$RUNNER_TEMP/supabase-base.sql"
+          git show FETCH_HEAD:migrations/20261209_whatsapp_cloud_api.sql > "$RUNNER_TEMP/work4-whatsapp.sql"
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/supabase-base.sql"
           psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261204_test_commercial_features.sql
           psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261205_test_fresh_schema_policy_cleanup.sql
           psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261205_test_invitation_digest_fix.sql
           psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261205_test_security_hardening.sql
           psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261205_test_asaas_billing.sql
-          git fetch --no-tags origin feature/whatsapp-integracao-final
-          git show FETCH_HEAD:migrations/20261209_whatsapp_cloud_api.sql > "$RUNNER_TEMP/work4-whatsapp.sql"
           psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/work4-whatsapp.sql"
           git fetch --no-tags origin feature/vendeon-intelligence
           git show FETCH_HEAD:migrations/20261209_test_vendeon_intelligence.sql > "$RUNNER_TEMP/work5-intelligence.sql"
