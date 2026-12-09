@@ -21,8 +21,8 @@ Crie as variáveis em Vercel → projeto `vendeon-ai` → Settings → Environme
 | `META_APP_ID` | sim, mesmo App ID | Mesmo App Dashboard; usado no exchange OAuth server side. |
 | `META_APP_SECRET` | sim, segredo | Meta App Dashboard → Settings → Basic → App Secret → Show. Só Preview/server side. |
 | `NEXT_PUBLIC_META_CONFIG_ID` | sim para abrir o fluxo | Meta App Dashboard → Facebook Login for Business → Configurations → configuração criada a partir de WhatsApp Embedded Signup. Copie Configuration ID. |
-| `META_GRAPH_API_VERSION` | sim | Defina exatamente `v27.0`, a versão atual mostrada na documentação Meta consultada. |
-| `NEXT_PUBLIC_META_GRAPH_API_VERSION` | recomendada | Defina `v27.0` para alinhar o SDK JavaScript e as chamadas no servidor. |
+| `META_GRAPH_API_VERSION` | recomendada | Defina `v27.0`; o servidor também usa esse padrão quando a variável não existe. |
+| `NEXT_PUBLIC_META_GRAPH_API_VERSION` | recomendada | Defina `v27.0` para alinhar o SDK JavaScript; se ausente, a tela também usa esse padrão. |
 | `WHATSAPP_VERIFY_TOKEN` | sim para webhook | Crie uma string aleatória longa em um gerenciador de senhas. Você escolhe o valor; insira a mesma string em Vercel e no campo Verify Token do webhook no Meta App Dashboard. |
 | `WHATSAPP_TOKEN_ENCRYPTION_KEY` | sim para salvar tokens | Gere 32 bytes aleatórios e codifique em Base64; guarde no gerenciador de senhas. Chave do lado servidor, distinta do App Secret. Perder/alterar sem recriptografar impede ler os tokens já guardados. |
 | `WHATSAPP_SEND_ENABLED` | não; manter `false` | Controle local. Não habilitar durante esta etapa. |
@@ -80,8 +80,8 @@ A ordem recomendada para consolidação é: alinhar dependências/manifests e mi
 7. Testar atribuição para funcionário da mesma empresa e negar usuário de outra empresa; transferir conversa humano/IA e confirmar que a execução IA continua bloqueada.
 8. Revogar consentimento, simular webhook repetido, erro Meta, token expirado e reconexão. Confirmar logs sem token/código/PIN e custo somente com valores fornecidos pela Meta.
 
-## Testes automatizados e Preview
+## Revisão de armazenamento de tokens\n\nA credencial recebida da Meta é trocada no backend e cifrada com AES-256-GCM, nonce aleatório, tag de autenticação e AAD vinculada ao ID da conta. O token cifrado fica em `whatsapp_secrets`, tabela com RLS sem policy e permissões revogadas para `anon` e `authenticated`; a leitura é somente via `service_role` no servidor. Tokens, códigos OAuth e PIN não são retornados ao navegador nem escritos em logs. A chave de criptografia é independente do App Secret e não deve ser rotacionada sem recriptografar as credenciais existentes; perdê-la torna os tokens ilegíveis. O Preview não tem variáveis próprias no momento da revisão, e nenhuma credencial de produção foi lida ou copiada.\n\n## Testes automatizados e Preview
 
 O workflow valida mensagens Meta simuladas, assinatura HMAC, versão Graph, mídia/modelos, status/deduplicação, consentimento/janela/horários, TypeScript, lint, audit e build. Um job separado PostgreSQL 16 aplica a migração duas vezes e verifica isolamento entre organizações, RLS, acesso secreto e chaves duplicadas. Nenhum teste automatizado envia mensagem externa.
 
-Preview atual antes desta revisão: https://vendeon-af3fwme60-vendeon-ai.vercel.app
+Preview independente da branch: https://vendeon-ai-git-feature-whatsapp-integracao-final-vendeon-ai.vercel.app
