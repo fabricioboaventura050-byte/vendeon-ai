@@ -9,6 +9,15 @@ create table if not exists public.admin_plans (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Keep the established financial checkout codes/prices as the initial shared plan contract.
+-- ON CONFLICT preserves any values already managed by the owner on later migration runs.
+insert into public.admin_plans(id,name,monthly_price,active,description)
+values
+  ('Inicial','Inicial',59.90,true,'Plano disponível no checkout Sandbox.'),
+  ('Profissional','Profissional',129.90,true,'Plano disponível no checkout Sandbox.'),
+  ('Empresarial','Empresarial',249.90,true,'Plano disponível no checkout Sandbox.')
+on conflict(id) do nothing;
+
 create table if not exists public.admin_expenses (
   id uuid primary key default gen_random_uuid(),
   description text not null check (length(btrim(description)) between 1 and 180),
@@ -46,15 +55,33 @@ create table if not exists public.admin_affiliates (
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now()
 );
+create table if not exists public.admin_affiliate_organizations (
+  organization_id uuid primary key references public.organizations(id) on delete restrict,
+  affiliate_id uuid not null references public.admin_affiliates(id) on delete restrict,
+  assigned_by uuid not null references auth.users(id),
+  assigned_at timestamptz not null default now()
+);
+create index if not exists admin_affiliate_org_affiliate_idx
+  on public.admin_affiliate_organizations(affiliate_id,assigned_at desc);
+
 create table if not exists public.admin_commissions (
   id uuid primary key default gen_random_uuid(),
   affiliate_id uuid not null references public.admin_affiliates(id) on delete restrict,
   organization_id uuid references public.organizations(id) on delete set null,
+  payment_id uuid references public.billing_payments(id) on delete restrict,
+  payment_amount numeric(12,2) check (payment_amount >= 0),
+  commission_percent numeric(5,2) check (commission_percent between 0 and 100),
   amount numeric(12,2) not null check (amount >= 0),
-  status text not null default 'pending' check (status in ('pending','approved','paid','void')),
+  status text not null default 'pending' check (status in ('pending','approved','void')),
   period_start date not null,
   created_at timestamptz not null default now()
 );
+alter table public.admin_commissions add column if not exists payment_id uuid references public.billing_payments(id) on delete restrict;
+alter table public.admin_commissions add column if not exists payment_amount numeric(12,2);
+alter table public.admin_commissions add column if not exists commission_percent numeric(5,2);
+alter table public.admin_commissions drop constraint if exists admin_commissions_status_check;
+alter table public.admin_commissions add constraint admin_commissions_status_check check (status in ('pending','approved','void'));
+create unique index if not exists admin_commissions_payment_id_uq on public.admin_commissions(payment_id) where payment_id is not null;
 create index if not exists admin_commissions_affiliate_idx on public.admin_commissions(affiliate_id,created_at desc);
 create table if not exists public.admin_support_tickets (
   id uuid primary key default gen_random_uuid(),
@@ -77,6 +104,19 @@ create table if not exists public.admin_notifications (
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now()
 );
+-- External notification drafts are audited and retained without any delivery worker or send endpoint.
+create table if not exists public.admin_notification_outbox (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references public.organizations(id) on delete restrict,
+  channel text not null check (channel in ('email','whatsapp')),
+  title text not null check (length(btrim(title)) between 1 and 120),
+  message text not null check (length(btrim(message)) between 1 and 1000),
+  delivery_status text not null default 'prepared_disabled' check (delivery_status = 'prepared_disabled'),
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now()
+);
+create index if not exists admin_notification_outbox_created_idx on public.admin_notification_outbox(created_at desc);
+
 create table if not exists public.admin_users (
   id uuid primary key default gen_random_uuid(),
   email text not null unique check (email = lower(btrim(email))),
@@ -117,8 +157,8 @@ create table if not exists public.admin_notification_reads (
 );
 alter table public.admin_company_controls enable row level security;
 alter table public.admin_notification_reads enable row level security;
-revoke all on public.admin_company_controls,public.admin_notification_reads from public,anon,authenticated;
-grant all on public.admin_company_controls,public.admin_notification_reads to service_role;
+revoke all on public.admin_company_controls,public.admin_notification_reads,public.admin_affiliate_organizations,public.admin_notification_outbox from public,anon,authenticated;
+grant all on public.admin_company_controls,public.admin_notification_reads,public.admin_affiliate_organizations,public.admin_notification_outbox to service_role;
 
 -- An RPC makes the status change and its audit entry atomic. It never deletes organization data.
 create or replace function public.admin_set_company_status(
@@ -189,7 +229,7 @@ declare t text;
 begin
   foreach t in array array['admin_plans','admin_expenses','admin_ai_usage','admin_whatsapp_status',
     'admin_affiliates','admin_commissions','admin_support_tickets','admin_notifications','admin_users',
-    'admin_platform_settings','admin_audit_logs','admin_company_controls','admin_notification_reads'] loop
+    'admin_platform_settings','admin_audit_logs','admin_company_controls','admin_notification_reads','admin_affiliate_organizations','admin_notification_outbox'] loop
     execute format('alter table public.%I enable row level security',t);
     execute format('revoke all on public.%I from public, anon, authenticated',t);
     execute format('grant all on public.%I to service_role',t);
@@ -223,6 +263,9 @@ begin
         coalesce((v_payload->>'expense_date')::date,current_date),p_actor_id)
       returning id::text into v_id;
     when 'plan.save' then
+      if coalesce(v_payload->>'id','') not in ('Inicial','Profissional','Empresarial') then
+        raise exception 'Unsupported checkout plan code';
+      end if;
       insert into public.admin_plans(id,name,monthly_price,active,description,updated_by)
       values (v_payload->>'id',v_payload->>'name',(v_payload->>'monthly_price')::numeric,
         coalesce((v_payload->>'active')::boolean,true),coalesce(v_payload->>'description',''),p_actor_id)
@@ -249,10 +292,21 @@ begin
       values((v_payload->>'notification_id')::uuid,p_actor_id,pg_catalog.now())
       on conflict(notification_id,admin_user_id) do update set read_at=excluded.read_at
       returning notification_id::text into v_id;
-    when 'commission.create' then
-      insert into public.admin_commissions(affiliate_id,organization_id,amount,period_start,status)
-      values((v_payload->>'affiliate_id')::uuid,nullif(v_payload->>'organization_id','')::uuid,
-        (v_payload->>'amount')::numeric,(v_payload->>'period_start')::date,'pending')
+    when 'affiliate.assign-company' then
+      if not exists(select 1 from public.admin_affiliates a
+        where a.id=(v_payload->>'affiliate_id')::uuid and a.status='active') then
+        raise exception 'Active affiliate not found';
+      end if;
+      insert into public.admin_affiliate_organizations(organization_id,affiliate_id,assigned_by,assigned_at)
+      values((v_payload->>'organization_id')::uuid,(v_payload->>'affiliate_id')::uuid,p_actor_id,pg_catalog.now())
+      on conflict(organization_id) do update set affiliate_id=excluded.affiliate_id,assigned_by=p_actor_id,assigned_at=pg_catalog.now()
+      returning organization_id::text into v_id;
+    when 'notification.prepare-external' then
+      if coalesce(v_payload->>'channel','') not in ('email','whatsapp') then
+        raise exception 'Unsupported external notification channel';
+      end if;
+      insert into public.admin_notification_outbox(organization_id,channel,title,message,delivery_status,created_by)
+      values((v_payload->>'organization_id')::uuid,v_payload->>'channel',v_payload->>'title',v_payload->>'message','prepared_disabled',p_actor_id)
       returning id::text into v_id;
     when 'affiliate.create' then
       insert into public.admin_affiliates(name,email,commission_percent,status,created_by)
@@ -284,3 +338,64 @@ end
 $$;
 revoke all on function public.admin_write_audited_action(uuid,text,jsonb) from public,anon,authenticated;
 grant execute on function public.admin_write_audited_action(uuid,text,jsonb) to service_role;
+
+-- Calculate from confirmed financial rows. payment_id uniqueness and payment-row locking make retries idempotent.
+create or replace function public.admin_calculate_commission(p_payment_id uuid,p_actor_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $
+declare
+  v_payment public.billing_payments%rowtype;
+  v_affiliate public.admin_affiliates%rowtype;
+  v_existing public.admin_commissions%rowtype;
+  v_id uuid;
+  v_amount numeric(12,2);
+begin
+  if p_payment_id is null or p_actor_id is null then raise exception 'Invalid commission request'; end if;
+  select * into v_payment from public.billing_payments where id=p_payment_id for update;
+  if not found then raise exception 'Financial payment not found'; end if;
+  if pg_catalog.lower(v_payment.status) not in ('paid','received','confirmed') then
+    raise exception 'Only confirmed payments may generate commissions';
+  end if;
+  select a.* into v_affiliate
+    from public.admin_affiliate_organizations ao
+    join public.admin_affiliates a on a.id=ao.affiliate_id
+   where ao.organization_id=v_payment.organization_id and a.status='active'
+   for update of ao,a;
+  if not found then raise exception 'No active affiliate is linked to the paying company'; end if;
+  select * into v_existing from public.admin_commissions where payment_id=p_payment_id for update;
+  if found then
+    return pg_catalog.jsonb_build_object('commission_id',v_existing.id,'duplicate',true,'status',v_existing.status,'amount',v_existing.amount);
+  end if;
+  v_amount := pg_catalog.round(v_payment.amount * v_affiliate.commission_percent / 100,2);
+  insert into public.admin_commissions(affiliate_id,organization_id,payment_id,payment_amount,commission_percent,amount,status,period_start)
+  values(v_affiliate.id,v_payment.organization_id,p_payment_id,v_payment.amount,v_affiliate.commission_percent,
+    v_amount,'pending',coalesce(v_payment.paid_at,v_payment.created_at)::date)
+  returning id into v_id;
+  insert into public.admin_audit_logs(actor_id,action,details)
+  values(p_actor_id,'commission.calculated',pg_catalog.jsonb_build_object(
+    'commission_id',v_id,'payment_id',p_payment_id,'payment_amount',v_payment.amount,
+    'commission_percent',v_affiliate.commission_percent,'amount',v_amount,'status','pending'));
+  return pg_catalog.jsonb_build_object('commission_id',v_id,'duplicate',false,'status','pending','amount',v_amount);
+end $;
+revoke all on function public.admin_calculate_commission(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.admin_calculate_commission(uuid,uuid) to service_role;
+
+create or replace function public.admin_approve_commission(p_commission_id uuid,p_actor_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $
+declare v_commission public.admin_commissions%rowtype;
+begin
+  if p_commission_id is null or p_actor_id is null then raise exception 'Invalid commission approval'; end if;
+  select * into v_commission from public.admin_commissions where id=p_commission_id for update;
+  if not found then raise exception 'Commission not found'; end if;
+  if v_commission.status='approved' then
+    return pg_catalog.jsonb_build_object('commission_id',v_commission.id,'duplicate',true,'status','approved');
+  end if;
+  if v_commission.status <> 'pending' then raise exception 'Only pending commissions can be approved'; end if;
+  update public.admin_commissions set status='approved' where id=p_commission_id;
+  insert into public.admin_audit_logs(actor_id,action,details)
+  values(p_actor_id,'commission.approved',pg_catalog.jsonb_build_object(
+    'commission_id',p_commission_id,'payment_id',v_commission.payment_id,'amount',v_commission.amount));
+  return pg_catalog.jsonb_build_object('commission_id',p_commission_id,'duplicate',false,'status','approved');
+end $;
+revoke all on function public.admin_approve_commission(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.admin_approve_commission(uuid,uuid) to service_role;
+
