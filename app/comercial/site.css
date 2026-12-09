@@ -50,3 +50,20 @@
 /* Movimento reduzido e foco acessível em todos os controles navegáveis. */
 .comercial-site a:focus-visible,.comercial-site button:focus-visible,.comercial-site summary:focus-visible{outline:3px solid #116b35;outline-offset:3px;border-radius:5px}
 @media(prefers-reduced-motion:reduce){.comercial-site .button:hover{transform:none}}
+
+
+/* Contraste WCAG AA para textos pequenos e links em conteúdo claro. */
+.comercial-site .eyebrow,
+.comercial-site .site-brand b,
+.comercial-site .hero h1 span,
+.comercial-site .faq-list summary:after,
+.comercial-site .check-list li:before,
+.comercial-site .price-card li:before,
+.comercial-site .timeline b,
+.comercial-site .breadcrumb a,
+.comercial-site p a{color:#116b35!important}
+.comercial-site .dash-sidebar{color:#56675d}
+.comercial-site .dash-main>p,
+.comercial-site .dash-legend,
+.comercial-site .footer-inner>small,
+.comercial-site .note{color:#56675d!important}
