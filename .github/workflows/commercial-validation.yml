@@ -1,0 +1,34 @@
+name: Commercial validation
+
+on:
+  push:
+    branches:
+      - feature/site-comercial-vendeon-ai
+  pull_request:
+    branches:
+      - feature/integracao-final-vendeon-ai
+
+concurrency:
+  group: commercial-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Commercial route smoke tests
+        run: npm test
+      - name: Production build
+        run: npm run build
