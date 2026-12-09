@@ -1,6 +1,6 @@
 # Integração da área comercial — VENDEON AI
 
-Data de referência: 08/12/2026  
+Data de referência: 09/12/2026  
 Branch: `feature/site-comercial-vendeon-ai`  
 Branch de integração prevista: `feature/integracao-final-vendeon-ai`
 
@@ -53,19 +53,19 @@ Os valores de planos estão marcados como provisórios; pré-lançamento não en
 
 ## Comparação para futura integração
 
-Na comparação atual com `feature/integracao-final-vendeon-ai`, as branches continuam divergentes: a comercial tem 8 commits próprios e está 16 commits atrás da base de integração. O diff da comercial contém somente este documento e novos arquivos sob `app/comercial/`; não há caminhos comerciais compartilhados com as alterações da base no diff consultado. O PR #1 permanece aberto, draft, sem merge, com `mergeable=true` no estado consultado. Isso indica que o GitHub não detectou conflito textual naquele momento, mas não substitui uma integração atualizada e os testes no Preview unificado.
+Na comparação de 09/12/2026 com `feature/integracao-final-vendeon-ai`, as branches continuam divergentes: a comercial está 18 commits à frente e 16 atrás da base. Os arquivos de página e estilo são novos em `app/comercial/`; não colidem com os caminhos da plataforma. O PR #1 permanece aberto como draft, sem merge, e o GitHub informa `mergeable=true`. `package.json` também é alterado pela branch financeira, mas em campos distintos: esta branch define ESLint 9 e os testes comerciais; a financeira acrescenta `test:asaas` e executa esse contrato antes do build. Na futura consolidação, preserve ambos os conjuntos de scripts, além do ESLint 9 e do lockfile correspondente; a branch financeira contém o teste Asaas e sua alteração não está neste PR.
 
 Não identifiquei caminhos comerciais conflitantes no diff consultado. Antes de considerar o site pronto para integração final, atualize a branch comercial com a branch de integração por um processo controlado e rode novamente build, rotas, testes e inspeção visual no Preview unificado. Preserve `app/layout.tsx` e `app/globals.css` da plataforma: o layout comercial permanece escopado em `app/comercial/layout.tsx` e seu CSS em `app/comercial/site.css`. Não integre migrações comerciais com mudanças de banco sem autorização e controles de backup correspondentes.
 
-## Verificações disponíveis e limites
+## Homologação automatizada e limites
 
-Revisão atualizada em 08/12/2026:
+Revisão atualizada em 09/12/2026:
 
-- O Preview mais recente da branch comercial está READY no commit `1eccac540b754c496d3beedea586f140c833c28f`; o status Vercel no commit está como sucesso. O build compilou e gerou 23 páginas estáticas.
-- Foram conferidas estaticamente as 14 rotas comerciais: cada página tem um H1; os estilos incluem breakpoints para tablet/celular, foco visível e suporte a `prefers-reduced-motion`. Foram contados 30 links internos nas páginas; o único destino fora do namespace comercial é `/`, que existe como página principal do produto.
-- A comparação documental de planos na branch `feature/asaas-financeiro-sandbox` confirma os mesmos valores provisórios: START/Inicial R$ 59,90; PRO/Profissional R$ 129,90; BUSINESS/Empresarial R$ 249,90. A página comercial não chama o checkout nem habilita compra.
-- O build ainda registra `ERESOLVE overriding peer dependency`: ESLint 10.16.0 é utilizado com plugins de `eslint-config-next@16.4.5` cujos intervalos de peer dependency terminam em ESLint 9. A compilação conclui, mas o alinhamento do pacote e do lockfile deve ocorrer antes de tratar essa advertência como resolvida. Também aparece aviso do ambiente npm sobre `cache-dir`.
-- A consulta de GitHub Actions não retornou execuções para push nem para pull request no head comercial. A validação de build disponível é o Preview da Vercel.
-- A revisão visual presencial/interativa em celulares e desktops e a medição de Core Web Vitals não foram concluídas. Não foi usado navegador nem criada URL de compartilhamento; portanto, o relatório não afirma certificação visual ou de desempenho real.
+- O workflow `.github/workflows/commercial-validation.yml` executou com sucesso nos eventos de push e pull request para o commit comercial `b05e6b3ac3d89c6dd37441c70c4a8e6eb68f7d4a`. Ele roda `npm ci`, `npm audit --audit-level=high`, lint, `npm test` e build. O audit informou 0 vulnerabilidades; lint, testes e build passaram.
+- `scripts/test-commercial-routes.mjs` validou as 14 rotas: presença de arquivo, um H1 por página, metadados de título e descrição, destinos internos, navegação por teclado/menu, breakpoints, foco, movimento reduzido, preços provisórios, formulário desativado e estado de IA desativada.
+- O build Vercel do mesmo commit está READY, compilou e gerou 23 páginas estáticas. O aviso de peer dependency entre ESLint 10 e plugins do Next foi corrigido: `package.json` e `package-lock.json` agora usam ESLint 9.39.5. Permanece apenas um aviso de configuração `cache-dir` fornecida ao npm no ambiente Vercel; não interfere no build.
+- Revisão cruzada do Asaas Sandbox: os preços START/Inicial R$ 59,90, PRO/Profissional R$ 129,90 e BUSINESS/Empresarial R$ 249,90 coincidem. A suíte contratual da branch financeira teve um falso negativo causado por escapes duplicados na expressão regular; a asserção foi corrigida no arquivo de teste dessa branch, sem alterar migração ou banco. Os 6 testes passaram; o workflow financeiro também passou lint, audit moderado, TypeScript e build.
+- O PR #1 permanece aberto como draft e não foi mesclado. O estado consultado está limpo/mergeable. Para homologação unificada, ainda é necessário consolidar o módulo financeiro e preservar `test:asaas` e seu teste ao unir os scripts alterados em `package.json`.
+- A inspeção estática não substitui a inspeção visual interativa em celulares/desktops, testes com leitor de tela nem medição de Core Web Vitals. Não foram criadas URLs temporárias de compartilhamento nem usadas tentativas de autenticação pelo navegador.
 
-Não houve merge, alteração de produção, mudança de banco, cobrança, envio de mensagens ou ativação de IA nesta revisão.
+Não houve merge, alteração de produção ou banco de dados, cobrança, envio de mensagens ou ativação de IA nesta revisão.
