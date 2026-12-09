@@ -25,6 +25,7 @@ test("known product price is matched by product name only", () => {
   assert.match(result.answer, /45\.00/);
   assert.doesNotMatch(result.answer, /299\.00/);
   assert.match(result.answer, /Estoque: 3/);
+  assert.ok(result.contextCharacters > 0);
 });
 
 test("unknown commercial facts are not invented and trigger human handoff", () => {

@@ -112,14 +112,14 @@ export default function AgentsPage() {
   const deleteAgent = async () => {
     if (!supabase || !selected?.id || selected.agent_type === "official" || !isManager || !confirm(`Excluir ${selected.name}?`)) return;
     const { error } = await supabase.from("intelligence_agents").delete().eq("id", selected.id).eq("organization_id", organizationId);
-    if (error) setNotice("Não foi possível excluir este agente."); else { setNotice("Agente excluído."); setSelected(null); await load(organizationId, true); }
+    if (error) setNotice("Não foi possível excluir este agente."); else { await supabase.from("intelligence_audit_events").insert({ organization_id: organizationId, actor_id: (await supabase.auth.getUser()).data.user?.id, action: "agent.deleted", resource_type: "agent", resource_id: selected.id }); setNotice("Agente excluído."); setSelected(null); await load(organizationId, true); }
   };
   const saveKnowledge = async () => {
     if (!supabase || !entryTitle.trim() || !entryContent.trim() || !isManager) return;
     const user = (await supabase.auth.getUser()).data.user;
-    const { error } = await supabase.from("intelligence_knowledge_entries").insert({ organization_id: organizationId, entry_type: entryType, title: entryTitle.trim(), content: entryContent.trim(), created_by: user?.id });
+    const { data, error } = await supabase.from("intelligence_knowledge_entries").insert({ organization_id: organizationId, entry_type: entryType, title: entryTitle.trim(), content: entryContent.trim(), created_by: user?.id }).select("id").single();
     if (error) setNotice("Não foi possível salvar. Confira se a migração de inteligência foi aplicada no ambiente de testes.");
-    else { setEntryTitle(""); setEntryContent(""); setNotice("Informação adicionada à base autorizada da empresa."); await load(organizationId, isManager); }
+    else { await supabase.from("intelligence_audit_events").insert({ organization_id: organizationId, actor_id: user?.id, action: "knowledge.created", resource_type: "knowledge", resource_id: data.id, metadata: { entryType } }); setEntryTitle(""); setEntryContent(""); setNotice("Informação adicionada à base autorizada da empresa."); await load(organizationId, isManager); }
   };
   const importDocument = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]; event.target.value = "";
@@ -133,8 +133,9 @@ export default function AgentsPage() {
   };
   const deleteKnowledge = async (id: string) => {
     if (!supabase || !isManager) return;
+    const userId = (await supabase.auth.getUser()).data.user?.id;
     const { error } = await supabase.from("intelligence_knowledge_entries").delete().eq("id", id).eq("organization_id", organizationId);
-    if (error) setNotice("Não foi possível excluir a informação."); else setKnowledge((rows) => rows.filter((row) => row.id !== id));
+    if (error) setNotice("Não foi possível excluir a informação."); else { await supabase.from("intelligence_audit_events").insert({ organization_id: organizationId, actor_id: userId, action: "knowledge.deleted", resource_type: "knowledge", resource_id: id }); setKnowledge((rows) => rows.filter((row) => row.id !== id)); }
   };
   const simulate = async () => {
     if (!supabase || !selected?.id || !question.trim()) return;
@@ -153,7 +154,7 @@ export default function AgentsPage() {
     if (!supabase || !isManager || !Number.isInteger(value) || value < 1 || value > 100000000) { setNotice("Informe um limite inteiro entre 1 e 100.000.000 tokens."); return; }
     const { error } = await supabase.from("intelligence_usage_limits").upsert({ organization_id: organizationId, plan_code: "custom", monthly_token_limit: value, updated_at: new Date().toISOString() }, { onConflict: "organization_id" });
     if (error) setNotice("Não foi possível atualizar o limite. Confira a migração e suas permissões.");
-    else { setUsage((current) => ({ ...current, limit: value, plan: "Personalizado" })); setNotice("Limite mensal atualizado para esta empresa."); }
+    else { await supabase.from("intelligence_audit_events").insert({ organization_id: organizationId, actor_id: (await supabase.auth.getUser()).data.user?.id, action: "usage.limit_updated", resource_type: "usage_limit", metadata: { planCode: "custom", monthlyTokenLimit: value } }); setUsage((current) => ({ ...current, limit: value, plan: "Personalizado" })); setNotice("Limite mensal atualizado para esta empresa."); }
   };
   const usagePercent = useMemo(() => Math.min(100, Math.round(usage.used / Math.max(1, usage.limit) * 100)), [usage]);
 

@@ -35,7 +35,6 @@ export async function POST(request: Request) {
   const usedTokens = (usage || []).reduce((sum, item) => sum + Number(item.input_tokens || 0) + Number(item.output_tokens || 0), 0);
   const message = String(body.message).trim().slice(0, 4000);
   const history = normalizeConversation(body.history);
-  const inputTokens = estimateTokens(`${agent.instructions || ""}\n${message}\n${history.map((item) => item.content).join("\n")}`);
   const limitTokens = Number(limits?.monthly_token_limit || 10000);
   const result = createMockResponse({
     message,
@@ -44,6 +43,7 @@ export async function POST(request: Request) {
     products: (products || []) as Array<{ name: string; description: string | null; price: number; active: boolean; stock_quantity?: number }>,
     history,
   });
+  const inputTokens = estimateTokens(`${agent.instructions || ""}\n${message}\n${history.map((item) => item.content).join("\n")}\n${"x".repeat(result.contextCharacters || 0)}`);
   const outputTokens = estimateTokens(result.answer);
   if (!withinMonthlyLimit(usedTokens, inputTokens + outputTokens, limitTokens)) {
     return NextResponse.json({ error: "Limite mensal de simulação atingido. Peça ao administrador para revisar o limite.", usedTokens, limitTokens, blocked: true }, { status: 429 });

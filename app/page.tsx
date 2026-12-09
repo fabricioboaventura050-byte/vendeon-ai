@@ -74,6 +74,7 @@ export default function Home() {
   const [productName, setProductName] = useState("");
   const [productPrice, setProductPrice] = useState("");
   const [productStock, setProductStock] = useState("");
+  const [productStockColumnReady, setProductStockColumnReady] = useState(false);
   const [productDescription, setProductDescription] = useState("");
   const [editingProductId, setEditingProductId] = useState("");
   const [productSearch, setProductSearch] = useState("");
@@ -139,12 +140,14 @@ export default function Home() {
     }
     setOrganizationId(membership.organization_id);
     setMemberRole(membership.role);
-    const [l, c, p, org] = await Promise.all([
+    const [l, c, p, org, stockProbe] = await Promise.all([
       supabase.from("leads").select("*").order("created_at", { ascending: false }),
       supabase.from("customers").select("id, name, email, phone").order("created_at", { ascending: false }),
       supabase.from("products").select("*").order("created_at", { ascending: false }),
-      supabase.from("organizations").select("whatsapp_phone_number_id").eq("id", membership.organization_id).maybeSingle()
+      supabase.from("organizations").select("whatsapp_phone_number_id").eq("id", membership.organization_id).maybeSingle(),
+      supabase.from("products").select("stock_quantity").limit(0)
     ]);
+    setProductStockColumnReady(!stockProbe.error);
     const configuredPhoneId = org.data?.whatsapp_phone_number_id || "";
     setWhatsappPhoneId(configuredPhoneId);
     setWhatsappPhoneIdDraft(configuredPhoneId);
@@ -361,7 +364,7 @@ export default function Home() {
       return;
     }
     const stock = productStock.trim() === "" ? null : Number(productStock);
-    if (stock !== null && (!Number.isInteger(stock) || stock < 0)) {
+    if (productStockColumnReady && stock !== null && (!Number.isInteger(stock) || stock < 0)) {
       setMessage("O estoque precisa ser um número inteiro igual ou maior que zero.");
       return;
     }
@@ -369,7 +372,7 @@ export default function Home() {
       name: productName.trim(),
       description: productDescription.trim() || null,
       price,
-      stock_quantity: stock
+      ...(productStockColumnReady ? { stock_quantity: stock } : {})
     };
     const query = editingProductId
       ? supabase.from("products").update(values).eq("id", editingProductId).eq("organization_id", organizationId)
@@ -561,7 +564,7 @@ export default function Home() {
 
       {tab === "knowledge" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">CATÁLOGO E BASE DE RESPOSTAS</div><h1>Produtos e respostas</h1><p>Cadastre e consulte produtos da empresa ativa.</p></div></div>
         <section className="surface-card"><h2>Pesquisar produtos</h2><input className="crm-search" aria-label="Pesquisar produtos" placeholder="Buscar por nome ou descrição" value={productSearch} onChange={e => setProductSearch(e.target.value)} /><div className="crm-summary"><span>{filteredProducts.length} produtos cadastrados</span></div></section>
-        <section className="surface-card"><h2>{editingProductId ? "Editar produto ou serviço" : "Cadastrar produto ou serviço"}</h2><p>O cadastro será salvo na empresa ativa. Somente proprietário ou administrador pode gerenciar produtos.</p><form className="product-form" onSubmit={addProduct}><input required maxLength={120} value={productName} onChange={e => setProductName(e.target.value)} placeholder="Nome do produto ou serviço" /><input inputMode="decimal" maxLength={20} required value={productPrice} onChange={e => setProductPrice(e.target.value)} placeholder="Preço (R$)" /><input inputMode="numeric" type="number" min="0" step="1" value={productStock} onChange={e => setProductStock(e.target.value)} placeholder="Estoque (opcional)" aria-label="Quantidade em estoque"/><input maxLength={1000} value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Descrição (opcional)" /><button className="connect-btn" type="submit" disabled={!organizationId || !["owner","admin"].includes(memberRole)}>{editingProductId ? "Salvar alterações" : "Cadastrar produto"}</button>{editingProductId&&<button className="outline-btn" type="button" onClick={()=>{setEditingProductId("");setProductName("");setProductPrice("");setProductStock("");setProductDescription("");}}>Cancelar</button>}</form></section>
+        <section className="surface-card"><h2>{editingProductId ? "Editar produto ou serviço" : "Cadastrar produto ou serviço"}</h2><p>O cadastro será salvo na empresa ativa. Somente proprietário ou administrador pode gerenciar produtos.</p><form className="product-form" onSubmit={addProduct}><input required maxLength={120} value={productName} onChange={e => setProductName(e.target.value)} placeholder="Nome do produto ou serviço" /><input inputMode="decimal" maxLength={20} required value={productPrice} onChange={e => setProductPrice(e.target.value)} placeholder="Preço (R$)" />{productStockColumnReady && <input inputMode="numeric" type="number" min="0" step="1" value={productStock} onChange={e => setProductStock(e.target.value)} placeholder="Estoque (opcional)" aria-label="Quantidade em estoque"/>}<input maxLength={1000} value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Descrição (opcional)" /><button className="connect-btn" type="submit" disabled={!organizationId || !["owner","admin"].includes(memberRole)}>{editingProductId ? "Salvar alterações" : "Cadastrar produto"}</button>{editingProductId&&<button className="outline-btn" type="button" onClick={()=>{setEditingProductId("");setProductName("");setProductPrice("");setProductStock("");setProductDescription("");}}>Cancelar</button>}</form></section>
         <section className="surface-card"><h2>Produtos cadastrados</h2><p>Produtos ativos e arquivados da empresa.</p><div className="table-wrap"><table><thead><tr><th>Produto</th><th>Descrição</th><th>Preço</th><th>Estoque</th><th>Status</th><th>Ações</th></tr></thead><tbody>{filteredProducts.map(p => <tr key={p.id}><td><b>{p.name}</b></td><td>{p.description || "—"}</td><td>{Number(p.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td><td>{p.stock_quantity == null ? "Não informado" : p.stock_quantity}</td><td>{p.active ? "Ativo" : "Arquivado"}</td><td><div className="notice-demo-actions"><button type="button" className="outline-btn" disabled={! ["owner","admin"].includes(memberRole)} onClick={()=>editProduct(p)}>Editar</button><button type="button" className="outline-btn" disabled={! ["owner","admin"].includes(memberRole)} onClick={()=>void toggleProduct(p)}>{p.active ? "Arquivar" : "Ativar"}</button></div></td></tr>)}{filteredProducts.length === 0 && <tr><td colSpan={6} className="empty-state">Nenhum produto cadastrado encontrado.</td></tr>}</tbody></table></div></section>
         <section className="surface-card"><h2>Respostas comerciais sugeridas</h2><p>Modelos para revisão humana. Não são enviados automaticamente.</p><div className="response-examples"><div><b>Saudação</b><p>Olá! Como podemos ajudar você hoje?</p></div><div><b>Preço e disponibilidade</b><p>Vou confirmar o preço e a disponibilidade com nossa equipe.</p></div><div><b>Atendimento humano</b><p>Claro! Vou encaminhar sua solicitação para um atendente.</p></div></div></section>
         <p className="dashboard-disclaimer">A IA segue desativada e não responde automaticamente. Os produtos cadastrados são salvos no espaço de trabalho atual.</p>
