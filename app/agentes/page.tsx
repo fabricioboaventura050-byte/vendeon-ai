@@ -1,204 +1,45 @@
-"use client";
+YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíó}7N‹Z–‹­¦ëeŠw¬Ô‰ÕÍ”±¥•¹Ğˆì()¥µÁ½ÉĞì¡…¹•Ù•¹Ğ°ÕÍ•…±±‰…¬°ÕÍ•™™•Ğ°ÕÍ•5•µ¼°ÕÍ•MÑ…Ñ”ô™É½´€‰É•…Ğˆì)¥µÁ½ÉĞ1¥¹¬™É½´€‰¹•áĞ½±¥¹¬ˆì)¥µÁ½ÉĞ€ˆ¸½¥¹Ñ•±±¥•¹”¹ÍÌˆì)¥µÁ½ÉĞì•ÑMÕÁ…‰…Í•	É½İÍ•É±¥•¹Ğô™É½´€ˆ¸¸½±¥ˆ½ÍÕÁ…‰…Í”µ‰É½İÍ•Èˆì)¥µÁ½ÉĞì=%%1}9QLô™É½´€ˆ¸¸¼¸¸½±¥ˆ½¥¹Ñ•±±¥•¹”½…•¹ÑÌˆì)¥µÁ½ÉĞìQMQ}A19}Q=-9}1%5%QL°Ù…±¥‘…Ñ••¹Ñ½¹™¥ÕÉ…Ñ¥½¸ô™É½´€ˆ¸¸¼¸¸½±¥ˆ½¥¹Ñ•±±¥•¹”½½É”¹µ©Ìˆì()ÑåÁ”•¹Ğ€ôì(€¥èÍÑÉ¥¹œì½É…¹¥é…Ñ¥½¹}¥èÍÑÉ¥¹œìÍ±ÕœèÍÑÉ¥¹œì¹…µ”èÍÑÉ¥¹œì…•¹Ñ}ÑåÁ”è€‰½™™¥¥…°ˆğ€‰ÕÍÑ½´ˆì(€ÍÁ•¥…±ÑäèÍÑÉ¥¹œì½‰©•Ñ¥Ù”èÍÑÉ¥¹œìÁ•ÉÍ½¹…±¥ÑäèÍÑÉ¥¹œì¥¹ÍÑÉÕÑ¥½¹ÌèÍÑÉ¥¹œìÙ½¥•}Ñ½¹”èÍÑÉ¥¹œì(€É••Ñ¥¹œèÍÑÉ¥¹œì¡…¹‘½™™}µ•ÍÍ…”èÍÑÉ¥¹œì¡…¹‘½™™}ÉÕ±•ÌèÍÑÉ¥¹œì•á•ÕÑ¥½¹}•¹…‰±•è™…±Í”ì(€‰ÕÍ¥¹•ÍÍ}¡½ÕÉÌèìÑ¥µ•é½¹”èÍÑÉ¥¹œì‘…åÌè¹Õµ‰•ÉmtìÍÑ…ÉĞèÍÑÉ¥¹œì•¹èÍÑÉ¥¹œôì‰•¡…Ù¥½É}ÉÕ±•ÌèÍÑÉ¥¹mtì)ôì)ÑåÁ”-¹½İ±•‘”€ôì¥èÍÑÉ¥¹œìÑ¥Ñ±”èÍÑÉ¥¹œì•¹ÑÉå}ÑåÁ”èÍÑÉ¥¹œì½¹Ñ•¹ĞèÍÑÉ¥¹œìÍ½ÕÉ•}¹…µ”èÍÑÉ¥¹œğ¹Õ±°ôì)½¹ÍĞ]-eL€ômì¥è€Ä°±…‰•°è€‰M•œˆô°ì¥è€È°±…‰•°è€‰Q•Èˆô°ì¥è€Ì°±…‰•°è€‰EÕ„ˆô°ì¥è€Ğ°±…‰•°è€‰EÕ¤ˆô°ì¥è€Ô°±…‰•°è€‰M•àˆô°ì¥è€Ø°±…‰•°è€‰O…ˆˆô°ì¥è€À°±…‰•°è€‰½´ˆõtì)½¹ÍĞ•µÁÑå•¹Ğ€ô€¡½É…¹¥é…Ñ¥½¹%èÍÑÉ¥¹œ¤è•¹Ğ€ôø€¡ì(€¥è€ˆˆ°½É…¹¥é…Ñ¥½¹}¥è½É…¹¥é…Ñ¥½¹%°Í±Õœè€‰…•¹Ñ”µÁ•ÉÍ½¹…±¥é…‘¼ˆ°¹…µ”è€‰9½Ù¼…•¹Ñ”ˆ°…•¹Ñ}ÑåÁ”è€‰ÕÍÑ½´ˆ°(€ÍÁ•¥…±Ñäè€ˆˆ°½‰©•Ñ¥Ù”è€ˆˆ°Á•ÉÍ½¹…±¥Ñäè€ˆˆ°¥¹ÍÑÉÕÑ¥½¹Ìè€ˆˆ°Ù½¥•}Ñ½¹”è€‰ÁÉ½™¥ÍÍ¥½¹…°ˆ°(€É••Ñ¥¹œè€‰=³„„½µ¼Á½ÍÍ¼…©Õ‘…ÈÙ½¨¡½©”üˆ°¡…¹‘½™™}µ•ÍÍ…”è€‰Y½Ô•¹…µ¥¹¡…ÈÙ½¨Á…É„Õµ„Á•ÍÍ½„‘„•ÅÕ¥Á”¸ˆ°(€¡…¹‘½™™}ÉÕ±•Ìè€‰¹…µ¥¹¡”ÅÕ…¹‘¼„¥¹™½Éµ‡Ÿ¼»¼•ÍÑ¥Ù•È½¹™¥Éµ…‘„½ÔÅÕ…¹‘¼¼±¥•¹Ñ”Í½±¥¥Ñ…ÈÕµ„Á•ÍÍ½„¸ˆ°(€•á•ÕÑ¥½¹}•¹…‰±•è™…±Í”°‰ÕÍ¥¹•ÍÍ}¡½ÕÉÌèìÑ¥µ•é½¹”è€‰µ•É¥„½M…½}A…Õ±¼ˆ°‘…åÌèlÄ°€È°€Ì°€Ğ°€Õt°ÍÑ…ÉĞè€ˆÀäèÀÀˆ°•¹è€ˆÄàèÀÀˆô°‰•¡…Ù¥½É}ÉÕ±•Ìèl‰;¼¥¹Ù•¹Ñ…ÈÁÉ—½Ì°•ÍÑ½ÅÕ”°ÁÉ…é½Ì½ÔÁ½³µÑ¥…Ì¸‰t°)ô¤ì()•áÁ½ÉĞ‘•™…Õ±Ğ™Õ¹Ñ¥½¸•¹ÑÍA…” ¤ì(€½¹ÍĞÍÕÁ…‰…Í”€ô•ÑMÕÁ…‰…Í•	É½İÍ•É±¥•¹Ğ ¤ì(€½¹ÍĞm½É…¹¥é…Ñ¥½¹%°Í•Ñ=É…¹¥é…Ñ¥½¹%‘t€ôÕÍ•MÑ…Ñ” ˆˆ¤ì(€½¹ÍĞmÉ½±”°Í•ÑI½±•t€ôÕÍ•MÑ…Ñ” ˆˆ¤ì(€½¹ÍĞm…•¹ÑÌ°Í•Ñ•¹ÑÍt€ôÕÍ•MÑ…Ñ”ñ•¹Ñmtø¡mt¤ì(€½¹ÍĞmÍ•±•Ñ•°Í•ÑM•±•Ñ•‘t€ôÕÍ•MÑ…Ñ”ñ•¹Ğğ¹Õ±°ø¡¹Õ±°¤ì(€½¹ÍĞm­¹½İ±•‘”°Í•Ñ-¹½İ±•‘•t€ôÕÍ•MÑ…Ñ”ñ-¹½İ±•‘•mtø¡mt¤ì(€½¹ÍĞm±½…‘¥¹œ°Í•Ñ1½…‘¥¹t€ôÕÍ•MÑ…Ñ”¡	½½±•…¸¡ÍÕÁ…‰…Í”¤¤ì(€½¹ÍĞmÍ…Ù¥¹œ°Í•ÑM…Ù¥¹t€ôÕÍ•MÑ…Ñ”¡™…±Í”¤ì(€½¹ÍĞm¹½Ñ¥”°Í•Ñ9½Ñ¥•t€ôÕÍ•MÑ…Ñ”¡ÍÕÁ…‰…Í”€ü€ˆˆ€è€‰½¹™¥ÕÉ”¼MÕÁ…‰…Í”Á…É„•É•¹¥…È…•¹Ñ•Ì”½¹¡•¥µ•¹Ñ¼¸ˆ¤ì(€½¹ÍĞm•¹ÑÉåQ¥Ñ±”°Í•Ñ¹ÑÉåQ¥Ñ±•t€ôÕÍ•MÑ…Ñ” ˆˆ¤ì(€½¹ÍĞm•¹ÑÉå½¹Ñ•¹Ğ°Í•Ñ¹ÑÉå½¹Ñ•¹Ñt€ôÕÍ•MÑ…Ñ” ˆˆ¤ì(€½¹ÍĞm•¹ÑÉåQåÁ”°Í•Ñ¹ÑÉåQåÁ•t€ôÕÍ•MÑ…Ñ” ‰™…Äˆ¤ì(€½¹ÍĞmÅÕ•ÍÑ¥½¸°Í•ÑEÕ•ÍÑ¥½¹t€ôÕÍ•MÑ…Ñ” ˆˆ¤ì(€½¹ÍĞmÉ•ÍÁ½¹Í”°Í•ÑI•ÍÁ½¹Í•t€ôÕÍ•MÑ…Ñ”ñì…¹Íİ•ÈèÍÑÉ¥¹œì¥¹Ñ•¹ĞèÍÑÉ¥¹œì¡…¹‘½™˜è‰½½±•…¸ìÕÍ…”èì¥¹ÁÕÑQ½­•¹Ìè¹Õµ‰•Èì½ÕÑÁÕÑQ½­•¹Ìè¹Õµ‰•Èì•ÍÑ¥µ…Ñ•‘½ÍÑUÍè¹Õµ‰•ÈìÕÍ•‘Q½­•¹Ìè¹Õµ‰•Èì±¥µ¥ÑQ½­•¹Ìè¹Õµ‰•Èôôğ¹Õ±°ø¡¹Õ±°¤ì(€½¹ÍĞmÕÍ…”°Í•ÑUÍ…•t€ôÕÍ•MÑ…Ñ”¡ìÕÍ•è€À°±¥µ¥Ğè€ÄÀÀÀÀ°½ÍĞè€À°…±•ÉÑĞè€àÀ°Á±…¸è€‰%¹¥¥…°ˆô¤ì(€½¹ÍĞm±¥µ¥ÑÉ…™Ğ°Í•Ñ1¥µ¥ÑÉ…™Ñt€ôÕÍ•MÑ…Ñ” ˆÄÀÀÀÀˆ¤ì(€½¹ÍĞmÍ¥µÕ±…Ñ¥½¹!¥ÍÑ½Éä°Í•ÑM¥µÕ±…Ñ¥½¹!¥ÍÑ½Éåt€ôÕÍ•MÑ…Ñ”ñÉÉ…äñìÉ½±”è€‰ÕÍ•Èˆğ€‰…ÍÍ¥ÍÑ…¹Ğˆì½¹Ñ•¹ĞèÍÑÉ¥¹œôøø¡mt¤ì(€½¹ÍĞ¥Í5…¹…•È€ôl‰½İ¹•Èˆ°€‰…‘µ¥¸‰t¹¥¹±Õ‘•Ì¡É½±”¤ì((€½¹ÍĞ±½…€ôÕÍ•…±±‰…¬¡…Íå¹Œ€¡½É%èÍÑÉ¥¹œ°…¹%¹¥Ñ¥…±¥é”è‰½½±•…¸¤€ôøì(€€€¥˜€ …ÍÕÁ…‰…Í”ñğ€…½É%¤É•ÑÕÉ¸ì(€€€½¹ÍĞì‘…Ñ„ô€ô…İ…¥ĞÍÕÁ…‰…Í”¹™É½´ ‰¥¹Ñ•±±¥•¹•}…•¹ÑÌˆ¤¹Í•±•Ğ ˆ¨ˆ¤¹•Ä ‰½É…¹¥é…Ñ¥½¹}¥ˆ°½É%¤¹½É‘•È ‰É•…Ñ•‘}…Ğˆ¤ì(€€€±•Ğ±¥ÍĞ€ô€¡‘…Ñ„ñğmt¤…Ì•¹Ñmtì(€€€¥˜€¡…¹%¹¥Ñ¥…±¥é”¤ì(€€€€€½¹ÍĞÁÉ•Í•¹Ğ€ô¹•ÜM•Ğ¡±¥ÍĞ¹µ…À ¡…•¹Ğ¤€ôø…•¹Ğ¹Í±Õœ¤¤ì(€€€€€½¹ÍĞÍ••€ô=%%1}9QL¹™¥±Ñ•È ¡…•¹Ğ¤€ôø€…ÁÉ•Í•¹Ğ¹¡…Ì¡…•¹Ğ¹Í±Õœ¤¤¹µ…À ¡…•¹Ğ¤€ôøì(€€€€€€€½¹ÍĞ™¥•±‘Ì€ô•µÁÑå•¹Ğ¡½É%¤…ÌA…ÉÑ¥…°ñ•¹Ğøì(€€€€€€€‘•±•Ñ”™¥•±‘Ì¹¥ì(€€€€€€€É•ÑÕÉ¸ì€¸¸¹™¥•±‘Ì°€¸¸¹…•¹Ğ°½É…¹¥é…Ñ¥½¹}¥è½É%°…•¹Ñ}ÑåÁ”è€‰½™™¥¥…°ˆ…Ì½¹ÍĞ°Ù½¥•}Ñ½¹”è€‰ÁÉ½™¥ÍÍ¥½¹…°ˆ°•á•ÕÑ¥½¹}•¹…‰±•è™…±Í”…Ì½¹ÍĞôì(€€€€€ô¤ì(€€€€€¥˜€¡Í••¹±•¹Ñ ¤ì(€€€€€€€½¹ÍĞì‘…Ñ„èÉ•…Ñ•ô€ô…İ…¥ĞÍÕÁ…‰…Í”¹™É½´ ‰¥¹Ñ•±±¥•¹•}…•¹ÑÌˆ¤¹ÕÁÍ•ÉĞ¡Í••°ì½¹½¹™±¥Ğè€‰½É…¹¥é…Ñ¥½¹}¥±Í±Õœˆô¤¹Í•±•Ğ ˆ¨ˆ¤ì(€€€€€€€¥˜€¡É•…Ñ•¤±¥ÍĞ€ôl¸¸¹±¥ÍĞ°€¸¸¸¡É•…Ñ•…Ì•¹Ñmt¥tì(€€€€€ô(€€€ô(€€€Í•Ñ•¹ÑÌ¡±¥ÍĞ¤ì(€€€Í•ÑM•±•Ñ• ¡ÕÉÉ•¹Ğ¤€ôøÕÉÉ•¹Ğ€ü±¥ÍĞ¹™¥¹ ¡…•¹Ğ¤€ôø…•¹Ğ¹¥€ôôôÕÉÉ•¹Ğ¹¥¤ñğÕÉÉ•¹Ğ€è±¥ÍÑlÁtñğ¹Õ±°¤ì(€€€½¹ÍĞm¬°±¥µ¥Ğ°•Ù•¹ÑÌ°ÍÕ‰ÍÉ¥ÁÑ¥½¹t€ô…İ…¥ĞAÉ½µ¥Í”¹…±°¡l(€€€€€ÍÕÁ…‰…Í”¹™É½´ ‰¥¹Ñ•±±¥•¹•}­¹½İ±•‘•}•¹ÑÉ¥•Ìˆ¤¹Í•±•Ğ ‰¥±Ñ¥Ñ±”±•¹ÑÉå}ÑåÁ”±½¹Ñ•¹Ğ±Í½ÕÉ•}¹…µ”ˆ¤¹•Ä ‰½É…¹¥é…Ñ¥½¹}¥ˆ°½É%¤¹½É‘•È ‰ÕÁ‘…Ñ•‘}…Ğˆ°ì…Í•¹‘¥¹œè™…±Í”ô¤¹±¥µ¥Ğ ÄÀÀ¤°(€€€€€ÍÕÁ…‰…Í”¹™É½´ ‰¥¹Ñ•±±¥•¹•}ÕÍ…•}±¥µ¥ÑÌˆ¤¹Í•±•Ğ ‰µ½¹Ñ¡±å}Ñ½­•¹}±¥µ¥Ğ±Á±…¹}½‘”±…±•ÉÑ}Ñ¡É•Í¡½±‘}Á•É•¹Ğˆ¤¹•Ä ‰½É…¹¥é…Ñ¥½¹}¥ˆ°½É%¤¹µ…å‰•M¥¹±” ¤°(€€€€€ÍÕÁ…‰…Í”¹™É½´ ‰¥¹Ñ•±±¥•¹•}ÕÍ…•}•Ù•¹ÑÌˆ¤¹Í•±•Ğ ‰¥¹ÁÕÑ}Ñ½­•¹Ì±½ÕÑÁÕÑ}Ñ½­•¹Ì±•ÍÑ¥µ…Ñ•‘}½ÍÑ}ÕÍˆ¤¹•Ä ‰½É…¹¥é…Ñ¥½¹}¥ˆ°½É%¤¹Ñ” ‰É•…Ñ•‘}…Ğˆ°¹•Ü…Ñ”¡¹•Ü…Ñ” ¤¹Í•ÑUQ…Ñ” Ä¤¤¹Ñ½%M=MÑÉ¥¹œ ¤¤¹±¥µ¥Ğ ÄÀÀÀÀ¤°(€€€€€ÍÕÁ…‰…Í”¹™É½´ ‰Í¥µÕ±…Ñ•‘}ÍÕ‰ÍÉ¥ÁÑ¥½¹Ìˆ¤¹Í•±•Ğ ‰Á±…¸±ÍÑ…ÑÕÌˆ¤¹•Ä ‰½É…¹¥é…Ñ¥½¹}¥ˆ°½É%¤¹µ…å‰•M¥¹±” ¤°(€€€t¤ì(€€€½¹ÍĞÁ±…¸€ôÍÕ‰ÍÉ¥ÁÑ¥½¸¹‘…Ñ„ü¹ÍÑ…ÑÕÌ€ôôô€‰Í¥µÕ±…Ñ•ˆ€üÍÕ‰ÍÉ¥ÁÑ¥½¸¹‘…Ñ„¹Á±…¸€è€‰%¹¥¥…°ˆì(€€€½¹ÍĞÁ±…¹¹•‘1¥µ¥Ğ€ôQMQ}A19}Q=-9}1%5%QMmÁ±…¸…Ì­•å½˜ÑåÁ•½˜QMQ}A19}Q=-9}1%5%QMtñğ€ÄÀÀÀÀì(€€€¥˜€¡…¹%¹¥Ñ¥…±¥é”€˜˜€ …±¥µ¥Ğ¹‘…Ñ„ñğ±¥µ¥Ğ¹‘…Ñ„¹Á±…¹}½‘”€„ôô€‰ÕÍÑ½´ˆ¤¤…İ…¥ĞÍÕÁ…‰…Í”¹™É½´ ‰¥¹Ñ•±±¥•¹•}ÕÍ…•}±¥µ¥ÑÌˆ¤¹ÕÁÍ•ÉĞ¡ì½É…¹¥é…Ñ¥½¹}¥è½É%°Á±…¹}½‘”èÁ±…¸°µ½¹Ñ¡±å}Ñ½­•¹}±¥µ¥ĞèÁ±…¹¹•‘1¥µ¥Ğô°ì½¹½¹™±¥Ğè€‰½É…¹¥é…Ñ¥½¹}¥ˆô¤ì(€€€Í•Ñ-¹½İ±•‘” ¡¬¹‘…Ñ„ñğmt¤…Ì-¹½İ±•‘•mt¤ì(€€€½¹ÍĞÑ½Ñ…°€ô€¡•Ù•¹ÑÌ¹‘…Ñ„ñğmt¤¹É•‘Õ” ¡ÍÕ´°¥Ñ•´¤€ôøÍÕ´€¬9Õµ‰•È¡¥Ñ•´¹¥¹ÁÕÑ}Ñ½­•¹Ìñğ€À¤€¬9Õµ‰•È¡¥Ñ•´¹½ÕÑÁÕÑ}Ñ½­•¹Ìñğ€À¤°€À¤ì(€€€½¹ÍĞµ½¹Ñ¡±å1¥µ¥Ğ€ô±¥µ¥Ğ¹‘…Ñ„ü¹Á±…¹}½‘”€ôôô€‰ÕÍÑ½´ˆ€ü9Õµ‰•È¡±¥µ¥Ğ¹‘…Ñ„¹µ½¹Ñ¡±å}Ñ½­•¹}±¥µ¥Ğ¤€èÁ±…¹¹•‘1¥µ¥Ğì(€€€Í•ÑUÍ…”¡ìÕÍ•èÑ½Ñ…°°±¥µ¥Ğèµ½¹Ñ¡±å1¥µ¥Ğ°½ÍĞè€¡•Ù•¹ÑÌ¹‘…Ñ„ñğmt¤¹É•‘Õ” ¡ÍÕ´°¥Ñ•´¤€ôøÍÕ´€¬9Õµ‰•È¡¥Ñ•´¹•ÍÑ¥µ…Ñ•‘}½ÍÑ}ÕÍñğ€À¤°€À¤°…±•ÉÑĞè9Õµ‰•È¡±¥µ¥Ğ¹‘…Ñ„ü¹…±•ÉÑ}Ñ¡É—ôŞÚ$z{-®éÜj×XÙZÛ\HÛÛ[ÈÈYÙ[HÙHÛÛ][šXØHHÙHÛÛ\ÜH‹ÏÛX™[‚ˆX™[Û\ÜÓ˜[YOHš[[YÙ[˜ÙKY[“Øš™]]›ÈÛÛY\˜ÚX[^\™XH\ØX›Y^ÈZ\ÓX[˜YÙ\ŸHX^[™İ^ÌLŒH›İÜÏ^ÌŸH˜[YO^ÜÙ[XİY›Øš™Xİ]™_HÛÚ[™ÙO^ÊJHOˆ\]PYÙ[
+ÈØš™Xİ]™NˆK\™Ù]˜[YHJ_KÏÛX™[‚ˆX™[Û\ÜÓ˜[YOHš[[YÙ[˜ÙKY[’[œİpéğíY\È\œÛÛ˜[^˜Y\Ï^\™XH\ØX›Y^ÈZ\ÓX[˜YÙ\ŸHX^[™İ^ÍŒH›İÜÏ^ÍH˜[YO^ÜÙ[XİYš[œİXİ[ÛœßHÛÚ[™ÙO^ÊJHOˆ\]PYÙ[
+È[œİXİ[ÛœÎˆK\™Ù]˜[YHJ_HXÙZÛ\H\È[œİpéğíY\ÈğèÛÈÛÛ^È]^[X\È°èÛÈÙ[HÛØœ™\ØÜ™]™\ˆ™YÜ˜\ÈHÙYİ\˜[°éØKˆ‹ÏÛX™[‚ˆX™[Û\ÜÓ˜[YOHš[[YÙ[˜ÙKY[”™YÜ˜\ÈHÛÛ\Ü[Y[Ï^\™XH\ØX›Y^ÈZ\ÓX[˜YÙ\ŸHX^[™İ^ÌLH›İÜÏ^ÌŸH˜[YO^ÜÙ[XİY˜™Z]š[Ü—Ü[\Ëš›Ú[Š—ˆŠ_HÛÚ[™ÙO^ÊJHOˆ\]PYÙ[
+È™Z]š[Ü—Ü[\ÎˆK\™Ù]˜[YKœÜ]
+—ˆŠK›X\
 
-import { ChangeEvent, useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import "./intelligence.css";
-import { getSupabaseBrowserClient } from "../lib/supabase-browser";
-import { OFFICIAL_AGENTS } from "../../lib/intelligence/agents";
-import { TEST_PLAN_TOKEN_LIMITS, validateAgentConfiguration } from "../../lib/intelligence/core.mjs";
+[JHOˆ[Kš[J
+JK™š[\Š›ÛÛX[ŠKœÛXÙJŒ
+HJ_KÏÛX™[‚ˆX™[“Y[œØYÙ[HHØ]YpéğèÛÏ[œ]\ØX›Y^ÈZ\ÓX[˜YÙ\ŸHX^[™İ^ÌÍLH˜[YO^ÜÙ[XİY™Ü™Y][™ßHÛÚ[™ÙO^ÊJHOˆ\]PYÙ[
+ÈÜ™Y][™ÎˆK\™Ù]˜[YHJ_KÏÛX™[‚ˆX™[“Y[œØYÙ[HH˜[œÙ™\°ê›˜ÚXO[œ]\ØX›Y^ÈZ\ÓX[˜YÙ\ŸHX^[™İ^ÌÍLH˜[YO^ÜÙ[XİYš[™Ù™—ÛY\ÜØYÙ_HÛÚ[™ÙO^ÊJHOˆ\]PYÙ[
+È[™Ù™—ÛY\ÜØYÙNˆK\™Ù]˜[YHJ_KÏÛX™[‚ˆX™[Û\ÜÓ˜[YOHš[[YÙ[˜ÙKY[”]X[™È˜[œÙ™\š\ˆ\˜H][™[Y[È[X[›Ï^\™XH\ØX›Y^ÈZ\ÓX[˜YÙ\ŸHX^[™İ^ÌLH›İÜÏ^ÌŸH˜[YO^ÜÙ[XİYš[™Ù™—Ü[\ßHÛÚ[™ÙO^ÊJHOˆ\]PYÙ[
+È[™Ù™—Ü[\ÎˆK\™Ù]˜[YHJ_KÏÛX™[‚ˆÙ]‚ˆ]ˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙKZİ\œÈ’Ü°è\š[ÈH][™[Y[ÏØÜ[‘\ÛÈÜ°è\š[Îˆ[Y\šXØKÔğèÛ×Ô][ÏÜÜ[]ÕÑQRÑVTË›X\
 
-type Agent = {
-  id: string; organization_id: string; slug: string; name: string; agent_type: "official" | "custom";
-  specialty: string; objective: string; personality: string; instructions: string; voice_tone: string;
-  greeting: string; handoff_message: string; handoff_rules: string; execution_enabled: false;
-  business_hours: { timezone: string; days: number[]; start: string; end: string }; behavior_rules: string[];
-};
-type Knowledge = { id: string; title: string; entry_type: string; content: string; source_name: string | null };
-const WEEKDAYS = [{ id: 1, label: "Seg" }, { id: 2, label: "Ter" }, { id: 3, label: "Qua" }, { id: 4, label: "Qui" }, { id: 5, label: "Sex" }, { id: 6, label: "SÃ¡b" }, { id: 0, label: "Dom" }];
-const emptyAgent = (organizationId: string): Agent => ({
-  id: "", organization_id: organizationId, slug: "agente-personalizado", name: "Novo agente", agent_type: "custom",
-  specialty: "", objective: "", personality: "", instructions: "", voice_tone: "profissional",
-  greeting: "OlÃ¡! Como posso ajudar vocÃª hoje?", handoff_message: "Vou encaminhar vocÃª para uma pessoa da equipe.",
-  handoff_rules: "Encaminhe quando a informaÃ§Ã£o nÃ£o estiver confirmada ou quando o cliente solicitar uma pessoa.",
-  execution_enabled: false, business_hours: { timezone: "America/Sao_Paulo", days: [1, 2, 3, 4, 5], start: "09:00", end: "18:00" }, behavior_rules: ["NÃ£o inventar preÃ§os, estoque, prazos ou polÃ­ticas."],
-});
+^JHOˆX™[Ù^O^Ù^KšYO[œ]\OH˜ÚXÚØ›Şˆ\ØX›Y^ÈZ\ÓX[˜YÙ\ŸHÚXÚÙY^ÜÙ[XİY˜\Ú[™\Ü×Úİ\œË™^\Ëš[˜ÛY\Ê^KšY
+_HÛÚ[™ÙO^ÊJHOˆ\]PYÙ[
+È\Ú[™\Ü×Úİ\œÎˆÈ‹‹œÙ[XİY˜\Ú[™\Ü×Úİ\œË^\ÎˆK\™Ù]˜ÚXÚÙYÈË‹‹œÙ[XİY˜\Ú[™\Ü×Úİ\œË™^\Ë^KšYHˆÙ[XİY˜\Ú[™\Ü×Úİ\œË™^\Ë™š[\Š
+˜[YJHOˆ˜[YHOOH^KšY
+HHJ_KÏÙ^K›X™[OÛX™[Š_O[œ]\šXK[X™[H’[°ëXÚ[ÈÈ][™[Y[Èˆ\OH[YHˆ\ØX›Y^ÈZ\ÓX[˜YÙ\ŸH˜[YO^ÜÙ[XİY˜\Ú[™\Ü×Úİ\œËœİ\HÛÚ[™ÙO^ÊJHOˆ\]PYÙ[
+È\Ú[™\Ü×Úİ\œÎˆÈ‹‹œÙ[XİY˜\Ú[™\Ü×Úİ\œËİ\ˆK\™Ù]˜[YHHJ_KÏ[œ]\šXK[X™[H‘š[HÈ][™[Y[Èˆ\OH[YHˆ\ØX›Y^ÈZ\ÓX[˜YÙ\ŸH˜[YO^ÜÙ[XİY˜\Ú[™\Ü×Úİ\œË™[™HÛÚ[™ÙO^ÊJHOˆ\]PYÙ[
+È\Ú[™\Ü×Úİ\œÎˆÈ‹‹œÙ[XİY˜\Ú[™\Ü×Úİ\œË[™ˆK\™Ù]˜[YHHJ_KÏÙ]Ù]‚ˆÚ\ÓX[˜YÙ\ˆ	‰ˆ]ˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙKXXİ[ÛœÈ]ÛˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙK\š[X\Hˆ\ØX›Y^ÜØ]š[™ßHÛÛXÚÏ^Ê
+HOˆ›ÚYØ]™PYÙ[
 
-export default function AgentsPage() {
-  const supabase = getSupabaseBrowserClient();
-  const [organizationId, setOrganizationId] = useState("");
-  const [role, setRole] = useState("");
-  const [agents, setAgents] = useState<Agent[]>([]);
-  const [selected, setSelected] = useState<Agent | null>(null);
-  const [knowledge, setKnowledge] = useState<Knowledge[]>([]);
-  const [loading, setLoading] = useState(Boolean(supabase));
-  const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState(supabase ? "" : "Configure o Supabase para gerenciar agentes e conhecimento.");
-  const [entryTitle, setEntryTitle] = useState("");
-  const [entryContent, setEntryContent] = useState("");
-  const [entryType, setEntryType] = useState("faq");
-  const [question, setQuestion] = useState("");
-  const [response, setResponse] = useState<{ answer: string; intent: string; handoff: boolean; usage: { inputTokens: number; outputTokens: number; estimatedCostUsd: number; usedTokens: number; limitTokens: number } } | null>(null);
-  const [usage, setUsage] = useState({ used: 0, limit: 10000, cost: 0, alertAt: 80, plan: "Inicial" });
-  const [limitDraft, setLimitDraft] = useState("10000");
-  const [simulationHistory, setSimulationHistory] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
-  const isManager = ["owner", "admin"].includes(role);
+_OÜØ]š[™ÈÈ”Ø[˜[™ø )ˆˆˆ”Ø[˜\ˆYÙ[HŸOØ]ÛÜÙ[XİYšY	‰ˆÙ[XİY˜YÙ[İ\HOOH˜İ\İÛHˆ	‰ˆ]ÛˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙKY[™Ù\ˆˆÛÛXÚÏ^Ê
+HOˆ›ÚY[]PYÙ[
 
-  const load = useCallback(async (orgId: string, canInitialize: boolean) => {
-    if (!supabase || !orgId) return;
-    const { data } = await supabase.from("intelligence_agents").select("*").eq("organization_id", orgId).order("created_at");
-    let list = (data || []) as Agent[];
-    if (canInitialize) {
-      const present = new Set(list.map((agent) => agent.slug));
-      const seed = OFFICIAL_AGENTS.filter((agent) => !present.has(agent.slug)).map((agent) => {
-        const fields = emptyAgent(orgId) as Partial<Agent>;
-        delete fields.id;
-        return { ...fields, ...agent, organization_id: orgId, agent_type: "official" as const, voice_tone: "profissional", execution_enabled: false as const };
-      });
-      if (seed.length) {
-        const { data: created } = await supabase.from("intelligence_agents").upsert(seed, { onConflict: "organization_id,slug" }).select("*");
-        if (created) list = [...list, ...(created as Agent[])];
-      }
-    }
-    setAgents(list);
-    setSelected((current) => current ? list.find((agent) => agent.id === current.id) || current : list[0] || null);
-    const [k, limit, events, subscription] = await Promise.all([
-      supabase.from("intelligence_knowledge_entries").select("id,title,entry_type,content,source_name").eq("organization_id", orgId).order("updated_at", { ascending: false }).limit(100),
-      supabase.from("intelligence_usage_limits").select("monthly_token_limit,plan_code,alert_threshold_percent").eq("organization_id", orgId).maybeSingle(),
-      supabase.from("intelligence_usage_events").select("input_tokens,output_tokens,estimated_cost_usd").eq("organization_id", orgId).gte("created_at", new Date(new Date().setUTCDate(1)).toISOString()).limit(10000),
-      supabase.from("simulated_subscriptions").select("plan,status").eq("organization_id", orgId).maybeSingle(),
-    ]);
-    const plan = subscription.data?.status === "simulated" ? subscription.data.plan : "Inicial";
-    const plannedLimit = TEST_PLAN_TOKEN_LIMITS[plan as keyof typeof TEST_PLAN_TOKEN_LIMITS] || 10000;
-    if (canInitialize && (!limit.data || limit.data.plan_code !== "custom")) await supabase.from("intelligence_usage_limits").upsert({ organization_id: orgId, plan_code: plan, monthly_token_limit: plannedLimit }, { onConflict: "organization_id" });
-    setKnowledge((k.data || []) as Knowledge[]);
-    const total = (events.data || []).reduce((sum, item) => sum + Number(item.input_tokens || 0) + Number(item.output_tokens || 0), 0);
-    const monthlyLimit = limit.data?.plan_code === "custom" ? Number(limit.data.monthly_token_limit) : plannedLimit;
-    setUsage({ used: total, limit: monthlyLimit, cost: (events.data || []).reduce((sum, item) => sum + Number(item.estimated_cost_usd || 0), 0), alertAt: Number(limit.data?.alert_threshold_percent || 80), plan: limit.data?.plan_code === "custom" ? "Personalizado" : plan });
-    setLimitDraft(String(monthlyLimit));
-    setLoading(false);
-  }, [supabase]);
+_O‘^ÛZ\ˆYÙ[OØ]ÛŸOÙ]ŸBˆÜÙXİ[ÛŸBˆÙXİ[ÛˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙKXØ\™]ˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙK\ÙXİ[Û‹]]H]”Ú[][YÜˆÙYİ\›ÏÚ”™\ÜÜİHØØ[˜\ÙXYH[HYÜÈ]]Üš^˜YÜÎÈ™[š[XHÚ[XYH0èÜ[RKÜÙ]Ü[ˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙKY\ØX›Y\[”Ù[HY[œØYÙ[œÈ™XZ\ÏÜÜ[Ù]]ˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙK\Ú[KZ[œ]^\™XH›İÜÏ^ÌßHX^[™İ^ÍH˜[YO^Ü]Y\İ[ÛŸHÛÚ[™ÙO^ÊJHOˆÙ]]Y\İ[ÛŠK\™Ù]˜[YJ_HXÙZÛ\H‘^ˆ]X[0êHÈ™péÛÈÈ›Ù]ÈÈ‹Ï]ÛˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙK\š[X\Hˆ\ØX›Y^ÜØ]š[™È\Ù[XİYËšYHÛÛXÚÏ^Ê
+HOˆ›ÚYÚ[][]J
+_OÜØ]š[™ÈÈ”Ú[][[™ø )ˆˆˆ”Ú[][\ˆ™\ÜÜİHŸOØ]ÛÙ]Ü™\ÜÛœÙH	‰ˆ]ˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙK\™\ÜÛœÙH]”™\ÜÜİHÚ[][YOØÜ[Ü™\ÜÛœÙKš[™Ù™ˆÈ•˜[œÙ™\°ê›˜ÚXH[X[˜H[™XØYHˆˆ[[°éğèÛÎˆ	Ü™\ÜÛœÙKš[[XOÜÜ[Ù]Ü™\ÜÛœÙK˜[œİÙ\ŸOÜÛX[Ü™\ÜÛœÙK\ØYÙKš[œ]ÚÙ[œÈ
+È™\ÜÛœÙK\ØYÙK›İ]]ÚÙ[œßHÚÙ[œÈ\İ[XYÜÈ0­Èİ\İÈH›İ™YÜˆ‰
+™[š[XHÚ[XYH™X[
+OÜÛX[Ù]ŸOÜÙXİ[Û‚ˆÙ]‚ˆÙ]‚ˆÙXİ[ÛˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙKXØ\™[[YÙ[˜ÙKZÛ›İÛYÙH]ˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙK\ÙXİ[Û‹]]H]˜\ÙHHÛÛšXÚ[Y[ÏÚ’[™›Ü›XpéğíY\È]]Üš^˜Y\ÈğèÛÈ\ÛÛY\ÈÜˆ[\™\ØKÜÙ]X™[Û\ÜÓ˜[YOHš[[YÙ[˜ÙK]\ØY’[\Ü\ˆˆİH[œ]\OH™š[HˆXØÙ\H˜\XØ][Û‹Ü‹œ‹^ÜZ[‹ˆ\ØX›Y^ÈZ\ÓX[˜YÙ\ˆØ]š[™ßHÛÚ[™ÙO^Ê]™[
+HOˆ›ÚY[\ÜØİ[Y[
+]™[
+_KÏÛX™[Ù]‚ˆÚ\ÓX[˜YÙ\ˆ	‰ˆ]ˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙKZÛ›İÛYÙKY›Ü›HX™[•\ÏÙ[Xİ˜[YO^Ù[U\_HÛÚ[™ÙO^ÊJHOˆÙ][U\JK\™Ù]˜[YJ_OÜ[Ûˆ˜[YOH˜ÛÛ\[H‘[\™\ØOÛÜ[ÛÜ[Ûˆ˜[YOH™˜\H”\™İ[Hœ™\]Y[OÛÜ[ÛÜ[Ûˆ˜[YOHœÛXŞH”Û0ë]XØHÛÛY\˜ÚX[ÛÜ[ÛÜ[Ûˆ˜[YOHœÙ\šXÙH”›Ù]ÈİHÙ\špéÛÏÛÜ[ÛÜÙ[XİÛX™[X™[•0ë][Ï[œ]X^[™İ^ÌŒH˜[YO^Ù[U]_HÛÚ[™ÙO^ÊJHOˆÙ][U]JK\™Ù]˜[YJ_HXÙZÛ\H‘^ˆ˜^›ÈH[™YØH‹ÏÛX™[X™[Û\ÜÓ˜[YOHš[[YÙ[˜ÙKY[’[™›Ü›XpéğèÛÏ^\™XH›İÜÏ^ÍHX^[™İ^ÍLH˜[YO^Ù[PÛÛ[HÛÚ[™ÙO^ÊJHOˆÙ][PÛÛ[
+K\™Ù]˜[YJ_HXÙZÛ\H•\ÙH\[˜\È[™›Ü›XpéğíY\ÈÛÛ™š\›XY\ÈH]]Üš^˜Y\È[H[\™\ØKˆ‹ÏÛX™[]ÛˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙK\š[X\Hˆ\ØX›Y^ÜØ]š[™ÈY[U]Kš[J
+HY[PÛÛ[š[J
+_HÛÛXÚÏ^Ê
+HOˆ›ÚYØ]™RÛ›İÛYÙJ
+_OYXÚ[Û˜\ˆ0è˜\ÙOØ]ÛÙ]ŸBˆ]ˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙKZÛ›İÛYÙK[\İÚÛ›İÛYÙK›X\
 
-  useEffect(() => {
-    if (!supabase) return;
-    let active = true;
-    void (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { setNotice("Entre no painel VENDEON AI para continuar."); setLoading(false); return; }
-      const { data: membership } = await supabase.from("organization_members").select("organization_id,role").eq("user_id", user.id).limit(1).maybeSingle();
-      if (!membership) { setNotice("NÃ£o encontrei uma empresa vinculada Ã  sua conta."); setLoading(false); return; }
-      if (!active) return;
-      setOrganizationId(membership.organization_id); setRole(membership.role);
-      await load(membership.organization_id, ["owner", "admin"].includes(membership.role));
-    })();
-    return () => { active = false; };
-  }, [load, supabase]);
-
-  const updateAgent = (patch: Partial<Agent>) => setSelected((current) => current ? { ...current, ...patch, execution_enabled: false } : current);
-  const saveAgent = async () => {
-    if (!supabase || !selected || !isManager) return;
-    const validationErrors = validateAgentConfiguration(selected);
-    if (validationErrors.length) { setNotice(validationErrors.join(" ")); return; }
-    setSaving(true); setNotice("");
-    const { id, ...agentFields } = selected;
-    const payload = { ...agentFields, slug: selected.slug.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-"), execution_enabled: false, updated_at: new Date().toISOString() };
-    const query = id ? supabase.from("intelligence_agents").update(payload).eq("id", id).eq("organization_id", organizationId) : supabase.from("intelligence_agents").insert(payload);
-    const { data, error } = await query.select("*").single();
-    setSaving(false);
-    if (error) { setNotice(error.code === "23505" ? "JÃ¡ existe um agente com esse identificador nesta empresa." : "NÃ£o foi possÃ­vel salvar. Verifique a migraÃ§Ã£o e suas permissÃµes."); return; }
-    await supabase.from("intelligence_audit_events").insert({ organization_id: organizationId, actor_id: (await supabase.auth.getUser()).data.user?.id, action: selected.id ? "agent.updated" : "agent.created", resource_type: "agent", resource_id: data.id });
-    setSelected(data as Agent); setNotice("ConfiguraÃ§Ã£o salva. ExecuÃ§Ã£o real permanece desativada."); await load(organizationId, true);
-  };
-  const addAgent = () => { const agent = emptyAgent(organizationId); setSelected(agent); setAgents((list) => [...list, agent]); };
-  const deleteAgent = async () => {
-    if (!supabase || !selected?.id || selected.agent_type === "official" || !isManager || !confirm(`Excluir ${selected.name}?`)) return;
-    const { error } = await supabase.from("intelligence_agents").delete().eq("id", selected.id).eq("organization_id", organizationId);
-    if (error) setNotice("NÃ£o foi possÃ­vel excluir este agente."); else { await supabase.from("intelligence_audit_events").insert({ organization_id: organizationId, actor_id: (await supabase.auth.getUser()).data.user?.id, action: "agent.deleted", resource_type: "agent", resource_id: selected.id }); setNotice("Agente excluÃ­do."); setSelected(null); await load(organizationId, true); }
-  };
-  const saveKnowledge = async () => {
-    if (!supabase || !entryTitle.trim() || !entryContent.trim() || !isManager) return;
-    const user = (await supabase.auth.getUser()).data.user;
-    const { data, error } = await supabase.from("intelligence_knowledge_entries").insert({ organization_id: organizationId, entry_type: entryType, title: entryTitle.trim(), content: entryContent.trim(), created_by: user?.id }).select("id").single();
-    if (error) setNotice("NÃ£o foi possÃ­vel salvar. Confira se a migraÃ§Ã£o de inteligÃªncia foi aplicada no ambiente de testes.");
-    else { await supabase.from("intelligence_audit_events").insert({ organization_id: organizationId, actor_id: user?.id, action: "knowledge.created", resource_type: "knowledge", resource_id: data.id, metadata: { entryType } }); setEntryTitle(""); setEntryContent(""); setNotice("InformaÃ§Ã£o adicionada Ã  base autorizada da empresa."); await load(organizationId, isManager); }
-  };
-  const importDocument = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]; event.target.value = "";
-    if (!supabase || !file) return;
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) { setNotice("Sua sessÃ£o expirou. Entre novamente."); return; }
-    const form = new FormData(); form.append("file", file); form.append("organizationId", organizationId);
-    setSaving(true); const result = await fetch("/api/intelligence/knowledge/import", { method: "POST", headers: { Authorization: `Bearer ${session.access_token}` }, body: form });
-    const json = await result.json(); setSaving(false); setNotice(result.ok ? `Documento importado (${json.characterCount} caracteres).` : json.error || "Falha ao importar.");
-    if (result.ok) await load(organizationId, isManager);
-  };
-  const deleteKnowledge = async (id: string) => {
-    if (!supabase || !isManager) return;
-    const userId = (await supabase.auth.getUser()).data.user?.id;
-    const { error } = await supabase.from("intelligence_knowledge_entries").delete().eq("id", id).eq("organization_id", organizationId);
-    if (error) setNotice("NÃ£o foi possÃ­vel excluir a informaÃ§Ã£o."); else { await supabase.from("intelligence_audit_events").insert({ organization_id: organizationId, actor_id: userId, action: "knowledge.deleted", resource_type: "knowledge", resource_id: id }); setKnowledge((rows) => rows.filter((row) => row.id !== id)); }
-  };
-  const simulate = async () => {
-    if (!supabase || !selected?.id || !question.trim()) return;
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) { setNotice("Sua sessÃ£o expirou. Entre novamente."); return; }
-    setSaving(true); setResponse(null);
-    const currentQuestion = question;
-    const result = await fetch("/api/intelligence/simulate", { method: "POST", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" }, body: JSON.stringify({ organizationId, agentId: selected.id, message: currentQuestion, history: simulationHistory }) });
-    const json = await result.json(); setSaving(false);
-    if (!result.ok) { setNotice(json.error || "NÃ£o foi possÃ­vel simular."); return; }
-    setResponse(json); setUsage((current) => ({ ...current, used: json.usage.usedTokens }));
-    setSimulationHistory((current) => [...current, { role: "user" as const, content: currentQuestion }, { role: "assistant" as const, content: json.answer }].slice(-8));
-  };
-  const saveUsageLimit = async () => {
-    const value = Number(limitDraft);
-    if (!supabase || !isManager || !Number.isInteger(value) || value < 1 || value > 100000000) { setNotice("Informe um limite inteiro entre 1 e 100.000.000 tokens."); return; }
-    const { error } = await supabase.from("intelligence_usage_limits").upsert({ organization_id: organizationId, plan_code: "custom", monthly_token_limit: value, updated_at: new Date().toISOString() }, { onConflict: "organization_id" });
-    if (error) setNotice("NÃ£o foi possÃ­vel atualizar o limite. Confira a migraÃ§Ã£o e suas permissÃµes.");
-    else { await supabase.from("intelligence_audit_events").insert({ organization_id: organizationId, actor_id: (await supabase.auth.getUser()).data.user?.id, action: "usage.limit_updated", resource_type: "usage_limit", metadata: { planCode: "custom", monthlyTokenLimit: value } }); setUsage((current) => ({ ...current, limit: value, plan: "Personalizado" })); setNotice("Limite mensal atualizado para esta empresa."); }
-  };
-  const usagePercent = useMemo(() => Math.min(100, Math.round(usage.used / Math.max(1, usage.limit) * 100)), [usage]);
-
-  if (loading) return <main className="intelligence-page"><p>Carregando inteligÃªncia da empresaâ€¦</p></main>;
-  return <main className="intelligence-page">
-    <header className="intelligence-header"><div><Link href="/" className="intelligence-back">â† Voltar ao painel</Link><p className="eyebrow">VENDEON INTELLIGENCE</p><h1>Agentes e conhecimento</h1><p>Configure seus atendentes, fontes autorizadas e limites de uso em um sÃ³ lugar.</p></div><div className="intelligence-mode"><span className="status-dot offline"/> SIMULAÃ‡ÃƒO Â· IA REAL DESATIVADA</div></header>
-    {notice && <div className="intelligence-notice" role="status">{notice}</div>}
-    {!organizationId ? <section className="intelligence-card"><h2>Acesso ao espaÃ§o de trabalho</h2><p>{notice || "FaÃ§a login no painel para continuar."}</p><Link href="/" className="intelligence-primary">Abrir painel</Link></section> : <>
-      {usagePercent >= usage.alertAt && <div className="intelligence-notice" role="alert">A empresa atingiu {usagePercent}% do limite mensal de simulaÃ§Ã£o. Novas simulaÃ§Ãµes serÃ£o bloqueadas ao completar o limite.</div>}
-      <section className="intelligence-metrics">
-        <article><span>Agentes configurados</span><strong>{agents.length}</strong><small>3 oficiais e agentes personalizados</small></article>
-        <article><span>Uso estimado este mÃªs</span><strong>{usage.used.toLocaleString("pt-BR")} <small>tokens</small></strong><small>ReferÃªncia de modelo: US$ {usage.cost.toFixed(6)} Â· cobranÃ§a real: US$ 0,00</small></article>
-        <article><span>Limite mensal Â· plano {usage.plan}</span><strong>{usagePercent}%</strong><div className="intelligence-meter"><span style={{ width: `${usagePercent}%` }}/></div><small>{usage.used.toLocaleString("pt-BR")} de {usage.limit.toLocaleString("pt-BR")} tokens Â· alerta a {usage.alertAt}%</small>{isManager && <div className="intelligence-limit-edit"><input aria-label="Limite mensal de tokens" type="number" min="1" max="100000000" value={limitDraft} onChange={(event) => setLimitDraft(event.target.value)}/><button className="intelligence-secondary" onClick={() => void saveUsageLimit()}>Atualizar</button></div>}</article>
-      </section>
-      <div className="intelligence-layout">
-        <aside className="intelligence-card intelligence-agent-list"><div className="intelligence-section-title"><div><h2>Agentes</h2><p>Separados por empresa</p></div>{isManager && <button className="intelligence-secondary" onClick={addAgent}>+ Criar</button>}</div>
-          {agents.map((agent) => <button key={agent.id || agent.slug} className={`intelligence-agent-choice ${selected?.id === agent.id && agent.id ? "selected" : ""}`} onClick={() => setSelected(agent)}><span className="intelligence-avatar">{agent.name.slice(0, 1)}</span><span><b>{agent.name}</b><small>{agent.specialty || "Agente personalizado"}</small></span><i>{agent.agent_type === "official" ? "OFICIAL" : "CUSTOM"}</i></button>)}
-          {!agents.length && <p className="intelligence-muted">Nenhum agente disponÃ­vel. PeÃ§a ao administrador para aplicar a migraÃ§Ã£o de testes.</p>}
-        </aside>
-        <div className="intelligence-main-column">
-          {selected && <section className="intelligence-card"><div className="intelligence-section-title"><div><h2>ConfiguraÃ§Ã£o do agente</h2><p>{selected.agent_type === "official" ? "Agente oficial VENDEON" : "Personalize instruÃ§Ãµes, objetivo e atendimento"}</p></div><span className="intelligence-disabled-pill">ExecuÃ§Ã£o bloqueada</span></div>
-            <div className="intelligence-form-grid">
-              <label>Nome<input disabled={!isManager} maxLength={60} value={selected.name} onChange={(e) => updateAgent({ name: e.target.value })}/></label>
-              <label>Identificador<input disabled={!isManager || selected.agent_type === "official"} maxLength={60} value={selected.slug} onChange={(e) => updateAgent({ slug: e.target.value })}/></label>
-              <label>Especialidade<input disabled={!isManager} maxLength={180} value={selected.specialty} onChange={(e) => updateAgent({ specialty: e.target.value })}/></label>
-              <label>Tom de voz<select disabled={!isManager} value={selected.voice_tone} onChange={(e) => updateAgent({ voice_tone: e.target.value })}><option>profissional</option><option>acolhedor</option><option>objetivo</option><option>consultivo</option><option>informal</option></select></label>
-              <label className="intelligence-full">Personalidade<textarea disabled={!isManager} maxLength={1200} rows={2} value={selected.personality} onChange={(e) => updateAgent({ personality: e.target.value })} placeholder="Como o agente se comunica e se comporta"/></label>
-              <label className="intelligence-full">Objetivo comercial<textarea disabled={!isManager} maxLength={1200} rows={2} value={selected.objective} onChange={(e) => updateAgent({ objective: e.target.value })}/></label>
-              <label className="intelligence-full">InstruÃ§Ãµes personalizadas<textarea disabled={!isManager} maxLength={6000} rows={4} value={selected.instructions} onChange={(e) => updateAgent({ instructions: e.target.value })} placeholder="As instruÃ§Ãµes sÃ£o contexto auxiliar; nÃ£o podem sobrescrever regras de seguranÃ§a."/></label>
-              <label className="intelligence-full">Regras de comportamento<textarea disabled={!isManager} maxLength={1000} rows={2} value={selected.behavior_rules.join("\n")} onChange={(e) => updateAgent({ behavior_rules: e.target.value.split("\n").map((rule) => rule.trim()).filter(Boolean).slice(0, 20) })}/></label>
-              <label>Mensagem de saudaÃ§Ã£o<input disabled={!isManager} maxLength={350} value={selected.greeting} onChange={(e) => updateAgent({ greeting: e.target.value })}/></label>
-              <label>Mensagem de transferÃªncia<input disabled={!isManager} maxLength={350} value={selected.handoff_message} onChange={(e) => updateAgent({ handoff_message: e.target.value })}/></label>
-              <label className="intelligence-full">Quando transferir para atendimento humano<textarea disabled={!isManager} maxLength={1000} rows={2} value={selected.handoff_rules} onChange={(e) => updateAgent({ handoff_rules: e.target.value })}/></label>
-            </div>
-            <div className="intelligence-hours"><b>HorÃ¡rio de atendimento</b><span>Fuso horÃ¡rio: America/SÃ£o_Paulo</span><div>{WEEKDAYS.map((day) => <label key={day.id}><input type="checkbox" disabled={!isManager} checked={selected.business_hours.days.includes(day.id)} onChange={(e) => updateAgent({ business_hours: { ...selected.business_hours, days: e.target.checked ? [...selected.business_hours.days, day.id] : selected.business_hours.days.filter((value) => value !== day.id) } })}/>{day.label}</label>)}<input aria-label="InÃ­cio do atendimento" type="time" disabled={!isManager} value={selected.business_hours.start} onChange={(e) => updateAgent({ business_hours: { ...selected.business_hours, start: e.target.value } })}/><input aria-label="Fim do atendimento" type="time" disabled={!isManager} value={selected.business_hours.end} onChange={(e) => updateAgent({ business_hours: { ...selected.business_hours, end: e.target.value } })}/></div></div>
-            {isManager && <div className="intelligence-actions"><button className="intelligence-primary" disabled={saving} onClick={() => void saveAgent()}>{saving ? "Salvandoâ€¦" : "Salvar agente"}</button>{selected.id && selected.agent_type === "custom" && <button className="intelligence-danger" onClick={() => void deleteAgent()}>Excluir agente</button>}</div>}
-          </section>}
-          <section className="intelligence-card"><div className="intelligence-section-title"><div><h2>Simulador seguro</h2><p>Resposta local baseada em dados autorizados; nenhuma chamada Ã  OpenAI.</p></div><span className="intelligence-disabled-pill">Sem mensagens reais</span></div><div className="intelligence-sim-input"><textarea rows={3} maxLength={4000} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ex.: Qual Ã© o preÃ§o do produto X?"/><button className="intelligence-primary" disabled={saving || !selected?.id} onClick={() => void simulate()}>{saving ? "Simulandoâ€¦" : "Simular resposta"}</button></div>{response && <div className="intelligence-response"><div><b>Resposta simulada</b><span>{response.handoff ? "TransferÃªncia humana indicada" : `IntenÃ§Ã£o: ${response.intent}`}</span></div><p>{response.answer}</p><small>{response.usage.inputTokens + response.usage.outputTokens} tokens estimados Â· custo de provedor: R$ 0,00 (nenhuma chamada real)</small></div>}</section>
-        </div>
-      </div>
-      <section className="intelligence-card intelligence-knowledge"><div className="intelligence-section-title"><div><h2>Base de conhecimento</h2><p>InformaÃ§Ãµes autorizadas sÃ£o isoladas por empresa.</p></div><label className="intelligence-upload">Importar PDF ou TXT<input type="file" accept="application/pdf,.pdf,text/plain,.txt" disabled={!isManager || saving} onChange={(event) => void importDocument(event)}/></label></div>
-        {isManager && <div className="intelligence-knowledge-form"><label>Tipo<select value={entryType} onChange={(e) => setEntryType(e.target.value)}><option value="company">Empresa</option><option value="faq">Pergunta frequente</option><option value="policy">PolÃ­tica comercial</option><option value="service">Produto ou serviÃ§o</option></select></label><label>TÃ­tulo<input maxLength={200} value={entryTitle} onChange={(e) => setEntryTitle(e.target.value)} placeholder="Ex.: Prazo de entrega"/></label><label className="intelligence-full">InformaÃ§Ã£o<textarea rows={4} maxLength={50000} value={entryContent} onChange={(e) => setEntryContent(e.target.value)} placeholder="Use apenas informaÃ§Ãµes confirmadas e autorizadas pela empresa."/></label><button className="intelligence-primary" disabled={saving || !entryTitle.trim() || !entryContent.trim()} onClick={() => void saveKnowledge()}>Adicionar Ã  base</button></div>}
-        <div className="intelligence-knowledge-list">{knowledge.map((item) => <article key={item.id}><div><span>{item.entry_type.toUpperCase()}</span><b>{item.title}</b>{item.source_name && <small>{item.source_name}</small>}<p>{item.content.slice(0, 320)}{item.content.length > 320 ? "â€¦" : ""}</p></div>{isManager && <button className="intelligence-danger" onClick={() => void deleteKnowledge(item.id)}>Remover</button>}</article>)}{!knowledge.length && <p className="intelligence-muted">Adicione informaÃ§Ãµes da empresa, FAQs, polÃ­ticas e documentos para habilitar consultas autorizadas.</p>}</div>
-      </section>
-    </>}
-  </main>;
-}
+][JHOˆ\XÛHÙ^O^Ú][KšYO]Ü[Ú][K™[Wİ\KÕ\\Ø\ÙJ
+_OÜÜ[Ú][K]_OØÚ][KœÛİ\˜ÙWÛ˜[YH	‰ˆÛX[Ú][KœÛİ\˜ÙWÛ˜[Y_OÜÛX[ŸOÚ][K˜ÛÛ[œÛXÙJÌŒ
+_^Ú][K˜ÛÛ[›[™İˆÌŒÈ¸ )ˆˆˆˆŸOÜÙ]Ú\ÓX[˜YÙ\ˆ	‰ˆ]ÛˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙKY[™Ù\ˆˆÛÛXÚÏ^Ê
+HOˆ›ÚY[]RÛ›İÛYÙJ][KšY
+_O”™[[İ™\Ø]ÛŸOØ\XÛOŠ_^ÈZÛ›İÛYÙK›[™İ	‰ˆÛ\ÜÓ˜[YOHš[[YÙ[˜ÙK[]]YYXÚ[Û™H[™›Ü›XpéğíY\ÈH[\™\ØKT\ËÛ0ë]XØ\ÈHØİ[Y[ÜÈ\˜HXš[]\ˆÛÛœİ[\È]]Üš^˜Y\ËÜŸOÙ]‚ˆÜÙXİ[Û‚ˆÏŸBˆÛXZ[ÂŸB

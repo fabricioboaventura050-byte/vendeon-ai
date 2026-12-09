@@ -1,177 +1,41 @@
--- Prepare only: do not apply until the test database has a verified restorable backup.
--- Tenant data is separated by organization_id and every policy derives access from auth.uid().
-alter table public.products add column if not exists stock_quantity integer;
-do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'products_stock_quantity_nonnegative' and conrelid = 'public.products'::regclass) then
-    alter table public.products add constraint products_stock_quantity_nonnegative check (stock_quantity is null or stock_quantity >= 0);
-  end if;
-end $$;
-create table if not exists public.intelligence_agents (
-  id uuid primary key default gen_random_uuid(),
-  organization_id uuid not null references public.organizations(id) on delete cascade,
-  slug text not null,
-  name text not null check (length(btrim(name)) between 1 and 60),
-  agent_type text not null default 'custom' check (agent_type in ('official','custom')),
-  specialty text not null default '',
-  objective text not null default '',
-  personality text not null default '',
-  instructions text not null default '' check (length(instructions) <= 6000),
-  voice_tone text not null default 'profissional',
-  greeting text not null default 'OlÃ¡! Como posso ajudar vocÃª hoje?',
-  handoff_message text not null default 'Vou encaminhar vocÃª para uma pessoa da equipe.',
-  handoff_rules text not null default 'Encaminhe dÃºvidas sem confirmaÃ§Ã£o na base de conhecimento.',
-  business_hours jsonb not null default '{"timezone":"America/Sao_Paulo","days":[1,2,3,4,5],"start":"09:00","end":"18:00"}'::jsonb,
-  behavior_rules jsonb not null default '[]'::jsonb,
-  execution_enabled boolean not null default false,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique (organization_id, slug),
-  unique (organization_id, id)
-);
-create index if not exists intelligence_agents_org_updated_idx on public.intelligence_agents(organization_id, updated_at desc);
+YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíç^5N‹Z–‹­¦ëeŠw¬Ô´´AÉ•Á…É”½¹±äè‘¼¹½Ğ…ÁÁ±äÕ¹Ñ¥°Ñ¡”Ñ•ÍĞ‘…Ñ…‰…Í”¡…Ì„Ù•É¥™¥•É•ÍÑ½É…‰±”‰…­ÕÀ¸(´´Q•¹…¹Ğ‘…Ñ„¥ÌÍ•Á…É…Ñ•‰ä½É…¹¥é…Ñ¥½¹}¥…¹•Ù•ÉäÁ½±¥ä‘•É¥Ù•Ì…•ÍÌ™É½´…ÕÑ ¹Õ¥ ¤¸)‰•¥¸ì)…±Ñ•ÈÑ…‰±”ÁÕ‰±¥Œ¹ÁÉ½‘ÕÑÌ…‘½±Õµ¸¥˜¹½Ğ•á¥ÍÑÌÍÑ½­}ÅÕ…¹Ñ¥Ñä¥¹Ñ••Èì)‘¼€‰•¥¸(€¥˜¹½Ğ•á¥ÍÑÌ€¡Í•±•Ğ€Ä™É½´Á}½¹ÍÑÉ…¥¹Ğİ¡•É”½¹¹…µ”€ô€ÁÉ½‘ÕÑÍ}ÍÑ½­}ÅÕ…¹Ñ¥Ñå}¹½¹¹•…Ñ¥Ù”œ…¹½¹É•±¥€ô€ÁÕ‰±¥Œ¹ÁÉ½‘ÕÑÌœèéÉ•±…ÍÌ¤Ñ¡•¸(€€€…±Ñ•ÈÑ…‰±”ÁÕ‰±¥Œ¹ÁÉ½‘ÕÑÌ…‘½¹ÍÑÉ…¥¹ĞÁÉ½‘ÕÑÍ}ÍÑ½­}ÅÕ…¹Ñ¥Ñå}¹½¹¹•…Ñ¥Ù”¡•¬€¡ÍÑ½­}ÅÕ…¹Ñ¥Ñä¥Ì¹Õ±°½ÈÍÑ½­}ÅÕ…¹Ñ¥Ñä€øô€À¤ì(€•¹¥˜ì)•¹€ì)É•…Ñ”Ñ…‰±”¥˜¹½Ğ•á¥ÍÑÌÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}…•¹ÑÌ€ (€¥ÕÕ¥ÁÉ¥µ…Éä­•ä‘•™…Õ±Ğ•¹}É…¹‘½µ}ÕÕ¥ ¤°(€½É…¹¥é…Ñ¥½¹}¥ÕÕ¥¹½Ğ¹Õ±°É•™•É•¹•ÌÁÕ‰±¥Œ¹½É…¹¥é…Ñ¥½¹Ì¡¥¤½¸‘•±•Ñ”…Í…‘”°(€Í±ÕœÑ•áĞ¹½Ğ¹Õ±°°(€¹…µ”Ñ•áĞ¹½Ğ¹Õ±°¡•¬€¡±•¹Ñ ¡‰ÑÉ¥´¡¹…µ”¤¤‰•Ñİ••¸€Ä…¹€ØÀ¤°(€…•¹Ñ}ÑåÁ”Ñ•áĞ¹½Ğ¹Õ±°‘•™…Õ±Ğ€ÕÍÑ½´œ¡•¬€¡…•¹Ñ}ÑåÁ”¥¸€ ½™™¥¥…°œ°ÕÍÑ½´œ¤¤°(€ÍÁ•¥…±ÑäÑ•áĞ¹½Ğ¹Õ±°‘•™…Õ±Ğ€œœ°(€½‰©•Ñ¥Ù”Ñ•áĞ¹½Ğ¹Õ±°‘•™…Õ±Ğ€œœ°(€Á•ÉÍ½¹…±¥ÑäÑ•áĞ¹½Ğ¹Õ±°‘•™…Õ±Ğ€œœ°(€¥¹ÍÑÉÕÑ¥½¹ÌÑ•áĞ¹½Ğ¹Õ±°‘•™…Õ±Ğ€œœ¡•¬€¡±•¹Ñ ¡¥¹ÍÑÉÕÑ¥½¹Ì¤€ğô€ØÀÀÀ¤°(€Ù½¥•}Ñ½¹”Ñ•áĞ¹½Ğ¹Õ±°‘•™…Õ±Ğ€ÁÉ½™¥ÍÍ¥½¹…°œ°(€É••Ñ¥¹œÑ•áĞ¹½Ğ¹Õ±°‘•™…Õ±Ğ€=³„„½µ¼Á½ÍÍ¼…©Õ‘…ÈÙ½¨¡½©”üœ°(€¡…¹‘½™™}µ•ÍÍ…”Ñ•áĞ¹½Ğ¹Õ±°‘•™…Õ±Ğ€Y½Ô•¹…µ¥¹¡…ÈÙ½¨Á…É„Õµ„Á•ÍÍ½„‘„•ÅÕ¥Á”¸œ°(€¡…¹‘½™™}ÉÕ±•ÌÑ•áĞ¹½Ğ¹Õ±°‘•™…Õ±Ğ€¹…µ¥¹¡”“éÙ¥‘…ÌÍ•´½¹™¥Éµ‡Ÿ¼¹„‰…Í”‘”½¹¡•¥µ•¹Ñ¼¸œ°(€‰ÕÍ¥¹•ÍÍ}¡½ÕÉÌ©Í½¹ˆ¹½Ğ¹Õ±°‘•™…Õ±Ğ€ì‰Ñ¥µ•é½¹”ˆè‰µ•É¥„½M…½}A…Õ±¼ˆ°‰‘…åÌˆélÄ°È°Ì°Ğ°Õt°‰ÍÑ…ÉĞˆèˆÀäèÀÀˆ°‰•¹ˆèˆÄàèÀÀ‰ôœèé©Í½¹ˆ°(€‰•¡…Ù¥½É}ÉÕ±•Ì©Í½¹ˆ¹½Ğ¹Õ±°‘•™…Õ±Ğ€mtœèé©Í½¹ˆ°(€•á•ÕÑ¥½¹}•¹…‰±•‰½½±•…¸¹½Ğ¹Õ±°‘•™…Õ±Ğ™…±Í”°(€É•…Ñ•‘}…ĞÑ¥µ•ÍÑ…µÁÑè¹½Ğ¹Õ±°‘•™…Õ±Ğ¹½Ü ¤°(€ÕÁ‘…Ñ•‘}…ĞÑ¥µ•ÍÑ…µÁÑè¹½Ğ¹Õ±°‘•™…Õ±Ğ¹½Ü ¤°(€Õ¹¥ÅÕ”€¡½É…¹¥é…Ñ¥½¹}¥°Í±Õœ¤°(€Õ¹¥ÅÕ”€¡½É…¹¥é…Ñ¥½¹}¥°¥¤(¤ì)É•…Ñ”¥¹‘•à¥˜¹½Ğ•á¥ÍÑÌ¥¹Ñ•±±¥•¹•}…•¹ÑÍ}½É}ÕÁ‘…Ñ•‘}¥‘à½¸ÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}…•¹ÑÌ¡½É…¹¥é…Ñ¥½¹}¥°ÕÁ‘…Ñ•‘}…Ğ‘•ÍŒ¤ì()É•…Ñ”Ñ…‰±”¥˜¹½Ğ•á¥ÍÑÌÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}­¹½İ±•‘•}•¹ÑÉ¥•Ì€ (€¥ÕÕ¥ÁÉ¥µ…Éä­•ä‘•™…Õ±Ğ•¹}É…¹‘½µ}ÕÕ¥ ¤°(€½É…¹¥é…Ñ¥½¹}¥ÕÕ¥¹½Ğ¹Õ±°É•™•É•¹•ÌÁÕ‰±¥Œ¹½É…¹¥é…Ñ¥½¹Ì¡¥¤½¸‘•±•Ñ”…Í…‘”°(€•¹ÑÉå}ÑåÁ”Ñ•áĞ¹½Ğ¹Õ±°¡•¬€¡•¹ÑÉå}ÑåÁ”¥¸€ ½µÁ…¹äœ°™…Äœ°Á½±¥äœ°‘½Õµ•¹Ğœ°Í•ÉÙ¥”œ¤¤°(€Ñ¥Ñ±”Ñ•áĞ¹½Ğ¹Õ±°¡•¬€¡±•¹Ñ ¡‰ÑÉ¥´¡Ñ¥Ñ±”¤¤‰•Ñİ••¸€Ä…¹€ÈÀÀ¤°(€½¹Ñ•¹ĞÑ•áĞ¹½Ğ¹Õ±°¡•¬€¡±•¹Ñ ¡‰ÑÉ¥´¡½¹Ñ•¹Ğ¤¤‰•Ñİ••¸€Ä…¹€ÔÀÀÀÀ¤°(€Í½ÕÉ•}¹…µ”Ñ•áĞ°(€½¹Í•¹Ñ}‰…Í¥ÌÑ•áĞ¹½Ğ¹Õ±°‘•™…Õ±Ğ€…ÕÑ¡½É¥é•‘}‰ÕÍ¥¹•ÍÍ}¥¹™½Éµ…Ñ¥½¸œ°(€É•…Ñ•‘}‰äÕÕ¥É•™•É•¹•Ì…ÕÑ ¹ÕÍ•ÉÌ¡¥¤½¸‘•±•Ñ”Í•Ğ¹Õ±°°(€É•…Ñ•‘}…ĞÑ¥µ•ÍÑ…µÁÑè¹½Ğ¹Õ±°‘•™…Õ±Ğ¹½Ü ¤°(€ÕÁ‘…Ñ•‘}…ĞÑ¥µ•ÍÑ…µÁÑè¹½Ğ¹Õ±°‘•™…Õ±Ğ¹½Ü ¤°(€Õ¹¥ÅÕ”€¡½É…¹¥é…Ñ¥½¹}¥°¥¤(¤ì)É•…Ñ”¥¹‘•à¥˜¹½Ğ•á¥ÍÑÌ¥¹Ñ•±±¥•¹•}­¹½İ±•‘•}½É}ÑåÁ•}¥‘à½¸ÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}­¹½İ±•‘•}•¹ÑÉ¥•Ì¡½É…¹¥é…Ñ¥½¹}¥°•¹ÑÉå}ÑåÁ”°ÕÁ‘…Ñ•‘}…Ğ‘•ÍŒ¤ì()É•…Ñ”Ñ…‰±”¥˜¹½Ğ•á¥ÍÑÌÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}ÕÍ…•}±¥µ¥ÑÌ€ (€½É…¹¥é…Ñ¥½¹}¥ÕÕ¥ÁÉ¥µ…Éä­•äÉ•™•É•¹•ÌÁÕ‰±¥Œ¹½É…¹¥é…Ñ¥½¹Ì¡¥¤½¸‘•±•Ñ”…Í…‘”°(€Á±…¹}½‘”Ñ•áĞ¹½Ğ¹Õ±°‘•™…Õ±Ğ€%¹¥¥…°œ¡•¬€¡Á±…¹}½‘”¥¸€ %¹¥¥…°œ°AÉ½™¥ÍÍ¥½¹…°œ°µÁÉ•Í…É¥…°œ°ÕÍÑ½´œ¤¤°(€µ½¹Ñ¡±å}Ñ½­•¹}±¥µ¥Ğ‰¥¥¹Ğ¹½Ğ¹Õ±°‘•™…Õ±Ğ€ÄÀÀÀÀ¡•¬€¡µ½¹Ñ¡±å}Ñ½­•¹}±¥µ¥Ğ‰•Ñİ••¸€Ä…¹€ÄÀÀÀÀÀÀÀÀ¤°(€…±•ÉÑ}Ñ¡É•Í¡½±‘}Á•É•¹Ğ¥¹Ñ••È¹½Ğ¹Õ±°‘•™…Õ±Ğ€àÀ¡•¬€¡…±•ÉÑ}Ñ¡É•Í¡½±‘}Á•É•¹Ğ‰•Ñİ••¸€Ä…¹€ÄÀÀ¤°(€ÕÁ‘…Ñ•‘}…ĞÑ¥µ•ÍÑ…µÁÑè¹½Ğ¹Õ±°‘•™…Õ±Ğ¹½Ü ¤(¤ì()É•…Ñ”Ñ…‰±”¥˜¹½Ğ•á¥ÍÑÌÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}ÕÍ…•}•Ù•¹ÑÌ€ (€¥ÕÕ¥ÁÉ¥µ…Éä­•ä‘•™…Õ±Ğ•¹}É…¹‘½µ}ÕÕ¥ ¤°(€½É…¹¥é…Ñ¥½¹}¥ÕÕ¥¹½Ğ¹Õ±°É•™•É•¹•ÌÁÕ‰±¥Œ¹½É…¹¥é…Ñ¥½¹Ì¡¥¤½¸‘•±•Ñ”…Í…‘”°(€…•¹Ñ}¥ÕÕ¥°(€…Ñ½É}¥ÕÕ¥É•™•É•¹•Ì…ÕÑ ¹ÕÍ•ÉÌ¡¥¤½¸‘•±•Ñ”Í•Ğ¹Õ±°°(€µ½‘”Ñ•áĞ¹½Ğ¹Õ±°‘•™…Õ±Ğ€Í¥µÕ±…Ñ¥½¸œ¡•¬€¡µ½‘”¥¸€ Í¥µÕ±…Ñ¥½¸œ°ÁÉ½Ù¥‘•Èœ¤¤°(€ÁÉ½Ù¥‘•ÈÑ•áĞ¹½Ğ¹Õ±°‘•™…Õ±Ğ€µ½¬œ°(€µ½‘•°Ñ•áĞ¹½Ğ¹Õ±°‘•™…Õ±Ğ€µ½¬µØÄœ°(€¥¹ÁÕÑ}Ñ½­•¹Ì¥¹Ñ••È¹½Ğ¹Õ±°‘•™…Õ±Ğ€À¡•¬€¡¥¹ÁÕÑ}Ñ½­•¹Ì€øô€À¤°(€½ÕÑÁÕÑ}Ñ½­•¹Ì¥¹Ñ••È¹½Ğ¹Õ±°‘•™…Õ±Ğ€À¡•¬€¡½ÕÑÁÕÑ}Ñ½­•¹Ì€øô€À¤°(€•ÍÑ¥µ…Ñ•‘}½ÍÑ}ÕÍ¹Õµ•É¥Œ ÄÈ°à¤¹½Ğ¹Õ±°‘•™…Õ±Ğ€À¡•¬€¡•ÍÑ¥µ…Ñ•‘}½ÍÑ}ÕÍ€øô€À¤°(€‰±½­•‰½½±•…¸¹½Ğ¹Õ±°‘•™…Õ±Ğ™…±Í”°(€É•…Ñ•‘}…ĞÑ¥µ•ÍÑ…µÁÑè¹½Ğ¹Õ±°‘•™…Õ±Ğ¹½Ü ¤(¤ì)É•…Ñ”¥¹‘•à¥˜¹½Ğ•á¥ÍÑÌ¥¹Ñ•±±¥•¹•}ÕÍ…•}½É}É•…Ñ•‘}¥‘à½¸ÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}ÕÍ…•}•Ù•¹ÑÌ¡½É…¹¥é…Ñ¥½¹}¥°É•…Ñ•‘}…Ğ‘•ÍŒ¤ì()É•…Ñ”Ñ…‰±”¥˜¹½Ğ•á¥ÍÑÌÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}…Õ‘¥Ñ}•Ù•¹ÑÌ€ (€¥ÕÕ¥ÁÉ¥µ…Éä­•ä‘•™…Õ±Ğ•¹}É…¹‘½µ}ÕÕ¥ ¤°(€½É…¹¥é…Ñ¥½¹}¥ÕÕ¥¹½Ğ¹Õ±°É•™•É•¹•ÌÁÕ‰±¥Œ¹½É…¹¥é…Ñ¥½¹Ì¡¥¤½¸‘•±•Ñ”…Í…‘”°(€…Ñ½É}¥ÕÕ¥É•™•É•¹•Ì…ÕÑ ¹ÕÍ•ÉÌ¡¥¤½¸‘•±•Ñ”Í•Ğ¹Õ±°°(€…Ñ¥½¸Ñ•áĞ¹½Ğ¹Õ±°¡•¬€¡±•¹Ñ ¡‰ÑÉ¥´¡…Ñ¥½¸¤¤‰•Ñİ••¸€Ä…¹€ÄÀÀ¤°(€É•Í½ÕÉ•}ÑåÁ”Ñ•áĞ¹½Ğ¹Õ±°°(€É•Í½ÕÉ•}¥ÕÕ¥°(€µ•Ñ…‘…Ñ„©Í½¹ˆ¹½Ğ¹Õ±°‘•™…Õ±Ğ€íôœèé©Í½¹ˆ°(€É•…Ñ•‘}…ĞÑ¥µ•ÍÑ…µÁÑè¹½Ğ¹Õ±°‘•™…Õ±Ğ¹½Ü ¤(¤ì)É•…Ñ”¥¹‘•à¥˜¹½Ğ•á¥ÍÑÌ¥¹Ñ•±±¥•¹•}…Õ‘¥Ñ}½É}É•…Ñ•‘}¥‘à½¸ÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}…Õ‘¥Ñ}•Ù•¹ÑÌ¡½É…¹¥é…Ñ¥½¹}¥°É•…Ñ•‘}…Ğ‘•ÍŒ¤ì()…±Ñ•ÈÑ…‰±”ÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}…•¹ÑÌ•¹…‰±”É½Ü±•Ù•°Í•ÕÉ¥Ñäì)…±Ñ•ÈÑ…‰±”ÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}­¹½İ±•‘•}•¹ÑÉ¥•Ì•¹…‰±”É½Ü±•Ù•°Í•ÕÉ¥Ñäì)…±Ñ•ÈÑ…‰±”ÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}ÕÍ…•}±¥µ¥ÑÌ•¹…‰±”É½Ü±•Ù•°Í•ÕÉ¥Ñäì)…±Ñ•ÈÑ…‰±”ÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}ÕÍ…•}•Ù•¹ÑÌ•¹…‰±”É½Ü±•Ù•°Í•ÕÉ¥Ñäì)…±Ñ•ÈÑ…‰±”ÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}…Õ‘¥Ñ}•Ù•¹ÑÌ•¹…‰±”É½Ü±•Ù•°Í•ÕÉ¥Ñäì()‘É½ÀÁ½±¥ä¥˜•á¥ÍÑÌ¥¹Ñ•±±¥•¹•}…•¹ÑÍ}µ•µ‰•É}É•…½¸ÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}…•¹ÑÌì)É•…Ñ”Á½±¥ä¥¹Ñ•±±¥•¹•}…•¹ÑÍ}µ•µ‰•É}É•…½¸ÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}…•¹ÑÌ™½ÈÍ•±•ĞÑ¼…ÕÑ¡•¹Ñ¥…Ñ•)ÕÍ¥¹œ€¡Ù•¹‘•½¹}ÁÉ¥Ù…Ñ”¹ÕÍ•É}¡…Í}½É}É½±”¡½É…¹¥é…Ñ¥½¹}¥°…ÉÉ…ål½İ¹•Èœ°…‘µ¥¸œ°…•¹Ğœ°…¹…±åÍĞt¤¤ì)‘É½ÀÁ½±¥ä¥˜•á¥ÍÑÌ¥¹Ñ•±±¥•¹•}…•¹ÑÍ}µ…¹…•É}¥¹Í•ÉĞ½¸ÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}…•¹ÑÌì)É•…Ñ”Á½±¥ä¥¹Ñ•±±¥•¹•}…•¹ÑÍ}µ…¹…•É}¥¹Í•ÉĞ½¸ÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}…•¹ÑÌ™½È¥¹Í•ÉĞÑ¼…ÕÑ¡•¹Ñ¥…Ñ•)İ¥Ñ ¡•¬€¡Ù•¹‘•½¹}ÁÉ¥Ù…Ñ”¹ÕÍ•É}¡…Í}½É}É½±”¡½É…¹¥é…Ñ¥½¹}¥°…ÉÉ…ål½İ¹•Èœ°…‘µ¥¸t¤…¹•á•ÕÑ¥½¹}•¹…‰±•€ô™…±Í”¤ì)‘É½ÀÁ½±¥ä¥˜•á¥ÍÑÌ¥¹Ñ•±±¥•¹•}…•¹ÑÍ}µ…¹…•É}ÕÁ‘…Ñ”½¸ÁÕ‰±¥Œ¹¥¹Ñ•±±¥•¹•}…•¹ÑÌì)É•…Ñ”Á½±¥ä¥¹Ñ•³]xÖÚ$z{-®éÜj×™[ÎÂ˜Ü™X]HÛXŞH[[YÙ[˜ÙWØ]Y]ÛY[X™\—Ü™XYÛˆX›XËš[[YÙ[˜ÙWØ]Y]Ù]™[È›ÜˆÙ[XİÈ]][XØ]Y\Ú[™È
+™[™[Û—Üš]˜]K\Ù\—Ú\×ÛÜ™×Ü›ÛJÜ™Ø[š^˜][Û—ÚY\œ˜^VÉÛİÛ™\‰Ë	ØYZ[‰Ë	Ø[˜[\İ	×JJNÂ™›ÜÛXŞHYˆ^\İÈ[[YÙ[˜ÙWØ]Y]ÛY[X™\—Ú[œÙ\ÛˆX›XËš[[YÙ[˜ÙWØ]Y]Ù]™[ÎÂ‚™Ü˜[Ù[Xİ[œÙ\\]K[]HÛˆX›XËš[[YÙ[˜ÙWØYÙ[ËX›XËš[[YÙ[˜ÙWÚÛ›İÛYÙWÙ[šY\ËX›XËš[[YÙ[˜ÙWİ\ØYÙWÛ[Z]ÈÈ]][XØ]YÂ™Ü˜[Ù[XİÛˆX›XËš[[YÙ[˜ÙWİ\ØYÙWÙ]™[ÈÈ]][XØ]YÂ™Ü˜[Ù[XİÛˆX›XËš[[YÙ[˜ÙWØ]Y]Ù]™[ÈÈ]][XØ]YÂœ™]›ÚÙH[œÙ\\]K[]HÛˆX›XËš[[YÙ[˜ÙWØ]Y]Ù]™[Èœ›ÛH]][XØ]YÂ‚˜Ü™X]HÜˆ™\XÙH[˜İ[ÛˆX›XËœ™XÛÜ™Ú[[YÙ[˜ÙWØ]Y]Ù]™[
+ˆÛÜ™Ø[š^˜][Û—ÚY]ZYØXİÜ—ÚY]ZYØXİ[Ûˆ^Ü™\Ûİ\˜ÙWİ\H^Ü™\Ûİ\˜ÙWÚY]ZYY˜][[ÛY]Y]HœÛÛ˜ˆY˜][	ŞßIÎšœÛÛ˜‚ŠH™]\›œÈ]ZY[™İXYÙHÜÜ[ÙXİ\š]HYš[™\ˆÙ]ÙX\˜ÚÜ]H	ÉÈ\È		™XÛ\™H—ÚY]ZYÈ—ÛX[˜YÙ\—ØXİ[Ûˆ›ÛÛX[Â˜™YÚ[‚ˆYˆØXİÜ—ÚY\È\İ[˜İœ›ÛH
+Ù[Xİ]]ZY
 
-create table if not exists public.intelligence_knowledge_entries (
-  id uuid primary key default gen_random_uuid(),
-  organization_id uuid not null references public.organizations(id) on delete cascade,
-  entry_type text not null check (entry_type in ('company','faq','policy','document','service')),
-  title text not null check (length(btrim(title)) between 1 and 200),
-  content text not null check (length(btrim(content)) between 1 and 50000),
-  source_name text,
-  consent_basis text not null default 'authorized_business_information',
-  created_by uuid references auth.users(id) on delete set null,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique (organization_id, id)
-);
-create index if not exists intelligence_knowledge_org_type_idx on public.intelligence_knowledge_entries(organization_id, entry_type, updated_at desc);
+JHÜˆ
+Ù[Xİ]]ZY
 
-create table if not exists public.intelligence_usage_limits (
-  organization_id uuid primary key references public.organizations(id) on delete cascade,
-  plan_code text not null default 'Inicial' check (plan_code in ('Inicial','Profissional','Empresarial','custom')),
-  monthly_token_limit bigint not null default 10000 check (monthly_token_limit between 1 and 100000000),
-  alert_threshold_percent integer not null default 80 check (alert_threshold_percent between 1 and 100),
-  updated_at timestamptz not null default now()
-);
+JH\È[[ˆ˜Z\ÙH^Ù\[Ûˆ	Õ[˜]]Üš^™Y	ÎÈ[™YÂˆYˆØXİ[Ûˆ\È[ÜˆÜ™\Ûİ\˜ÙWİ\H\È[[ˆ˜Z\ÙH^Ù\[Ûˆ	Ò[˜[Y]Y]]™[	ÎÈ[™YÂˆ—ÛX[˜YÙ\—ØXİ[ÛˆHØXİ[ÛˆH[J\œ˜^VÉØYÙ[˜Ü™X]Y	Ë	ØYÙ[\]Y	Ë	ØYÙ[™[]Y	Ë	ÚÛ›İÛYÙK˜Ü™X]Y	Ë	ÚÛ›İÛYÙK™Øİ[Y[Ú[\ÜY	Ë	ÚÛ›İÛYÙK™[]Y	Ë	İ\ØYÙK›[Z]İ\]Y	×JNÂˆYˆØXİ[Ûˆ›İ[ˆ
+	ØYÙ[˜Ü™X]Y	Ë	ØYÙ[\]Y	Ë	ØYÙ[™[]Y	Ë	ØYÙ[œÚ[][]Y	Ë	ÚÛ›İÛYÙK˜Ü™X]Y	Ë	ÚÛ›İÛYÙK™Øİ[Y[Ú[\ÜY	Ë	ÚÛ›İÛYÙK™[]Y	Ë	İ\ØYÙK›[Z]İ\]Y	ÊH[ˆ˜Z\ÙH^Ù\[Ûˆ	Ò[˜[Y]Y]Xİ[Û‰ÎÈ[™YÂˆYˆ
+ØXİ[ÛˆZÙH	ØYÙ[‰IÈ[™Ü™\Ûİ\˜ÙWİ\H\È\İ[˜İœ›ÛH	ØYÙ[	ÊBˆÜˆ
+ØXİ[ÛˆZÙH	ÚÛ›İÛYÙK‰IÈ[™Ü™\Ûİ\˜ÙWİ\H\È\İ[˜İœ›ÛH	ÚÛ›İÛYÙIÊBˆÜˆ
+ØXİ[ÛˆH	İ\ØYÙK›[Z]İ\]Y	È[™Ü™\Ûİ\˜ÙWİ\H\È\İ[˜İœ›ÛH	İ\ØYÙWÛ[Z]	ÊH[ˆ˜Z\ÙH^Ù\[Ûˆ	Ò[˜[Y]Y]™\Ûİ\˜ÙIÎÈ[™YÂˆYˆÛY]Y]H\È[Üˆ×ØØ][ÙË›[™İ
+ÛY]Y]N^
+Hˆ[ˆ˜Z\ÙH^Ù\[Ûˆ	Ò[˜[Y]Y]Y]Y]IÎÈ[™YÂˆYˆ—ÛX[˜YÙ\—ØXİ[Ûˆ[‚ˆYˆ›İ™[™[Û—Üš]˜]K\Ù\—Ú\×ÛÜ™×Ü›ÛJÛÜ™Ø[š^˜][Û—ÚY\œ˜^VÉÛİÛ™\‰Ë	ØYZ[‰×JH[ˆ˜Z\ÙH^Ù\[Ûˆ	Ñ›Ü˜šY[‰ÎÈ[™YÂˆ[ÚYˆ›İ™[™[Û—Üš]˜]K\Ù\—Ú\×ÛÜ™×Ü›ÛJÛÜ™Ø[š^˜][Û—ÚY\œ˜^VÉÛİÛ™\‰Ë	ØYZ[‰Ë	ØYÙ[	Ë	Ø[˜[\İ	×JH[ˆ˜Z\ÙH^Ù\[Ûˆ	Ñ›Ü˜šY[‰ÎÂˆ[™YÂˆ[œÙ\[ÈX›XËš[[YÙ[˜ÙWØ]Y]Ù]™[ÊÜ™Ø[š^˜][Û—ÚYXİÜ—ÚYXİ[Û‹™\Ûİ\˜ÙWİ\K™\Ûİ\˜ÙWÚYY]Y]JBˆ˜[Y\ÊÛÜ™Ø[š^˜][Û—ÚYØXİÜ—ÚYØXİ[Û‹Ü™\Ûİ\˜ÙWİ\KÜ™\Ûİ\˜ÙWÚYÛØ[\ØÙJÛY]Y]K	ŞßIÎšœÛÛ˜ŠJH™]\›š[™ÈY[È—ÚYÂˆ™]\›ˆ—ÚYÂ™[™		Âœ™]›ÚÙH[Ûˆ[˜İ[ÛˆX›XËœ™XÛÜ™Ú[[YÙ[˜ÙWØ]Y]Ù]™[
+]ZY]ZY^^]ZYœÛÛ˜ŠHœ›ÛHX›XË[›ÛÂ™Ü˜[^Xİ]HÛˆ[˜İ[ÛˆX›XËœ™XÛÜ™Ú[[YÙ[˜ÙWØ]Y]Ù]™[
+]ZY]ZY^^]ZYœÛÛ˜ŠHÈ]][XØ]YÂ‚˜Ü™X]HÜˆ™\XÙH[˜İ[ÛˆX›XËœ™XÛÜ™Ú[[YÙ[˜ÙWÜÚ[][][ÛŠˆÛÜ™Ø[š^˜][Û—ÚY]ZYØYÙ[ÚY]ZYØXİÜ—ÚY]ZYÚ[œ]İÚÙ[œÈ[YÙ\‹Ûİ]]İÚÙ[œÈ[YÙ\‚ŠH™]\›œÈX›J[İÙY›ÛÛX[‹\ÙYİÚÙ[œÈšYÚ[[Z]İÚÙ[œÈšYÚ[
+B›[™İXYÙHÜÜ[ÙXİ\š]HYš[™\ˆÙ]ÙX\˜ÚÜ]H	ÉÂ˜\È		™XÛ\™H—İ\ÙYšYÚ[È—Û[Z]šYÚ[È—Ü[ˆ^H	Ò[šXÚX[	ÎÈ—Ü[—Û[Z]šYÚ[HLÂ˜™YÚ[‚ˆYˆØXİÜ—ÚY\È\İ[˜İœ›ÛH
+Ù[Xİ]]ZY
 
-create table if not exists public.intelligence_usage_events (
-  id uuid primary key default gen_random_uuid(),
-  organization_id uuid not null references public.organizations(id) on delete cascade,
-  agent_id uuid,
-  actor_id uuid references auth.users(id) on delete set null,
-  mode text not null default 'simulation' check (mode in ('simulation','provider')),
-  provider text not null default 'mock',
-  model text not null default 'mock-v1',
-  input_tokens integer not null default 0 check (input_tokens >= 0),
-  output_tokens integer not null default 0 check (output_tokens >= 0),
-  estimated_cost_usd numeric(12,8) not null default 0 check (estimated_cost_usd >= 0),
-  blocked boolean not null default false,
-  created_at timestamptz not null default now()
-);
-create index if not exists intelligence_usage_org_created_idx on public.intelligence_usage_events(organization_id, created_at desc);
+JHÜˆ
+Ù[Xİ]]ZY
 
-create table if not exists public.intelligence_audit_events (
-  id uuid primary key default gen_random_uuid(),
-  organization_id uuid not null references public.organizations(id) on delete cascade,
-  actor_id uuid references auth.users(id) on delete set null,
-  action text not null check (length(btrim(action)) between 1 and 100),
-  resource_type text not null,
-  resource_id uuid,
-  metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
-);
-create index if not exists intelligence_audit_org_created_idx on public.intelligence_audit_events(organization_id, created_at desc);
+JH\È[[ˆ˜Z\ÙH^Ù\[Ûˆ	Õ[˜]]Üš^™Y	ÎÈ[™YÂˆYˆ›İ™[™[Û—Üš]˜]K\Ù\—Ú\×ÛÜ™×Ü›ÛJÛÜ™Ø[š^˜][Û—ÚY\œ˜^VÉÛİÛ™\‰Ë	ØYZ[‰Ë	ØYÙ[	Ë	Ø[˜[\İ	×JH[ˆ˜Z\ÙH^Ù\[Ûˆ	Ñ›Ü˜šY[‰ÎÈ[™YÂˆYˆÚ[œ]İÚÙ[œÈ\È[ÜˆÛİ]]İÚÙ[œÈ\È[ÜˆÚ[œ]İÚÙ[œÈHÜˆÚ[œ]İÚÙ[œÈˆLÜˆÛİ]]İÚÙ[œÈHÜˆÛİ]]İÚÙ[œÈˆL[ˆ˜Z\ÙH^Ù\[Ûˆ	Ò[˜[YÚÙ[ˆ\İ[X]IÎÈ[™YÂˆYˆ›İ^\İÈ
+Ù[XİHœ›ÛHX›XËš[[YÙ[˜ÙWØYÙ[ÈHÚ\™HK›Ü™Ø[š^˜][Û—ÚY\ÛÜ™Ø[š^˜][Û—ÚY[™KšY\ØYÙ[ÚY
+H[ˆ˜Z\ÙH^Ù\[Ûˆ	Ò[˜[YYÙ[	ÎÈ[™YÂˆ\™›Ü›HHœ›ÛHX›XË›Ü™Ø[š^˜][ÛœÈÈÚ\™HËšY\ÛÜ™Ø[š^˜][Û—ÚY›Üˆ\]NÂˆÙ[XİËœ[ˆ[È—Ü[ˆœ›ÛHX›XËœÚ[][]YÜİXœØÜš\[ÛœÈÈÚ\™HË›Ü™Ø[š^˜][Û—ÚY\ÛÜ™Ø[š^˜][Û—ÚY[™Ëœİ]\ÏIÜÚ[][]Y	ÎÂˆ—Ü[ˆHÛØ[\ØÙJ—Ü[‹	Ò[šXÚX[	ÊNÂˆ—Ü[—Û[Z]HØ\ÙH—Ü[ˆÚ[ˆ	Ô›Ùš\ÜÚ[Û˜[	È[ˆLÚ[ˆ	Ñ[\™\Ø\šX[	È[ˆŒ[ÙHL[™Âˆ[œÙ\[ÈX›XËš[[YÙ[˜ÙWİ\ØYÙWÛ[Z]ÊÜ™Ø[š^˜][Û—ÚY[—ØÛÙK[ÛWİÚÙ[—Û[Z]
+Bˆ˜[Y\ÊÛÜ™Ø[š^˜][Û—ÚY—Ü[‹—Ü[—Û[Z]
+BˆÛˆÛÛ™›Xİ
+Ü™Ø[š^˜][Û—ÚY
+HÈ\]HÙ][—ØÛÙOY^ÛYYœ[—ØÛÙK[ÛWİÚÙ[—Û[Z]Y^ÛYY›[ÛWİÚÙ[—Û[Z]\]YØ][›İÊ
+BˆÚ\™HX›XËš[[YÙ[˜ÙWİ\ØYÙWÛ[Z]Ëœ[—ØÛÙHˆ	Øİ\İÛIÎÂˆÙ[Xİ›[ÛWİÚÙ[—Û[Z][È—Û[Z]œ›ÛHX›XËš[[YÙ[˜ÙWİ\ØYÙWÛ[Z]ÈÚ\™H›Ü™Ø[š^˜][Û—ÚY\ÛÜ™Ø[š^˜][Û—ÚYÂˆÙ[XİÛØ[\ØÙJİ[JKš[œ]İÚÙ[œÊÙK›İ]]İÚÙ[œÊK
+H[È—İ\ÙYˆœ›ÛHX›XËš[[YÙ[˜ÙWİ\ØYÙWÙ]™[ÈHÚ\™HK›Ü™Ø[š^˜][Û—ÚY\ÛÜ™Ø[š^˜][Û—ÚY[™K˜Ü™X]YØ]H]Wİ[˜Ê	Û[Û	Ë›İÊ
+JNÂˆYˆ—İ\ÙY
+ÈÚ[œ]İÚÙ[œÈ
+ÈÛİ]]İÚÙ[œÈˆ—Û[Z][‚ˆ[œÙ\[ÈX›XËš[[YÙ[˜ÙWİ\ØYÙWÙ]™[ÊÜ™Ø[š^˜][Û—ÚYYÙ[ÚYXİÜ—ÚY[ÙK›İšY\‹[Ù[›ØÚÙY
+Bˆ˜[Y\ÊÛÜ™Ø[š^˜][Û—ÚYØYÙ[ÚYØXİÜ—ÚY	ÜÚ[][][Û‰Ë	Û[ØÚÉË	Û[ØÚË]ŒIËYJNÂˆ™]\›ˆ]Y\HÙ[Xİ˜[ÙK—İ\ÙY—Û[Z]È™]\›Âˆ[™YÂˆ[œÙ\[ÈX›XËš[[YÙ[˜ÙWİ\ØYÙWÙ]™[ÊÜ™Ø[š^˜][Û—ÚYYÙ[ÚYXİÜ—ÚY[ÙK›İšY\‹[Ù[[œ]İÚÙ[œËİ]]İÚÙ[œË\İ[X]YØÛÜİİ\Ù
+Bˆ˜[Y\ÊÛÜ™Ø[š^˜][Û—ÚYØYÙ[ÚYØXİÜ—ÚY	ÜÚ[][][Û‰Ë	Û[ØÚÉË	Û[ØÚË]ŒIËÚ[œ]İÚÙ[œËÛİ]]İÚÙ[œËˆ
 
-alter table public.intelligence_agents enable row level security;
-alter table public.intelligence_knowledge_entries enable row level security;
-alter table public.intelligence_usage_limits enable row level security;
-alter table public.intelligence_usage_events enable row level security;
-alter table public.intelligence_audit_events enable row level security;
-
-drop policy if exists intelligence_agents_member_read on public.intelligence_agents;
-create policy intelligence_agents_member_read on public.intelligence_agents for select to authenticated
-using (vendeon_private.user_has_org_role(organization_id, array['owner','admin','agent','analyst']));
-drop policy if exists intelligence_agents_manager_insert on public.intelligence_agents;
-create policy intelligence_agents_manager_insert on public.intelligence_agents for insert to authenticated
-with check (vendeon_private.user_has_org_role(organization_id, array['owner','admin']) and execution_enabled = false);
-drop policy if exists intelligence_agents_manager_update on public.intelligence_agents;
-create policy intelligence_agents_manager_update on public.intelligence_agents for update to authenticated
-using (vendeon_private.user_has_org_role(organization_id, array['owner','admin']))
-with check (vendeon_private.user_has_org_role(organization_id, array['owner','admin']) and execution_enabled = false);
-drop policy if exists intelligence_agents_manager_delete on public.intelligence_agents;
-create policy intelligence_agents_manager_delete on public.intelligence_agents for delete to authenticated
-using (vendeon_private.user_has_org_role(organization_id, array['owner','admin']));
-
-drop policy if exists intelligence_knowledge_member_read on public.intelligence_knowledge_entries;
-create policy intelligence_knowledge_member_read on public.intelligence_knowledge_entries for select to authenticated
-using (vendeon_private.user_has_org_role(organization_id, array['owner','admin','agent','analyst']));
-drop policy if exists intelligence_knowledge_manager_insert on public.intelligence_knowledge_entries;
-create policy intelligence_knowledge_manager_insert on public.intelligence_knowledge_entries for insert to authenticated
-with check (vendeon_private.user_has_org_role(organization_id, array['owner','admin']) and (created_by is null or created_by = (select auth.uid())));
-drop policy if exists intelligence_knowledge_manager_update on public.intelligence_knowledge_entries;
-create policy intelligence_knowledge_manager_update on public.intelligence_knowledge_entries for update to authenticated
-using (vendeon_private.user_has_org_role(organization_id, array['owner','admin']))
-with check (vendeon_private.user_has_org_role(organization_id, array['owner','admin']));
-drop policy if exists intelligence_knowledge_manager_delete on public.intelligence_knowledge_entries;
-create policy intelligence_knowledge_manager_delete on public.intelligence_knowledge_entries for delete to authenticated
-using (vendeon_private.user_has_org_role(organization_id, array['owner','admin']));
-
-drop policy if exists intelligence_limits_member_read on public.intelligence_usage_limits;
-create policy intelligence_limits_member_read on public.intelligence_usage_limits for select to authenticated
-using (vendeon_private.user_has_org_role(organization_id, array['owner','admin','agent','analyst']));
-drop policy if exists intelligence_limits_manager_insert on public.intelligence_usage_limits;
-create policy intelligence_limits_manager_insert on public.intelligence_usage_limits for insert to authenticated
-with check (vendeon_private.user_has_org_role(organization_id, array['owner','admin']));
-drop policy if exists intelligence_limits_manager_update on public.intelligence_usage_limits;
-create policy intelligence_limits_manager_update on public.intelligence_usage_limits for update to authenticated
-using (vendeon_private.user_has_org_role(organization_id, array['owner','admin']))
-with check (vendeon_private.user_has_org_role(organization_id, array['owner','admin']));
-
-drop policy if exists intelligence_usage_member_read on public.intelligence_usage_events;
-create policy intelligence_usage_member_read on public.intelligence_usage_events for select to authenticated
-using (vendeon_private.user_has_org_role(organization_id, array['owner','admin','agent','analyst']));
-drop policy if exists intelligence_usage_member_insert on public.intelligence_usage_events;
-drop policy if exists intelligence_audit_member_read on public.intelligence_audit_events;
-create policy intelligence_audit_member_read on public.intelligence_audit_events for select to authenticated
-using (vendeon_private.user_has_org_role(organization_id, array['owner','admin','analyst']));
-drop policy if exists intelligence_audit_member_insert on public.intelligence_audit_events;
-create policy intelligence_audit_member_insert on public.intelligence_audit_events for insert to authenticated
-with check (vendeon_private.user_has_org_role(organization_id, array['owner','admin','agent']) and (actor_id is null or actor_id = (select auth.uid())));
-
-grant select, insert, update, delete on public.intelligence_agents, public.intelligence_knowledge_entries, public.intelligence_usage_limits to authenticated;
-grant select on public.intelligence_usage_events to authenticated;
-grant select, insert on public.intelligence_audit_events to authenticated;
-
-create or replace function public.record_intelligence_simulation(
-  p_organization_id uuid, p_agent_id uuid, p_actor_id uuid, p_input_tokens integer, p_output_tokens integer
-) returns table(allowed boolean, used_tokens bigint, limit_tokens bigint)
-language plpgsql security definer set search_path = ''
-as $$
-declare v_used bigint; v_limit bigint; v_plan text := 'Inicial'; v_plan_limit bigint := 10000;
-begin
-  if p_actor_id is distinct from (select auth.uid()) or (select auth.uid()) is null then raise exception 'Unauthorized'; end if;
-  if not vendeon_private.user_has_org_role(p_organization_id,array['owner','admin','agent','analyst']) then raise exception 'Forbidden'; end if;
-  if p_input_tokens is null or p_output_tokens is null or p_input_tokens < 1 or p_input_tokens > 100000 or p_output_tokens < 1 or p_output_tokens > 100000 then raise exception 'Invalid token estimate'; end if;
-  if not exists (select 1 from public.intelligence_agents a where a.organization_id=p_organization_id and a.id=p_agent_id) then raise exception 'Invalid agent'; end if;
-  perform 1 from public.organizations o where o.id=p_organization_id for update;
-  select s.plan into v_plan from public.simulated_subscriptions s where s.organization_id=p_organization_id and s.status='simulated';
-  v_plan := coalesce(v_plan,'Inicial');
-  v_plan_limit := case v_plan when 'Profissional' then 50000 when 'Empresarial' then 200000 else 10000 end;
-  insert into public.intelligence_usage_limits(organization_id,plan_code,monthly_token_limit)
-  values(p_organization_id,v_plan,v_plan_limit)
-  on conflict (organization_id) do update set plan_code=excluded.plan_code,monthly_token_limit=excluded.monthly_token_limit,updated_at=now()
-  where public.intelligence_usage_limits.plan_code <> 'custom';
-  select l.monthly_token_limit into v_limit from public.intelligence_usage_limits l where l.organization_id=p_organization_id;
-  select coalesce(sum(e.input_tokens+e.output_tokens),0) into v_used
-  from public.intelligence_usage_events e where e.organization_id=p_organization_id and e.created_at >= date_trunc('month',now());
-  if v_used + p_input_tokens + p_output_tokens > v_limit then
-    insert into public.intelligence_usage_events(organization_id,agent_id,actor_id,mode,provider,model,blocked)
-    values(p_organization_id,p_agent_id,p_actor_id,'simulation','mock','mock-v1',true);
-    return query select false,v_used,v_limit; return;
-  end if;
-  insert into public.intelligence_usage_events(organization_id,agent_id,actor_id,mode,provider,model,input_tokens,output_tokens,estimated_cost_usd)
-  values(p_organization_id,p_agent_id,p_actor_id,'simulation','mock','mock-v1',p_input_tokens,p_output_tokens,
-    ((p_input_tokens::numeric*0.15)+(p_output_tokens::numeric*0.6))/1000000);
-  return query select true,v_used+p_input_tokens+p_output_tokens,v_limit;
-end $$;
-revoke all on function public.record_intelligence_simulation(uuid,uuid,uuid,integer,integer) from public,anon;
-grant execute on function public.record_intelligence_simulation(uuid,uuid,uuid,integer,integer) to authenticated;
+Ú[œ]İÚÙ[œÎ›[Y\šXÊŒŒMJJÊÛİ]]İÚÙ[œÎ›[Y\šXÊŒŠJKÌL
+NÂˆ™]\›ˆ]Y\HÙ[XİYK—İ\ÙY
+ÜÚ[œ]İÚÙ[œÊÜÛİ]]İÚÙ[œË—Û[Z]Â™[™		Âœ™]›ÚÙH[Ûˆ[˜İ[ÛˆX›XËœ™XÛÜ™Ú[[YÙ[˜ÙWÜÚ[][][ÛŠ]ZY]ZY]ZY[YÙ\‹[YÙ\ŠHœ›ÛHX›XË[›ÛÂ™Ü˜[^Xİ]HÛˆ[˜İ[ÛˆX›XËœ™XÛÜ™Ú[[YÙ[˜ÙWÜÚ[][][ÛŠ]ZY]ZY]ZY[YÙ\‹[YÙ\ŠHÈ]][XØ]YÂ˜ÛÛ[Z]Â

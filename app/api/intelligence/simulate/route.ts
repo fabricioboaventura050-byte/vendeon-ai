@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createMockResponse, estimateCostUsd, estimateTokens, normalizeConversation, withinMonthlyLimit } from "../../../../lib/intelligence/core.mjs";
+import { canSimulateRole, createMockResponse, estimateCostUsd, estimateTokens, normalizeConversation, withinMonthlyLimit } from "../../../../lib/intelligence/core.mjs";
 import { getIntelligenceAuth } from "../_auth";
 
 export const runtime = "nodejs";
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
 
   const { data: membership } = await auth.client.from("organization_members").select("organization_id,role")
     .eq("organization_id", organizationId).eq("user_id", auth.userId).maybeSingle();
-  if (!membership) return NextResponse.json({ error: "Você não tem acesso a essa empresa." }, { status: 403 });
+  if (!membership || !canSimulateRole(membership.role)) return NextResponse.json({ error: "Seu perfil não pode usar o simulador desta empresa." }, { status: 403 });
 
   const { data: agent, error: agentError } = await auth.client.from("intelligence_agents").select("*")
     .eq("organization_id", organizationId).eq("id", body.agentId || "").maybeSingle();
@@ -56,6 +56,10 @@ export async function POST(request: Request) {
   if (logError) return NextResponse.json({ error: "Não foi possível registrar a simulação com segurança." }, { status: 500 });
   const usageReservation = Array.isArray(reservation) ? reservation[0] : reservation;
   if (!usageReservation?.allowed) return NextResponse.json({ error: "Limite mensal de simulação atingido. Peça ao administrador para revisar o limite.", usedTokens: usageReservation?.used_tokens ?? usedTokens, limitTokens: usageReservation?.limit_tokens ?? limitTokens, blocked: true }, { status: 429 });
-  await auth.client.from("intelligence_audit_events").insert({ organization_id: organizationId, actor_id: auth.userId, action: "agent.simulated", resource_type: "agent", resource_id: agent.id, metadata: { intent: result.intent, handoff: result.handoff } });
+  const { error: auditError } = await auth.client.rpc("record_intelligence_audit_event", {
+    p_organization_id: organizationId, p_actor_id: auth.userId, p_action: "agent.simulated", p_resource_type: "agent", p_resource_id: agent.id,
+    p_metadata: { intent: result.intent, handoff: result.handoff },
+  });
+  if (auditError) return NextResponse.json({ error: "Não foi possível registrar a auditoria da simulação." }, { status: 500 });
   return NextResponse.json({ ...result, usage: { mode: "simulation", inputTokens, outputTokens, estimatedCostUsd: cost, usedTokens: usageReservation.used_tokens, limitTokens: usageReservation.limit_tokens, alertThresholdPercent: limits?.alert_threshold_percent || 80 } });
 }
