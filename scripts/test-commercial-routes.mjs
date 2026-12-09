@@ -56,6 +56,9 @@ check(/@media\s*\(max-width:\s*900px\)/.test(css), "CSS responsivo: breakpoint p
 check(/@media\s*\(max-width:\s*700px\)/.test(css), "CSS responsivo: breakpoint para celular ausente");
 check(/:focus-visible|:focus\b/.test(css), "Acessibilidade: estilo de foco visível ausente");
 check(/prefers-reduced-motion/.test(css), "Acessibilidade: preferência por movimento reduzido ausente");
+check(/\.comercial-site\{--v-green:/.test(css), "CSS: variáveis de marca devem ficar escopadas no site comercial");
+check(!/(?:^|})\s*:root\s*\{/.test(css), "CSS: não deve alterar variáveis globais de outras áreas");
+check(!/(?:^|})\s*\.(?:eyebrow|active|avatar|breadcrumb)\b/.test(css), "CSS: classes compartilhadas não devem vazar para o painel principal");
 
 const plans = read("app/comercial/planos/page.tsx");
 for (const price of ["59,90", "129,90", "249,90"]) {
