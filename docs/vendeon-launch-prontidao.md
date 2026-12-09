@@ -96,3 +96,115 @@ Cenário mínimo de infraestrutura para operação comercial, antes de impostos 
 - [ ] Aprovação explícita do responsável para publicação e cobrança.
 
 **Conclusão:** a base já tem guardrails importantes de segurança e agora ganhou um gate automatizado de lançamento. Há evidência suficiente para continuar testes em Preview; não há evidência suficiente para receber clientes pagantes ou anunciar lançamento oficial.
+
+
+---
+
+# Atualização independente — 09/12/2026
+
+Esta atualização substitui a classificação da matriz inicial para os itens reavaliados. A prontidão continua **BLOQUEADA PARA LANÇAMENTO COMERCIAL**.
+
+## Snapshot e limites da auditoria
+
+Branches lidas em modo somente leitura:
+
+| Work | Branch | Commit avaliado |
+|---|---|---|
+| Work 1 — operação/Asaas | `feature/asaas-financeiro-sandbox` | `f451104e3a8b191d31490e803f85049fde69e261` |
+| Work 2 — integração | `feature/vendeon-integracao-homologacao` | `74238eb949e5793245823cb35822a82c5d4f96cc` |
+| Work 3 — VENDEON ADMIN | `feature/vendeon-admin` | `fecf08e8d933d54b083588d4aa644440828e1bc0` |
+| Work 4 — WhatsApp | `feature/whatsapp-integracao-final` | `82f00e1e83b715c826dc0335ee69d43ffc36d510` |
+| Work 5 — Intelligence | `feature/vendeon-intelligence` | `6e5ca3f2d4413b421130818a62521ff89a763268` |
+| Work 6 — Launch | `feature/vendeon-launch` | `800f7e7fd5ea4cf73a32bb1d09385dc97eb545a7` |
+
+Nenhuma branch dos Works 1 a 5 foi modificada. Nenhuma migração foi aplicada ao Supabase compartilhado. O PostgreSQL 17 do workflow é efêmero e recebe apenas organizações, usuários e pagamentos sintéticos.
+
+## Matriz atualizada
+
+| Área | Estado | Evidência e critério objetivo | Responsável |
+|---|---|---|---|
+| Contratos Asaas, falhas simuladas e duplicidade | **Aprovado em simulação (16/16)** | Testes Node do Work 1 passaram; cobrem Pix, boleto, recorrência, renovação, cancelamento, inadimplência, estorno, chargeback e replay idempotente. Sem chamadas ao Asaas | Work 1 |
+| VENDEON ADMIN, autorização e falha de auditoria | **Aprovado em testes do módulo (12/12)** | Testes do Work 3 passaram; o helper agora falha explicitamente e mudanças críticas usam RPC atômica com auditoria | Work 3 |
+| WhatsApp, política, consentimento e duplicidade | **Aprovado em testes simulados (13/13)** | Contratos de webhook, HMAC, número, tipos de mídia, consentimento, janela, status e erro Meta passaram; não houve mensagem real | Work 4 |
+| VICK AI, ALFA AI, NEXUS AI e adaptadores | **Aprovado em simulação (30/30)** | Quota antes da execução, flag fechada, timeout, falhas do provedor, resposta inválida, injeção de instrução, fatos não confirmados e vedação financeira do NEXUS passaram. Nenhuma chamada OpenAI | Work 5 |
+| Contratos combinados dos módulos | **Aprovado em simulação (71/71)** | Testes dos Works 1, 3, 4 e 5 executados por checkout somente leitura de cada branch; dependência PGlite do Work 5 instalada apenas no runner efêmero | Work 1, 3, 4 e 5 |
+| Lint, dependências, TypeScript e build da branch integrada atual | **Aprovado** | No run [48418227014](https://github.com/fabricioboaventura050-byte/vendeon-ai/actions/runs/48418227014), `npm audit --audit-level=high`, lint, `tsc --noEmit`, testes integrados, testes comerciais e build concluíram sem falhas. O teste E2E daquele run foi interrompido por processo local remanescente do próprio teste de carga; o processo foi isolado por grupo antes do run seguinte | Work 2 / Launch |
+| Capacidade local | **Aprovado no limite ensaiado** | 200 GETs locais em concorrência 20, páginas comerciais, 0 falhas, p50 33 ms e p95 94 ms no run [48418227014](https://github.com/fabricioboaventura050-byte/vendeon-ai/actions/runs/48418227014). É um smoke test de capacidade da build local, não uma previsão de carga de produção | Work 2 / Launch |
+| E2E, acessibilidade e responsividade | **Pendente de resultado final do run atual** | O teste Playwright da integração cobre 14 rotas, um H1, link de salto, menu móvel, overflow horizontal em viewports e axe WCAG 2.1/2.2 AA. Só será aprovado se todos os testes do job final passarem | Work 2 |
+| Aplicação PostgreSQL combinada e reexecução idempotente | **Reprovado / bloqueador** | PostgreSQL 17 abortou no bootstrap SQL ao compilar `claim_organization_invitation` dentro de `schema.sql`, com erro de sintaxe em `declare`. Por isso não se pode aprovar, ainda, RLS dinâmica nem replay idempotente de todas as migrações | Work 2 corrige o snapshot; Work 1/3/4/5 corrigem apenas se seus arquivos falharem depois |
+| Backup sintético e restauração | **Pendente / bloqueado pelo bootstrap SQL** | O harness de `pg_dump -Fc`, `pg_restore --list`, restauração em outro banco efêmero e comparação de contagens está implementado; a falha anterior ocorre antes do dump e impede registrar aprovação | Work 1 coordena o procedimento; Launch repete quando o bootstrap SQL estiver válido |
+| Backup real do Supabase | **Pendente / exige autorização antes de acessar dados/artefato** | Não usei workflows que dependem de segredo ou artefato contendo dados reais. O teste sintético não comprova backup/restauração do projeto de testes | Work 1 prepara o artefato sanitizado/procedimento; titular autoriza o uso |
+| Leitura de dados financeiros por usuário | **Pendente de execução SQL dinâmica** | Migração integrada restringe contratos e pagamentos a owner/admin; teste PostgreSQL foi preparado para owner, agent e usuário multiempresa, e para negar leitura das tabelas internas a `authenticated`. Ainda não passou pelo bootstrap SQL | Work 1 / Work 2 |
+| Migração Work 3 e WhatsApp Work 4 na branch integrada | **Bloqueado** | A branch integrada não contém `20261209_test_vendeon_admin.sql`, `20261209_whatsapp_cloud_api.sql`, `app/api/admin/audit.mjs` nem `app/lib/whatsapp-server.ts` das branches atuais. O coletor de Launch exige as duas migrações e compara duplicatas por hash antes de aplicar | Work 2 integra; Work 3 e Work 4 revisam os próprios commits |
+| Schema de instalação limpa do Work 2 | **Reprovado / bloqueador** | O arquivo `schema.sql` contém um cabeçalho literal `Warning: truncated output…` que não é SQL; após remover apenas esse invólucro na cópia descartável, a compilação ainda falha no corpo de `claim_organization_invitation`. O arquivo original não foi alterado | Work 2 |
+| Segurança do projeto Supabase de testes | **Pendente / bloqueador para produção** | Advisory de 09/12 às 22:11 UTC: proteção contra senhas vazadas desativada; duas tabelas Asaas com RLS sem políticas (intencionalmente privadas); uma FK sem índice; 12 índices sem uso registrado | Work 1 / responsável Supabase |
+| FK `billing_contracts.created_by` | **Correção recomendada, não aplicada** | Avaliar índice `billing_contracts(created_by)` em migração revisada e validar plano/custo de escrita. Nenhum índice removido | Work 1 |
+| 12 índices sem uso | **Observação, sem remoção** | Banco pequeno/de teste e baixa carga tornam a métrica inconclusiva. Manter; medir em volume representativo e avaliar cada índice antes de propor remoção | Work 1 / Work 2 |
+| Segredos | **Aprovado parcialmente** | Scanner da branch Launch inspeciona os arquivos versionados e passou no gate; histórico completo Git, configurações Vercel e segredo Meta/Asaas/OpenAI não foram exportados nem lidos nesta auditoria | Work 2 e titulares dos provedores |
+| Monitoramento e alertas | **Pendente** | Código de observabilidade do Admin consulta uso/estado sem retornar tokens; não há evidência de alertas reais de disponibilidade, erros ou consumo configurados nos provedores | Work 2 / Work 3 / Work 5 |
+| LGPD | **Pendente jurídico** | Revisão técnica abaixo não valida termos, bases legais, contratos, transferência internacional ou política de retenção | Controlador/encarregado e assessoria jurídica |
+| Mensagens e cobrança reais; IA paga | **Bloqueado por restrição** | Não executados. Envio WhatsApp, Asaas, OpenAI e flags de IA/financeiro precisam permanecer fechados até autorização e homologação específica | Work 1 / Work 4 / Work 5 |
+
+### Achado SQL que bloqueia validação de banco
+
+O erro observado no run PostgreSQL 17 é objetivo e reproduzível em [Actions 48418227014](https://github.com/fabricioboaventura050-byte/vendeon-ai/actions/runs/48418227014). O job não chegou a executar os testes dinâmicos de acesso, duplicidade financeira, falha de auditoria, replay das migrações ou restauração do dump. Não classificar essas áreas como aprovadas até um novo run com PostgreSQL concluído.
+
+O harness inclui testes dinâmicos preparados para:
+
+- Dois tenants, owner/admin, agent, analyst e um usuário associado a duas empresas.
+- Leitura cruzada negada e escrita em organização não vinculada negada.
+- Contratos e pagamentos financeiros invisíveis a agent; tabelas internas e tokens sem privilégio de leitura autenticada.
+- Webhook Asaas processado uma vez; replay não cria pagamento duplicado; chamada de usuário autenticado negada.
+- Ação administrativa revertida integralmente quando o trigger de auditoria falha; suspensão/reativação posterior preservando registros.
+- Dump e restauração para um banco PostgreSQL descartável com verificação de contagens.
+
+## Correções atribuídas
+
+| Achado | Work dono | Correção verificável |
+|---|---|---|
+| `schema.sql` contém texto de aviso e bootstrap falha em `claim_organization_invitation` | Work 2 | Remover texto não SQL, corrigir função/migração e obter run PostgreSQL 17 verde, incluindo aplicação e reexecução |
+| Migração e API atual do VENDEON ADMIN ausentes na integração | Work 2 integra; Work 3 fornece/revisa | Incluir migração `20261209_test_vendeon_admin.sql` e código com RPC de auditoria atômica; testes de falha de auditoria e suspensão/reativação devem passar |
+| Migração e API multiempresa do WhatsApp ausentes na integração | Work 2 integra; Work 4 fornece/revisa | Incluir migração `20261209_whatsapp_cloud_api.sql` e rotas que exigem organização explícita e membership exata por usuário; manter envio desativado |
+| FK de `billing_contracts.created_by` sem índice | Work 1 | Avaliar e, se confirmado, preparar índice em migração; não remover índices não usados |
+| Proteção contra senhas vazadas desativada | Responsável do projeto Supabase / Work 1 | Confirmar plano/configuração apropriada e demonstrar rejeição de senha comprometida em ambiente de teste; plano Free não inclui essa proteção |
+| Restauração real ainda sem evidência | Work 1 | Fornecer um fluxo de backup sanitizado e restaurar em destino efêmero; não expor chaves nem usar o projeto compartilhado como alvo |
+
+## Homologação e autorizações futuras
+
+**Sem autorização adicional**, a suíte pode continuar: aplicar migrações nas bases efêmeras, executar testes simulados, validar previews, corrigir a branch Launch e repetir checks read-only dos Works.
+
+**Exigem intervenção/autorização explícita no momento da execução:**
+
+1. Acessar/exportar backup real ou dados do Supabase compartilhado para restauração, mesmo que o destino seja descartável.
+2. Alterar configurações do projeto Supabase compartilhado, aplicar qualquer migração, habilitar proteção ou mudar grants/policies.
+3. Ligar Asaas, enviar Pix/boleto/cartão de sandbox a contas reais de teste, ou qualquer operação que possa iniciar cobrança real.
+4. Ativar envio de mensagens Meta; selecionar número/empresa destinatários, validar consentimento e executar mensagem real.
+5. Ativar OpenAI ou outro provedor com custo, ainda que seja uma chamada de validação.
+6. Publicar em produção, mudar domínio/aliases, fazer merge ou promover Preview.
+7. Iniciar Beta com empresas reais e dados pessoais.
+
+## Checklist de lançamento e contingência
+
+Antes de vender acesso, exigir todos estes itens: integração de todos os cinco Works com SHAs fixados; PostgreSQL 17 limpo e atualizado duas vezes sem erro; RLS dinâmica entre tenants e papéis aprovada; restauração sintética e procedimento real de backup comprovados; E2E/acessibilidade/responsividade aprovados; monitoramento e alertas de erro, disponibilidade e consumo ativos; flags financeiras/WhatsApp/IA revisadas; teste de recuperação e playbook de incidente; documentos LGPD aprovados juridicamente; orçamento recorrente confirmado; Beta limitada com critério de saída.
+
+Contingência: desligar primeiro as flags de WhatsApp, Asaas e IA; interromper novas ativações; preservar logs/auditoria; retornar a versão Preview anterior somente com autorização quando a decisão atingir produção; tratar correções de banco com migrações forward-only e backup verificado, sem exclusão de dados como estratégia de rollback. Registrar incidente, impacto, clientes afetados, horário, responsável e evidência de recuperação.
+
+## LGPD: revisão técnica para avaliação jurídica
+
+A assessoria deve confirmar: papéis de controlador/operador e contratos com Vercel, Supabase, Meta, Asaas e eventual OpenAI; base legal por finalidade e canal; aviso de privacidade e consentimentos; direitos dos titulares e fluxo de atendimento; retenção e descarte seguro; tratamento de dados de conversas/anexos; transferência internacional e suboperadores; medidas de segurança, registro de acesso e resposta/notificação de incidente; uso de dados em modelos e proibição de treinamento sem base/contrato; termos comerciais, Beta e cláusulas de responsabilidade. Este inventário é técnico e não constitui parecer jurídico.
+
+## Custos obrigatórios a validar
+
+Como referência pública consultada em 09/12/2026, Vercel Pro aparece a US$ 20/mês e Supabase Pro a partir de US$ 25/mês: referência mínima de **US$ 45/mês**, antes de uso acima da franquia, impostos, domínio, Meta, Asaas e IA. Supabase Free não oferece backup automático e nem a proteção contra senhas vazadas; o Pro informa backups diários retidos por 7 dias e inclui essa proteção. A conta/contrato vigente deve ser confirmada antes da Beta. Taxas Asaas e WhatsApp variam por tipo/volume/localidade/contrato; OpenAI custa zero enquanto desativada e passa a depender do modelo/uso após autorização.
+
+Referências oficiais atualizadas:
+
+- [Vercel Pricing](https://vercel.com/pricing)
+- [Supabase Pricing](https://supabase.com/pricing)
+- [Supabase Password Security](https://supabase.com/docs/guides/auth/password-security)
+- [Asaas — preços e taxas](https://www.asaas.com/precos-e-taxas)
+- [Meta — WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview)
+
+## Preview observado
+
+O Preview atual da branch Launch é [https://vendeon-eov4mt259-vendeon-ai.vercel.app](https://vendeon-eov4mt259-vendeon-ai.vercel.app), associado ao commit `800f7e7`, estado Vercel `READY`. A raiz respondeu HTTP 200 e `/api/billing/status` respondeu HTTP 200 com `ready:false`. `/comercial` respondeu HTTP 404 neste Preview. Esse Preview pertence ao snapshot da branch Launch e não deve ser tratado como Preview da integração atual do Work 2. Não houve promoção para produção.
