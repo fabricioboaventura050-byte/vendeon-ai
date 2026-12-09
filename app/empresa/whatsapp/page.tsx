@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getSupabaseBrowserClient } from "@/app/lib/supabase-browser";\nimport { parseEmbeddedSignupMessage } from "@/app/lib/whatsapp-meta.mjs";
+import { getSupabaseBrowserClient } from "@/app/lib/supabase-browser";
+import { parseEmbeddedSignupMessage } from "@/app/lib/whatsapp-meta.mjs";
 
 type MetaWindow = Window & { FB?: { init(options: Record<string, unknown>): void; login(callback: (response: Record<string, unknown>) => void, options: Record<string, unknown>): void }; fbAsyncInit?: () => void };
 declare const process: { env: { NEXT_PUBLIC_META_APP_ID?: string; NEXT_PUBLIC_META_CONFIG_ID?: string; NEXT_PUBLIC_META_GRAPH_API_VERSION?: string } };
@@ -10,7 +11,8 @@ export default function WhatsAppSetupPage() {
   const [organizationId, setOrganizationId] = useState("");
   const [accounts, setAccounts] = useState<Record<string, unknown>[]>([]);
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);\n  const [pin, setPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pin, setPin] = useState("");
   const configured = Boolean(process.env.NEXT_PUBLIC_META_APP_ID && process.env.NEXT_PUBLIC_META_CONFIG_ID);
 
   async function session() {
@@ -66,7 +68,10 @@ export default function WhatsAppSetupPage() {
           const data = parseEmbeddedSignupMessage(event.origin, event.data);
           if (!data) return;
           if (data.event === "CANCEL" || data.event === "ERROR") { clearTimeout(timer); reject(new Error("Cadastro Meta cancelado ou recusado.")); return; }
-          if (data.event.startsWith("FINISH") && (data.event !== "FINISH" || !data.phoneNumberId || !data.businessAccountId)) {\n            clearTimeout(timer); reject(new Error("Esse tipo de conclusão Meta ainda requer configuração específica do provedor.")); return;\n          }\n          if (data.event === "FINISH" && data.phoneNumberId && data.businessAccountId) {
+          if (data.event.startsWith("FINISH") && (data.event !== "FINISH" || !data.phoneNumberId || !data.businessAccountId)) {
+            clearTimeout(timer); reject(new Error("Esse tipo de conclusão Meta ainda requer configuração específica do provedor.")); return;
+          }
+          if (data.event === "FINISH" && data.phoneNumberId && data.businessAccountId) {
             clearTimeout(timer); resolve({ phone_number_id: data.phoneNumberId, business_account_id: data.businessAccountId });
           }
         };

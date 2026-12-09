@@ -65,7 +65,9 @@ export async function POST(request: NextRequest) {
     if (!appId || !appSecret || !redirectUri) throw new ApiError(503, "Embedded Signup ainda não configurado.");
     const url = new URL(`https://graph.facebook.com/${graphVersion()}/oauth/access_token`);
     url.search = new URLSearchParams({ client_id: appId, client_secret: appSecret, code }).toString();
-    const tokenResponse = await fetch(url, { cache: "no-store" });\n    const tokenResult = record(await tokenResponse.json().catch(() => null));\n    if (!tokenResponse.ok) throw new ApiError(502, "A Meta não autorizou a conclusão do cadastro.");
+    const tokenResponse = await fetch(url, { cache: "no-store" });
+    const tokenResult = record(await tokenResponse.json().catch(() => null));
+    if (!tokenResponse.ok) throw new ApiError(502, "A Meta não autorizou a conclusão do cadastro.");
     if (typeof tokenResult.access_token !== "string") throw new ApiError(502, "A Meta não retornou uma credencial válida.");
     const token = tokenResult.access_token;
     const details = record(await graphRequest(`${phoneId}?fields=id,display_phone_number,verified_name,whatsapp_business_account`, token));

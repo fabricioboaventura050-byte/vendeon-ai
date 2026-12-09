@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { verifyMetaSignature, normalizeStatus } from "@/app/lib/whatsapp-meta.mjs";
+import { verifyMetaSignature } from "@/app/lib/whatsapp-meta.mjs";
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb, ApiError, apiError, record } from "@/app/lib/whatsapp-server";
 export const runtime = "nodejs";

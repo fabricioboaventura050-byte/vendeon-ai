@@ -9,7 +9,8 @@ export async function POST(request: NextRequest) {
     const accountId = typeof form.get("account_id") === "string" ? String(form.get("account_id")) : "";
     const { db } = await organizationAccess(request, org, ["owner","admin","agent"]);
     const { data: account } = await db.from("whatsapp_accounts").select("id,phone_number_id,connection_status").eq("id", accountId).eq("organization_id", org).maybeSingle();
-    if (!account) throw new ApiError(404, "Número conectado não encontrado.");\n    if (account.connection_status !== "connected") throw new ApiError(409, "Conclua o registro do número antes de enviar mídia.");
+    if (!account) throw new ApiError(404, "Número conectado não encontrado.");
+    if (account.connection_status !== "connected") throw new ApiError(409, "Conclua o registro do número antes de enviar mídia.");
     const { data: secret } = await db.from("whatsapp_secrets").select("encrypted_access_token").eq("account_id", account.id).maybeSingle();
     if (!secret) throw new ApiError(503, "Credencial da Meta não encontrada.");
     const file = form.get("file");

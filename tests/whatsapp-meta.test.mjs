@@ -50,9 +50,12 @@ test("Graph API simulation checks official host, version, auth and payload", asy
   assert.equal(call.init.headers.Authorization,"Bearer mock-token");
   assert.equal(JSON.parse(call.init.body).type,"text");
   assert.equal(result.messages[0].id,"wamid.test");
-  await assert.rejects(() => requestGraph("../secrets","x",{fetchImpl}));\n  await assert.rejects(() => requestGraph("https://evil.test/123/messages","x",{fetchImpl}));
+  await assert.rejects(() => requestGraph("../secrets","x",{fetchImpl}));
+  await assert.rejects(() => requestGraph("https://evil.test/123/messages","x",{fetchImpl}));
 });
 test("Meta rejection is surfaced as a safe API error status", async () => {
   const fetchImpl = async () => ({ok:false,status:400,json:async()=>({error:{message:"invalid parameter"}})});
-  await assert.rejects(() => requestGraph("123/messages","x",{fetchImpl}), e => e.status === 502);\n  const limited = async () => ({ok:false,status:429,json:async()=>({error:{message:"rate limit"}})});\n  await assert.rejects(() => requestGraph("123/messages","x",{fetchImpl:limited}), e => e.status === 503);
+  await assert.rejects(() => requestGraph("123/messages","x",{fetchImpl}), e => e.status === 502);
+  const limited = async () => ({ok:false,status:429,json:async()=>({error:{message:"rate limit"}})});
+  await assert.rejects(() => requestGraph("123/messages","x",{fetchImpl:limited}), e => e.status === 503);
 });
