@@ -21,3 +21,14 @@ Administrative tables and reversible company controls are in the repository-root
 
 
 All administrative writes other than the company-control RPC go through `admin_write_audited_action`. The write and its audit row run in a single PostgreSQL transaction; an audit insert error rolls back the business change. Do not split a critical mutation and its audit into separate Supabase requests. The standalone `writeAudit` helper rejects both PostgREST errors and thrown transport errors.
+
+
+## Finance, commissions, notifications, and administrator requests
+
+The owner-managed plan rows use the same stable codes as the Work 1 checkout contract (Inicial, Profissional, Empresarial). The checkout route reads the active row after server-side tenant authorization and uses its name and monthly price for the contract and Sandbox provider payload. If the admin schema is not installed, checkout fails closed. The Asaas Sandbox feature flag is still required and remains disabled; no payment was initiated.
+
+Commission calculation locks a payment row, accepts only confirmed/received/paid status, finds the active affiliate assigned to that payer organization, snapshots the payment amount and commission percentage, and calculates the rounded commission in one transaction. A unique payment index plus row lock makes retries idempotent. Approval is separately confirmed and audited. Approval changes only the commission status; there is no transfer or payout path.
+
+External email/WhatsApp notices can only be saved as prepared_disabled records. There is no delivery worker or send endpoint. Administrator requests allow only support/finance/analyst labels, remain pending_allowlist, and never alter VENDEON_ADMIN_USER_IDS; only the owner-controlled Preview environment allowlist authorizes any /api/admin/* route.
+
+The combined CI job seeds and exercises these contracts only in disposable PostgreSQL, alongside Work 1, Work 4 and Work 5 migrations. The shared Supabase database remains untouched.
