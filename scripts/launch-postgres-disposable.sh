@@ -34,7 +34,15 @@ $$ select nullif(current_setting('request.jwt.claim.role', true),'') $$;
 grant usage on schema auth to authenticated, anon, service_role;
 grant execute on function auth.uid(), auth.role() to authenticated, anon, service_role;
 SQL
-psql -v ON_ERROR_STOP=1 -d "$db" -f "$integration_root/schema.sql"
+schema_warning=0
+schema_file="$integration_root/schema.sql"
+if head -n 1 "$schema_file" | grep -q '^Warning: truncated output'; then
+  echo "::warning::Work 2 schema.sql begins with a tool truncation warning; the disposable test strips only the three wrapper lines to continue independent migration checks."
+  sed '1,3d' "$schema_file" > "${RUNNER_TEMP:-/tmp}/vendeon-launch-schema.sql"
+  schema_file="${RUNNER_TEMP:-/tmp}/vendeon-launch-schema.sql"
+  schema_warning=1
+fi
+psql -v ON_ERROR_STOP=1 -d "$db" -f "$schema_file"
 while IFS= read -r migration; do
   printf 'APPLY %s\n' "$migration"
   psql -v ON_ERROR_STOP=1 -d "$db" -f "$migration"
@@ -54,3 +62,7 @@ source_counts="$(psql -At -d "$db" -c "select (select count(*) from public.organ
 restored_counts="$(psql -At -d "$restore_db" -c "select (select count(*) from public.organizations)||':'||(select count(*) from public.customers)||':'||(select count(*) from public.billing_contracts)||':'||(select count(*) from public.intelligence_agents)")"
 [[ "$source_counts" == "$restored_counts" ]] || { echo "RESTORE_MISMATCH source=$source_counts restored=$restored_counts" >&2; exit 30; }
 printf 'PASS: disposable PostgreSQL migration replay and synthetic backup restore (%s)\n' "$restored_counts"
+if [[ "$schema_warning" == 1 ]]; then
+  echo "BLOCKER: integration schema.sql contains a non-SQL tool warning; Work 2 must repair the source file before fresh-schema homologation." >&2
+  exit 22
+fi
