@@ -28,8 +28,8 @@ export default function PlansPage(){
   useEffect(()=>{
     if(!supabase){void Promise.resolve().then(()=>setLoading(false));return;}
     let alive=true;
-    setSubscription(null);setLoadedOrganizationId("");setPlan("Inicial");setPrice(defaults.Inicial);setPeriod(1);setLoading(true);
     void Promise.resolve().then(async()=>{
+      setSubscription(null);setLoadedOrganizationId("");setPlan("Inicial");setPrice(defaults.Inicial);setPeriod(1);setLoading(true);
       const {data:{user}}=await supabase.auth.getUser();
       if(!alive)return;
       if(!user){setUserId("");setMessage("Entre no painel para consultar a simulação.");setLoading(false);return;}

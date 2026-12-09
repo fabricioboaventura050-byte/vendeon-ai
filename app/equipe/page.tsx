@@ -84,9 +84,11 @@ export default function TeamPage() {
   },[supabase]);
 
   useEffect(()=>{
-    if(!userId){setMembers([]);setInvitations([]);setLoadedTeamOrganizationId("");setLoading(false);return;}
-    if(!organizationId){setMembers([]);setInvitations([]);setInviteLink("");setLoadedTeamOrganizationId("");setLoading(false);return;}
-    void loadTeam(userId,organizationId);
+    void Promise.resolve().then(()=>{
+      if(!userId){setMembers([]);setInvitations([]);setLoadedTeamOrganizationId("");setLoading(false);return;}
+      if(!organizationId){setMembers([]);setInvitations([]);setInviteLink("");setLoadedTeamOrganizationId("");setLoading(false);return;}
+      void loadTeam(userId,organizationId);
+    });
   },[userId,organizationId,loadTeam]);
 
   useEffect(()=>{

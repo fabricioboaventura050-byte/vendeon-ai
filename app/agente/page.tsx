@@ -20,10 +20,10 @@ export default function AgentPage(){
   useEffect(()=>{
     if(!supabase){void Promise.resolve().then(()=>setLoading(false));return;}
     let alive=true;
-    setSettings(initial);
-    setLoadedOrganizationId("");
-    setLoading(true);
     void Promise.resolve().then(async()=>{
+      setSettings(initial);
+      setLoadedOrganizationId("");
+      setLoading(true);
       const {data:{user}}=await supabase.auth.getUser();if(!alive)return;
       if(!user){setMessage("Entre no painel para configurar o agente.");setLoading(false);return;}
       if(!organizationId){setMessage("Selecione a empresa ativa no topo para consultar ou configurar o agente.");setLoading(false);return;}

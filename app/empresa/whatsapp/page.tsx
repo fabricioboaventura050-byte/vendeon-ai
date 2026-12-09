@@ -13,7 +13,7 @@ export default function WhatsAppSetupPage() {
   const [accountsOrganizationId, setAccountsOrganizationId] = useState("");
   const loadGeneration = useRef(0);
   const activeOrganization = useRef(organizationId);
-  activeOrganization.current = organizationId;
+  useEffect(() => { activeOrganization.current = organizationId; }, [organizationId]);
   const [accounts, setAccounts] = useState<Record<string, unknown>[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);

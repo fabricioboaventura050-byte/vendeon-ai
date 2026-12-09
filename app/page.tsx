@@ -52,7 +52,7 @@ export default function Home() {
   const [dataOrganizationId, setDataOrganizationId] = useState("");
   const crmGeneration = useRef(0);
   const activeOrganizationRef = useRef(organizationId);
-  activeOrganizationRef.current = organizationId;
+  useEffect(() => { activeOrganizationRef.current = organizationId; }, [organizationId]);
   const [whatsappPhoneId, setWhatsappPhoneId] = useState("");
   const [whatsappPhoneIdDraft, setWhatsappPhoneIdDraft] = useState("");
   const [leadName, setLeadName] = useState("");
@@ -151,16 +151,22 @@ export default function Home() {
     setDataOrganizationId(orgId);
   }
   useEffect(() => {
-    if (!user) {
-      setLeads([]); setCustomers([]); setProducts([]); setConversations([]); setActiveChat("");
-      setDataOrganizationId(""); return;
-    }
-    setConversations([]); setActiveChat(""); setDraft(""); idempotencyRef.current.clear();
-    setSearch(""); setContactSearch(""); setEditingCustomerId(""); setEditingProductId("");
-    if (!organizationId) {
-      setLeads([]); setCustomers([]); setProducts([]); setDataOrganizationId(""); return;
-    }
-    void Promise.resolve().then(() => loadData(organizationId));
+    let stopped = false;
+    void Promise.resolve().then(() => {
+      if (stopped) return;
+      if (!user) {
+        setLeads([]); setCustomers([]); setProducts([]); setConversations([]); setActiveChat("");
+        setDataOrganizationId(""); return;
+      }
+      setConversations([]); setActiveChat(""); setDraft(""); idempotencyRef.current.clear();
+      setSearch(""); setContactSearch(""); setEditingCustomerId(""); setEditingProductId("");
+      if (!organizationId) {
+        setLeads([]); setCustomers([]); setProducts([]); setDataOrganizationId(""); return;
+      }
+      void loadData(organizationId);
+    });
+    if (!user || !organizationId) return () => { stopped = true; };
+
     const generation = ++inboxGeneration.current;
     let running = false;
     let stopped = false;

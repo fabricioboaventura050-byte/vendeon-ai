@@ -85,9 +85,9 @@ export function ActiveOrganizationProvider({ children }: { children: ReactNode }
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
-    if (!supabase) { void refresh(); return; }
+    if (!supabase) { void Promise.resolve().then(() => refresh()); return; }
     let active = true;
-    void refresh();
+    void Promise.resolve().then(() => { if (active) void refresh(); });
     const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
       if (active) void refresh();
     });

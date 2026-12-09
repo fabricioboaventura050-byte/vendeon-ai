@@ -21,10 +21,10 @@ export default function ReportsPage(){
   useEffect(()=>{
     if(!supabase){void Promise.resolve().then(()=>setLoading(false));return;}
     let live=true;
-    setMetrics({leads:[],messages:[],customerCount:0,activeProducts:0});
-    setMetricsOrganizationId("");
-    setLoading(true);
     void Promise.resolve().then(async()=>{
+      setMetrics({leads:[],messages:[],customerCount:0,activeProducts:0});
+      setMetricsOrganizationId("");
+      setLoading(true);
       const {data:{user}}=await supabase.auth.getUser();
       if(!user){if(live){setMessage("Entre no painel para consultar os relatórios.");setLoading(false);}return;}
       if(!organizationId){if(live){setMessage("Selecione a empresa ativa no topo para consultar os relatórios.");setLoading(false);}return;}
