@@ -152,6 +152,8 @@ test("document uploads validate magic bytes, size and safe filename", () => {
   assert.equal(detectKnowledgeDocumentType("../politica.txt", "application/octet-stream", new TextEncoder().encode("prazo de troca")), "text/plain");
   assert.equal(detectKnowledgeDocumentType("arquivo.pdf", "text/plain", new TextEncoder().encode("%PDF-1.7")), "application/pdf");
   assert.equal(detectKnowledgeDocumentType("falso.pdf", "application/pdf", new TextEncoder().encode("nao e pdf")), null);
+  assert.equal(detectKnowledgeDocumentType("mascarado.txt", "text/plain", new TextEncoder().encode("%PDF-1.7")), null);
+  assert.equal(detectKnowledgeDocumentType("mascarado.pdf", "application/pdf", new TextEncoder().encode("texto comum")), null);
   assert.equal(sanitizeDocumentName("../../secreto.txt"), "secreto.txt");
   assert.equal(sanitizeDocumentName("\u0000\n"), "document");
   const route = readFileSync(new URL("../app/api/intelligence/knowledge/import/route.ts", import.meta.url), "utf8");
