@@ -1,0 +1,83 @@
+name: Commercial validation
+
+on:
+  push:
+    branches:
+      - feature/site-comercial-vendeon-ai
+  pull_request:
+    branches:
+      - feature/integracao-final-vendeon-ai
+
+concurrency:
+  group: commercial-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  refresh-lockfile:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/site-comercial-vendeon-ai'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - name: Checkout commercial branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/site-comercial-vendeon-ai
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Regenerate lockfile without running package scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit lockfile when changed
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: align lockfile with browser test dependencies"
+            git push origin HEAD:feature/site-comercial-vendeon-ai
+          fi
+
+  validate:
+    needs: refresh-lockfile
+    if: always() && (needs.refresh-lockfile.result == 'success' || needs.refresh-lockfile.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.ref_name || github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
+      - name: Lint
+        run: npm run lint
+      - name: Commercial route smoke tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Responsive, accessibility, and performance checks
+        run: npm run test:e2e
+      - name: Upload screenshots and Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: commercial-browser-report
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7

@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:commercial": "node scripts/test-commercial-routes.mjs",
+    "test:e2e": "playwright test",
+    "test": "npm run test:commercial"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
@@ -15,6 +18,8 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.11.0",
+    "@playwright/test": "1.65.2",
     "@types/node": "^20",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
