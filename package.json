@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:commercial": "node scripts/test-commercial-routes.mjs",
+    "test": "npm run test:commercial"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
