@@ -46,7 +46,7 @@ export default function WhatsAppSetupPage() {
       if (generation === loadGeneration.current && activeOrganization.current === orgId)
         setMessage(error instanceof Error ? error.message : "Falha ao carregar.");
     }
-  }, [organizationId]);
+  }, [organizationId, session]);
   useEffect(() => {
     const w = window as MetaWindow;
     const appId = process.env.NEXT_PUBLIC_META_APP_ID;
@@ -60,8 +60,7 @@ export default function WhatsAppSetupPage() {
   }, []);
 
   useEffect(() => {
-    setPin("");
-    void load();
+    void Promise.resolve().then(() => { setPin(""); void load(); });
     return () => { loadGeneration.current += 1; };
   }, [load, organizationId]);
 
