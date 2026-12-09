@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     data.set("type", file.type);
     data.set("file", file, file.name.replace(/[^\p{L}\p{N}._-]/gu, "_").slice(0, 120));
     const response = await fetch(`https://graph.facebook.com/${graphVersion()}/${account.phone_number_id}/media`, {
-      method: "POST", headers: { Authorization: `Bearer ${(await import("@/app/lib/whatsapp-server")).decryptToken(secret.encrypted_access_token, account.id)}` }, body: data, cache: "no-store",
+      method: "POST", headers: { Authorization: `Bearer ${decryptToken(secret.encrypted_access_token, account.id)}` }, body: data, cache: "no-store",
     });
     const result = record(await response.json().catch(() => ({})));
     if (!response.ok || typeof result.id !== "string") throw new ApiError(502, "A Meta não aceitou o arquivo.");

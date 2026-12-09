@@ -44,7 +44,7 @@ export default function WhatsAppSetupPage() {
       script.async = true; script.defer = true; script.crossOrigin = "anonymous";
       document.body.appendChild(script);
     }
-    void load();
+    void Promise.resolve().then(load);
   }, []);
 
   async function connect() {

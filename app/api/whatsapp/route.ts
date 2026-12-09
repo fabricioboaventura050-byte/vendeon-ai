@@ -49,7 +49,9 @@ export async function POST(request: NextRequest) {
         const incoming = Array.isArray(value.messages) ? value.messages : [];
         for (const raw of incoming) {
           if (!isRecord(raw)) continue;
-          const id = asString(raw.id); const phone = asString(raw.from);\n          let type = asString(raw.type) ?? "unknown";\n          if (!["text","image","audio","video","document","sticker","location"].includes(type)) type = "unknown";
+          const id = asString(raw.id); const phone = asString(raw.from);
+          let type = asString(raw.type) ?? "unknown";
+          if (!["text","image","audio","video","document","sticker","location"].includes(type)) type = "unknown";
           if (!id || !phone) continue;
           const at = typeof raw.timestamp === "string" && /^\d+$/.test(raw.timestamp)
             ? new Date(Number(raw.timestamp) * 1000).toISOString() : new Date().toISOString();
