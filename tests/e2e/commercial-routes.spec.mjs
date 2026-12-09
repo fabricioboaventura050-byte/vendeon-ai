@@ -47,7 +47,11 @@ for (const route of routes) {
         id,
         impact,
         help,
-        count: nodes.length,
+        nodes: nodes.map(({ target, html, failureSummary }) => ({
+          target,
+          html,
+          failureSummary,
+        })),
       })),
       `${route} WCAG violations at ${testInfo.project.name}`,
     ).toEqual([]);
