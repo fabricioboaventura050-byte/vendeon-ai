@@ -12,7 +12,7 @@
 - Branches independentes consultadas: Work 1 `feature/asaas-financeiro-sandbox` (`f451104e`), Work 3 `feature/vendeon-admin` (`25447a9`), Work 4 `feature/whatsapp-integracao-final` (`2e964a1`), Work 5 `feature/vendeon-intelligence` (`359b95e`). Work 2 é a branch-base de integração, cujo commit observado era de 06/12/2026 (`62d58e0`).
 - Supabase de testes `vuwbvibolcmuoecdpuqx`: ativo e saudável, região `sa-east-1`, PostgreSQL 17.12. A listagem de migrações mostra 11 migrações aplicadas, incluindo fundação multiempresa, hardening e Sandbox Asaas. **Nenhuma migração foi aplicada nesta auditoria.**
 - Advisories do Supabase em 09/12/2026: proteção contra senhas vazadas desativada; duas tabelas internas de cobrança com RLS e sem políticas; uma FK sem índice; 12 índices ainda não utilizados.
-- Um workflow de qualidade do VENDEON LAUNCH foi executado automaticamente no commit `ec783c1`; resultado final ainda será registrado após a conclusão do GitHub Actions.
+- No commit `17ed26f`, GitHub Actions passou: 9 testes estáticos, lint, `npm audit --audit-level=moderate`, TypeScript e build. Um scanner de segredos foi acrescentado depois; a primeira execução detectou um falso positivo em atribuições vazias de `.env.example`. A regra foi corrigida para limitar o valor à mesma linha e a nova execução está em andamento.
 
 As leituras do banco e do GitHub foram somente leitura. Os testes automatizados da branch verificam contratos de segurança no código/migrações. Eles são testes estáticos, não substituem testes de autorização contra PostgreSQL nem teste ponta a ponta com usuários reais de homologação.
 
@@ -20,9 +20,9 @@ As leituras do banco e do GitHub foram somente leitura. Os testes automatizados 
 
 | Área | Estado | Evidência / critério de saída | Responsável pela correção |
 |---|---|---|---|
-| Contratos de bloqueio de IA e envio real | **Executado no CI, resultado pendente** | Teste confirma respostas 403 e ausência de chamada OpenAI/envio na base testada | Work 5 / Work 4 se falhar |
-| Salvaguardas de cobrança Sandbox | **Executado no CI, resultado pendente** | Teste verifica URL fixa Sandbox, flag explícita, autorização de gestor e idempotência | Work 1 |
-| HMAC do webhook Meta e autenticação de mensagens | **Executado no CI, resultado pendente** | Teste estático procura validação HMAC e autenticação de usuário; não envia mensagem | Work 4 |
+| Contratos de bloqueio de IA e envio real | **Aprovado (9/9 contratos no commit 17ed26f)** | Teste confirma respostas 403 e ausência de chamada OpenAI/envio na base testada | Work 5 / Work 4 se falhar |
+| Salvaguardas de cobrança Sandbox | **Aprovado (teste estático no commit 17ed26f)** | Teste verifica URL fixa Sandbox, flag explícita, autorização de gestor e idempotência | Work 1 |
+| HMAC do webhook Meta e autenticação de mensagens | **Aprovado (teste estático no commit 17ed26f)** | Teste estático procura validação HMAC e autenticação de usuário; não envia mensagem | Work 4 |
 | RLS e papéis no banco | **Parcial** | SQL revoga acesso público e ativa RLS; tabelas internas de cobrança sem política são restritas a `service_role`. Falta teste negativo com dois tenants e papéis | Work 1, Work 4 e Work 5; Work 2 integra |
 | Credenciais no histórico e variáveis de produção | **Pendente** | Foi conferido apenas o modelo `.env.example`; não foi executado scanner completo de histórico/segredos | Work 2 e responsável Vercel |
 | Migrações combinadas dos cinco Works | **Bloqueado** | Branch-base está atrasada em relação a commits dos Works; falta snapshot unificado e PostgreSQL descartável | Work 2 coordena; cada Work corrige sua migração |
@@ -50,6 +50,17 @@ As leituras do banco e do GitHub foram somente leitura. Os testes automatizados 
 9. **Obrigações LGPD e custos totais ainda sem aceite jurídico/financeiro.**
 
 Os achados do advisory não são todos falhas exploráveis: `asaas_billing_customers` e `asaas_webhook_events` não têm políticas para usuários autenticados e devem continuar acessíveis somente à camada de serviço. O alerta de RLS sem política é informativo, mas deve permanecer acompanhado para evitar abertura indevida.
+
+## Estimativa inicial de custos (consulta em 09/12/2026)
+
+Cenário mínimo de infraestrutura para operação comercial, antes de impostos e consumo acima dos limites incluídos:
+
+- **Vercel Pro: US$ 20/mês**, com US$ 20 em crédito de uso incluído. A página atual do Vercel diferencia Hobby para uso pessoal e Pro para negócios; validar a conta e consumo contratado antes da decisão. [Preços Vercel](https://vercel.com/pricing)
+- **Supabase Pro: US$ 25/mês**, incluindo recursos como backup automático por 7 dias e proteção contra senhas vazadas. Isso deixa uma referência de **US$ 45/mês** pelos dois serviços, antes de domínio, recursos excedentes, impostos e custos dos provedores. [Preços Supabase](https://supabase.com/pricing)
+- **WhatsApp Meta:** custo variável por categoria, país de destino e modelo de mensagem; não estimei total sem volumes, categorias e tabela aplicável à conta. A API e custos devem ser conferidos no rate card da conta Meta antes da abertura Beta. [Visão geral oficial da WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview)
+- **Asaas:** cobrança variável por transação/forma de pagamento, conforme taxas aplicáveis à conta e possíveis condições promocionais. Como exemplo da tabela pública consultada, cobranças recebidas indicavam Pix e boleto a R$ 2,15 padrão e R$ 1,08 promocional, e cartão à vista de 2,99% (ou 1,99% durante a condição promocional) mais R$ 0,49; confirme a taxa contratada no painel antes de modelar margem. [Preços e taxas Asaas](https://www.asaas.com/precos-e-taxas)
+- **OpenAI:** custo atual projetado é zero enquanto integração/IA permanecer desligada. Ao ativar futuramente, custo dependerá do modelo, tokens de entrada/saída e volume; não fiz chamadas pagas. [Preços da API OpenAI](https://developers.openai.com/api/docs/pricing)
+- Domínio, e-mail transacional, monitoramento externo, suporte e eventual orientação jurídica não estão incluídos. A conta/planos contratados do projeto não foram confirmados; US$ 45 é referência de preço público e não uma previsão de fatura.
 
 ## Próximos critérios para mudar para “pronta para Beta”
 
