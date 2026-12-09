@@ -7,7 +7,7 @@
     "build": "npm run test:asaas && next build",
     "start": "next start",
     "lint": "eslint .",
-    "test:asaas": "node --test tests/asaas-sandbox-contract.test.mjs"
+    "test:asaas": "node --test tests/asaas-sandbox-contract.test.mjs tests/asaas-sandbox-scenarios.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
