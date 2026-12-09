@@ -95,6 +95,13 @@ export default function AdminPanel() {
       <header className="admin-topbar"><div><span className="eyebrow">PAINEL ADMINISTRATIVO</span><h1>{activeName}</h1></div><div className="top-actions"><span className="safe-badge">● Testes</span><button className="refresh" onClick={() => void load()} aria-label="Atualizar dados">↻</button></div></header>
       {error && <div className="admin-alert" role="alert"><strong>Acesso não autorizado ou configuração pendente</strong><p>{error}</p><button onClick={() => void load()}>Tentar novamente</button></div>}
       {loading && <div className="admin-loading">Verificando autorização e carregando dados reais…</div>}
+      {!loading && !payload && error && <>
+        {active === "overview" ? <>
+          <div className="welcome"><div><span className="eyebrow">PRÉVIA DO PAINEL</span><h2>Estrutura pronta para validar.</h2><p>Os indicadores aparecerão depois da conexão segura com o Supabase.</p></div><span className="live-indicator">● Sem dados carregados</span></div>
+          <div className="metric-grid">{["Empresas cadastradas", "Assinaturas", "Receita no mês", "Lucro no mês"].map((label) => <article className="metric-card" key={label}><span>{label}</span><strong>—</strong><small>Aguardando conexão de dados</small></article>)}</div>
+          <div className="admin-columns"><section className="data-card"><h3>Gestão da plataforma</h3><p className="empty-note">Empresas, clientes, pagamentos, despesas, planos, afiliados, suporte e auditoria serão carregados somente após a autorização do servidor.</p></section><section className="data-card"><h3>Integrações e segurança</h3><p className="empty-note">Monitoramento de IA e WhatsApp precisa de fontes reais configuradas. Nenhum valor de exemplo está sendo usado.</p></section></div>
+        </> : <section className="data-card unavailable-card"><span className="eyebrow">MÓDULO ADMINISTRATIVO</span><h2>{activeName}</h2><p>O módulo está preparado para exibir e gravar registros reais. A autorização e a conexão do servidor precisam estar prontas para liberar os dados.</p></section>}
+      </>}
       {!loading && payload && <>
         {active === "overview" ? <>
           <div className="welcome"><div><span className="eyebrow">CENTRAL DA PLATAFORMA</span><h2>Visão clara do negócio.</h2><p>Indicadores calculados a partir dos dados disponíveis no banco de testes.</p></div><span className="live-indicator">● Dados do ambiente de testes</span></div>
