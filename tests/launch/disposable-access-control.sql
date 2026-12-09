@@ -53,6 +53,30 @@ begin
   if exists(select 1 from public.intelligence_agents where execution_enabled) then raise exception 'AI execution enabled by default'; end if;
 end $$;
 
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+do $
+declare
+  first_result jsonb;
+  replay_result jsonb;
+begin
+  first_result := public.process_asaas_webhook(
+    '{"id":"synthetic-webhook-paid-1","event":"PAYMENT_RECEIVED","payment":{"id":"synthetic-payment-1","status":"RECEIVED","value":59.90,"externalReference":"40000000-0000-4000-8000-000000000001","dueDate":"2026-12-31"}}'::jsonb
+  );
+  replay_result := public.process_asaas_webhook(
+    '{"id":"synthetic-webhook-paid-1","event":"PAYMENT_RECEIVED","payment":{"id":"synthetic-payment-1","status":"RECEIVED","value":59.90,"externalReference":"40000000-0000-4000-8000-000000000001","dueDate":"2026-12-31"}}'::jsonb
+  );
+  if first_result->>'duplicate' <> 'false' or first_result->>'processed' <> 'true' then raise exception 'first webhook not processed'; end if;
+  if replay_result->>'duplicate' <> 'true' or replay_result->>'processed' <> 'false' then raise exception 'duplicate webhook not idempotent'; end if;
+  if (select count(*) from public.billing_payments where asaas_payment_id='synthetic-payment-1') <> 1 then raise exception 'duplicate created multiple payments'; end if;
+  if (select status from public.billing_contracts where id='40000000-0000-4000-8000-000000000001') <> 'active' then raise exception 'payment confirmation did not activate contract'; end if;
+end $;
+reset role;
+do $
+begin
+  if has_function_privilege('authenticated','public.process_asaas_webhook(jsonb)','execute') then raise exception 'authenticated can execute finance webhook'; end if;
+end $;
+
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
 do $$
