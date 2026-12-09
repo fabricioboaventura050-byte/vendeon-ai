@@ -30,10 +30,13 @@ export async function POST(request: Request) {
     if (!description || !category || value === null) return NextResponse.json({ error: "Informe descrição, categoria e valor válido." }, { status: 400 });
     result = await audited({ description, category, amount: value, expense_date: text(body.date, 10) || new Date().toISOString().slice(0, 10) });
   } else if (action === "plan.save") {
+    const id = text(body.id, 80);
     const name = text(body.name, 80);
     const value = amount(body.monthly_price);
-    if (!name || value === null) return NextResponse.json({ error: "Informe o nome e preço mensal do plano." }, { status: 400 });
-    result = await audited({ id: text(body.id, 80) || name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name, monthly_price: value, active: body.active !== false, description: text(body.description, 500) });
+    if (!["Inicial", "Profissional", "Empresarial"].includes(id) || !name || value === null) {
+      return NextResponse.json({ error: "Escolha um dos planos suportados e informe nome e preço válido." }, { status: 400 });
+    }
+    result = await audited({ id, name, monthly_price: value, active: body.active !== false, description: text(body.description, 500) });
   } else if (action === "ticket.update") {
     const id = text(body.id, 80);
     const status = text(body.status, 30);
