@@ -56,7 +56,9 @@ test("monitoring reads Work 5 and Work 4 sources without secrets or outbound act
 
 test("internal notification reads are scoped to the authenticated admin", () => {
   assert.match(actions, /notification\.read/);
-  assert.match(actions, /admin_user_id: userId/);
+  assert.match(actions, /p_actor_id: userId/);
+  assert.match(migration, /notification\.read/);
+  assert.match(migration, /admin_user_id/);
   assert.match(migration, /primary key \(notification_id,admin_user_id\)/);
   assert.match(migration, /revoke all on public\.admin_company_controls,public\.admin_notification_reads from public,anon,authenticated/);
 });
