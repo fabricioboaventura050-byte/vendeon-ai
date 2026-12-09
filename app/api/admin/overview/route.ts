@@ -88,8 +88,8 @@ export async function GET(request: Request) {
       whatsappConnected: datasets.whatsapp_accounts.available ? wa.filter((item) => item.connection_status === "connected").length : null,
       whatsappTotal: datasets.whatsapp_accounts.available ? wa.length : null,
       whatsappRecordedCost: datasets.whatsapp_usage_events.available ? waUsage.filter((item) => item.cost_minor != null).reduce((sum, item) => sum + Number(item.cost_minor), 0) : null,
-      openTickets: datasets.admin_support_tickets.available ? rows("admin_support_tickets").filter((item) => !["resolved", "closed"].includes(item.status)).length : null,
-      unreadNotifications: datasets.admin_notifications.available ? datasets.admin_notifications.data.filter((row) => !row.read).length : null,
+      openTickets: datasets.admin_support_tickets.available ? rows("admin_support_tickets").filter((item) => !["resolved", "closed"].includes(String(item.status ?? ""))).length : null,
+      unreadNotifications: datasets.admin_notifications.available ? datasets.admin_notifications.data.filter((row) => !Boolean(row.read)).length : null,
     },
     datasets,
     sources: {
