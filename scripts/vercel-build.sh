@@ -8,4 +8,6 @@ elif [ -n "${NPM_CONFIG_CACHE_DIR:-}" ]; then
 fi
 
 unset npm_config_cache_dir NPM_CONFIG_CACHE_DIR || true
+npm test
+npm run lint
 exec npm run build
