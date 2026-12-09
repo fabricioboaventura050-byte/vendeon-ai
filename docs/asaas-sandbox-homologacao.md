@@ -128,3 +128,7 @@ A inspeção confirma que a integração disponível não oferece exportação n
 5. **Fechamento:** registrar os resultados e manter a flag/webhook desligados após os testes. Qualquer migração/unificação requer avaliação e autorização próprias.
 
 Este roteiro é preparação, não habilita serviços nem representa homologação real.
+
+### Correção de permissão financeira preparada — 2026-12-09
+
+A leitura de contratos e pagamentos na migração originalmente aplicada concedia acesso a `owner`, `admin`, `agent` e `analyst`. Para reduzir a exposição de dados financeiros, foi preparada `migrations/20261209_asaas_financial_read_restriction.sql`, que limita essas leituras a `owner` e `admin`. A correção está coberta pelo contrato automatizado. **Ela não foi aplicada ao Supabase**, conforme a restrição de não executar novas migrações sem autorização; o banco continua com as políticas anteriores até a aprovação de aplicação, após backup restaurável.
