@@ -80,7 +80,6 @@ create policy customers_editor_update on public.customers
 for update to authenticated
 using (vendeon_private.user_has_org_role(organization_id,array['owner','admin','agent']))
 with check (vendeon_private.user_has_org_role(organization_id,array['owner','admin','agent']));
-drop policy if exists customers_admin_delete on public.customers;
 create policy customers_admin_delete on public.customers
 for delete to authenticated
 using (vendeon_private.user_has_org_role(organization_id,array['owner','admin']));
@@ -319,4 +318,3 @@ drop function public.user_has_org_role(uuid,text[]);
 revoke all on function public.notify_organization_members(uuid,text,text,text,text,uuid) from public,anon,authenticated;
 
 comment on schema vendeon_private is 'Non-exposed, privileged helpers for VENDEON AI.';
-
