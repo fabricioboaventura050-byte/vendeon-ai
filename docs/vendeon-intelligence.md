@@ -11,7 +11,8 @@ Esta branch deriva de `feature/asaas-financeiro-sandbox`, a base de testes de Wo
 - Estimativa de tokens, custo projetado, limite mensal, log de consumo e auditoria sem armazenar o texto da conversa. A cota é reservada em uma RPC transacional, com bloqueio por empresa.
 - Auditoria por RPC restrita: só ações e recursos conhecidos são aceitos; membros não podem gravar eventos arbitrários nem editar/apagar o log.
 - Adaptadores versionados para WhatsApp, CRM e VENDEON ADMIN. O adaptador WhatsApp nunca envia mensagem; o adaptador CRM não altera estágio nem estado financeiro; eventos de simulação não são contados como custos reais no Admin.
-- Execução real permanece bloqueada; as rotas de WhatsApp e IA não enviam respostas.
+- Execução real permanece bloqueada na rota de produto; as rotas de WhatsApp e IA não enviam respostas. A flag `VENDEON_OPENAI_ENABLED` é lida de forma estrita e o caminho futuro exige credenciais/modelo válidos, agente explicitamente habilitado, salvaguardas imutáveis e reserva de quota antes do provedor.
+- Adaptador oficial OpenAI Responses API em `lib/intelligence/providers.ts`. Construí-lo não faz requisições. O executor exige reserva aprovada, usa timeout de 15 s, zero retries, `store:false`, `tools:[]` e saída máxima de 2.048 tokens. A rota atual não instancia nem chama esse adaptador.
 - Migração reexecutável preparada em `migrations/20261209_test_vendeon_intelligence.sql`; ainda não aplicada.
 
 ## Compatibilidade entre Works
@@ -29,6 +30,7 @@ Os arquivos de maior sobreposição para a integração final são `app/page.tsx
 
 - A migration foi executada duas vezes em um PostgreSQL descartável PGlite (WASM), sem rede nem acesso ao Supabase. O teste de integração persiste no repositório em `tests/intelligence-postgres.test.mjs` e roda no build.
 - Confirmados: replay idempotente; leitura e escrita cruzada entre empresas negadas por RLS; analyst não pode administrar agentes nem forjar auditoria; a IA não pode ser habilitada; somente a RPC pode registrar uso; a RPC de quota nega chamadas cruzadas e excesso de tokens.
+- O executor futuro foi exercitado com mocks: configuração ausente/inválida, agente desabilitado, provedor indisponível, falha de reserva, quota excedida, timeout, erro do provedor e resposta inválida terminam sem devolver conteúdo gerado. Teste confirma reserva → chamada → finalização; Nexus com ação financeira e chamadas sem guardrails são bloqueados antes da reserva.
 - Os testes cobrem também injeção em português/inglês, instruções maliciosas dentro de documentos, vazamento de conteúdo irrelevante, preço/estoque ausentes ou inválidos, perfis sem permissão, transferência humana e limites.
 - Importação valida extensão e assinatura do conteúdo, UTF-8 para TXT, nomes sem caminho, tamanho de 4 MB, no máximo 50 páginas PDF, extração de texto e teto de 50.000 caracteres. Não aceita PDF sem texto; OCR não está incluído. A auditoria precisa ser gravada para confirmar a importação.
 - Isso é validação PostgreSQL local real, não um teste de rede contra o Supabase. A migration segue sem aplicação no projeto compartilhado.
@@ -44,7 +46,7 @@ Os arquivos de maior sobreposição para a integração final são `app/page.tsx
 
 ## Limitações conhecidas
 
-- Respostas são determinísticas e simuladas; nenhuma credencial da OpenAI é lida. `DisabledOpenAIProvider` define a interface para uma futura integração.
+- Respostas de produto são determinísticas e simuladas. A flag é lida apenas pelo preparador server-side do adaptador; nenhuma rota de produto chama o provedor.
 - PDF digitalizado sem camada de texto é rejeitado; OCR não está incluído.
 - As taxas usadas pelo estimador de custo são referências de planejamento configuradas no código e precisam ser revisadas por plano/modelo antes de qualquer chamada real.
 - A interface grava um limite por empresa. O mapeamento entre plano comercial e limite precisa ser confirmado em conjunto com Work 1 e Work 3.
@@ -57,11 +59,17 @@ Os arquivos de maior sobreposição para a integração final são `app/page.tsx
 
 ## Configurações pendentes para ativação futura
 
-Nenhuma chave ou chamada real é usada nesta branch. A revisão dos nomes de variáveis da Vercel (sem descriptografar valores) encontrou variáveis Preview de Supabase genéricas (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`), mas nenhuma variável com escopo específico para `feature/vendeon-intelligence`. A chave de service role, a variável do VENDEON ADMIN e as variáveis de WhatsApp estão limitadas a outras branches; não foram copiadas. Antes de qualquer ativação, revisar/configurar no ambiente de Preview, sem compartilhar valores pelo chat:
+Nenhuma chamada real foi feita e `VENDEON_OPENAI_ENABLED` deve permanecer `false`. A revisão da Vercel foi por nome e escopo, sem descriptografar valores; segredos de produção não foram copiados. Configuração definitiva:
 
-1. **Supabase de teste:** revisar/atribuir as variáveis Preview para esta branch; aplicar esta migration somente após backup restaurável verificado, autorização e sequência confirmada. Até lá, as rotas dependentes do esquema não concluem operações no banco.
-2. **OpenAI futura:** `OPENAI_API_KEY` (somente server-side), `OPENAI_MODEL`, `VENDEON_OPENAI_ENABLED=false` como padrão. O nome `VENDEON_OPENAI_ENABLED` é um contrato futuro: não existe nem é lido pelo código. `OPENAI_API_KEY` não deve ser copiada do ambiente Production. Nenhuma chamada real ocorreu.
-3. **WhatsApp Work 4:** `WHATSAPP_AI_ENABLED=false`, `WHATSAPP_SEND_ENABLED=false`, `WHATSAPP_VERIFY_TOKEN`, `META_APP_ID`, `META_APP_SECRET`, `META_GRAPH_API_VERSION`, `META_EMBEDDED_SIGNUP_REDIRECT_URI`, `WHATSAPP_TOKEN_ENCRYPTION_KEY`, `WHATSAPP_TEST_RECIPIENTS` e `SUPABASE_SERVICE_ROLE_KEY`. As credenciais de envio não foram copiadas; não habilitar envio.
-4. **VENDEON ADMIN Work 3:** `VENDEON_ADMIN_USER_IDS`, `SUPABASE_SERVICE_ROLE_KEY`; adicionar a integração na branch do Admin para consumir somente eventos `mode='provider'`. Simulações devem permanecer fora de `admin_ai_usage`.
-5. **CRM:** usar `organization_id` e `lead_id` da tabela `leads`; confirmar estágio e evento de qualificação no contrato consolidado antes de escrever qualquer lead automaticamente.
-6. **Política operacional:** manter agente `execution_enabled=false`, `VENDEON_OPENAI_ENABLED=false`, `WHATSAPP_AI_ENABLED=false` e `WHATSAPP_SEND_ENABLED=false` até aprovação do fluxo, ambiente de teste e backup.
+1. **Preview Intelligence:** `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` no escopo Preview desta branch. Conferir no Vercel → Project → Settings → Environment Variables e aplicar o escopo da branch Preview. A migration segue pendente; só executar depois de backup restaurável, autorização e ordem harmonizada.
+2. **OpenAI futura, apenas server-side:** `VENDEON_OPENAI_ENABLED=false` (manter assim nesta homologação); `OPENAI_API_KEY` (segredo, sem prefixo `NEXT_PUBLIC_`); `OPENAI_MODEL` (ID de modelo aprovado). A flag só habilita configuração quando for literalmente `true`; ausente, vazia, `false`, qualquer outro valor ou credenciais inválidas bloqueiam. Mesmo configurada, a rota continua simulada e `execution_enabled=false`. Nunca copiar a chave Production.
+3. **WhatsApp, escopo exclusivo Work 4:** `WHATSAPP_AI_ENABLED=false`, `WHATSAPP_SEND_ENABLED=false`, `WHATSAPP_VERIFY_TOKEN`, `META_APP_ID`, `META_APP_SECRET`, `META_GRAPH_API_VERSION`, `META_EMBEDDED_SIGNUP_REDIRECT_URI`, `WHATSAPP_TOKEN_ENCRYPTION_KEY`, `WHATSAPP_TEST_RECIPIENTS`, `SUPABASE_SERVICE_ROLE_KEY`. Configurar somente no Preview do Work 4 com os valores obtidos no app Meta e projeto Supabase de teste; nada foi copiado para esta branch.
+4. **VENDEON ADMIN, escopo exclusivo Work 3:** `VENDEON_ADMIN_USER_IDS` e `SUPABASE_SERVICE_ROLE_KEY` no Preview Admin. O Admin ainda precisa integrar `toAdminUsageProjection` e consumir apenas `mode='provider'`; simulações ficam fora de `admin_ai_usage`.
+5. **CRM:** nenhuma variável adicional. Contrato usa `organization_id` + `lead_id`; antes de persistir qualificação automática, confirmar autorização por empresa e o evento de escrita. Esta branch apenas prepara o evento e não altera estágio/pagamento.
+6. **Operação:** manter `execution_enabled=false`, `VENDEON_OPENAI_ENABLED=false`, `WHATSAPP_AI_ENABLED=false` e `WHATSAPP_SEND_ENABLED=false`.
+
+## Prontidão de integração e evidências
+
+- O commit desta branch fica disponível para Work 2 integrar em `feature/vendeon-integracao-homologacao`; nenhuma branch de Work 2/6 foi alterada e nenhum merge foi feito.
+- Evidências para auditoria Work 6: `tests/intelligence-core.test.mjs`, `tests/intelligence-postgres.test.mjs`, `tests/asaas-sandbox-contract.test.mjs`, `migrations/20261209_test_vendeon_intelligence.sql`, `lib/intelligence/core.mjs`, `lib/intelligence/providers.ts`, `lib/intelligence/prompt-contract.mjs` e este documento.
+- Antes de tráfego real ainda é necessário harmonizar migrations/base, testar backup restaurável, confirmar quotas/preços do modelo, conectar adaptadores transacionais WhatsApp/CRM/Admin e concluir revisão jurídica de LGPD/retention. IA e envio permanecem desligados.

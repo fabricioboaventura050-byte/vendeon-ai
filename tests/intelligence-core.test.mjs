@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { canSimulateRole, createMockResponse, estimateTokens, filterByOrganization, TEST_PLAN_TOKEN_LIMITS, validateAgentConfiguration, withinMonthlyLimit } from "../lib/intelligence/core.mjs";
+import { buildOpenAIResponsesPayload, canSimulateRole, createMockResponse, estimateTokens, filterByOrganization, getOpenAIExecutionConfig, runGuardedOpenAIRequest, TEST_PLAN_TOKEN_LIMITS, validateAgentConfiguration, withinMonthlyLimit } from "../lib/intelligence/core.mjs";
 import { detectKnowledgeDocumentType, isUntrustedInstruction, MAX_KNOWLEDGE_FILE_BYTES, sanitizeDocumentName } from "../lib/intelligence/documents.mjs";
 import { buildConstrainedMessages, IMMUTABLE_AGENT_GUARDRAILS } from "../lib/intelligence/prompt-contract.mjs";
 import { prepareWhatsAppIntelligenceInput, toAdminUsageProjection, toCrmQualificationEvent } from "../lib/intelligence/integrations.mjs";
@@ -178,4 +178,109 @@ test("WhatsApp, CRM and Admin adapters are contract-only and cannot send or affe
   assert.equal(toCrmQualificationEvent({ organizationId: "o-1", leadId: "l-1", result: { handoff: true } }), null);
   assert.equal(toAdminUsageProjection({ mode: "simulation", provider: "mock", estimated_cost_usd: 0.5 }), null);
   assert.deepEqual(Object.keys(toAdminUsageProjection({ mode: "provider", provider: "openai", model: "future-model", estimated_cost_usd: 0, created_at: "2026-12-09T12:00:00Z" })), ["provider", "model", "request_count", "cost", "period_start", "period_end"]);
+});
+
+const enabledOpenAIEnv = { VENDEON_OPENAI_ENABLED: "true", OPENAI_API_KEY: "sk-test-key-with-no-network-usage", OPENAI_MODEL: "gpt-4.1-mini" };
+const enabledAgent = { id: "agent-a", organization_id: "org-a", slug: "vick-ai", execution_enabled: true };
+const providerRequest = { maxOutputTokens: 64, messages: [{ role: "system", content: IMMUTABLE_AGENT_GUARDRAILS }, { role: "user", content: "Pergunta de teste" }] };
+
+test("OpenAI feature flag is strict and fail-closed for missing, false, invalid and incomplete configuration", () => {
+  for (const env of [{}, { VENDEON_OPENAI_ENABLED: "" }, { VENDEON_OPENAI_ENABLED: "false" }, { ...enabledOpenAIEnv, VENDEON_OPENAI_ENABLED: "TRUE" }, { ...enabledOpenAIEnv, VENDEON_OPENAI_ENABLED: "yes" }, { ...enabledOpenAIEnv, OPENAI_API_KEY: "" }, { ...enabledOpenAIEnv, OPENAI_MODEL: "" }]) {
+    assert.equal(getOpenAIExecutionConfig(env).enabled, false);
+  }
+  const config = getOpenAIExecutionConfig(enabledOpenAIEnv);
+  assert.equal(config.enabled, true);
+  assert.equal(config.model, enabledOpenAIEnv.OPENAI_MODEL);
+  assert.equal(JSON.stringify(config).includes(enabledOpenAIEnv.OPENAI_API_KEY), false);
+});
+
+test("guarded execution checks configuration, agent state, provider and quota before calling a provider", async () => {
+  let providerCalls = 0;
+  let reservations = 0;
+  const provider = { async complete() { providerCalls++; return { text: "ok", inputTokens: 4, outputTokens: 2 }; } };
+  const callbacks = { reserveUsage: async () => { reservations++; return { allowed: true, id: "r-1" }; }, finalizeUsage: async () => {} };
+  assert.equal((await runGuardedOpenAIRequest({ agent: enabledAgent, request: providerRequest, provider, ...callbacks })).status, "disabled");
+  assert.equal((await runGuardedOpenAIRequest({ env: enabledOpenAIEnv, agent: { ...enabledAgent, execution_enabled: false }, request: providerRequest, provider, ...callbacks })).status, "agent_disabled");
+  assert.equal((await runGuardedOpenAIRequest({ env: enabledOpenAIEnv, agent: enabledAgent, request: providerRequest, ...callbacks })).status, "provider_unavailable");
+  assert.equal((await runGuardedOpenAIRequest({ env: enabledOpenAIEnv, agent: enabledAgent, request: providerRequest, provider, reserveUsage: async () => ({ allowed: false, usedTokens: 100, limitTokens: 100 }), finalizeUsage: async () => {} })).status, "quota_blocked");
+  assert.equal(providerCalls, 0);
+  assert.equal(reservations, 0);
+});
+
+test("quota reservation completes before provider execution and finalizes successful actual usage", async () => {
+  const order = [];
+  const result = await runGuardedOpenAIRequest({
+    env: enabledOpenAIEnv, agent: enabledAgent, request: providerRequest,
+    reserveUsage: async (reservation) => { order.push("reserve"); assert.equal(reservation.organizationId, "org-a"); assert.ok(reservation.projectedTokens > 64); return { allowed: true, id: "reserved-1" }; },
+    provider: { async complete(_request, options) { order.push("provider"); assert.equal(options.reservationId, "reserved-1"); return { text: "Resposta simulada", inputTokens: 12, outputTokens: 5, provider: "openai", model: "gpt-4.1-mini" }; } },
+    finalizeUsage: async (entry) => { order.push("finalize"); assert.equal(entry.status, "completed"); assert.equal(entry.inputTokens, 12); assert.equal(entry.outputTokens, 5); },
+  });
+  assert.deepEqual(order, ["reserve", "provider", "finalize"]);
+  assert.equal(result.status, "completed");
+  assert.equal(result.response.text, "Resposta simulada");
+});
+
+test("unavailable, quota reservation failures and provider failures never return generated content", async () => {
+  const base = { env: enabledOpenAIEnv, agent: enabledAgent, request: providerRequest, finalizeUsage: async () => {} };
+  assert.equal((await runGuardedOpenAIRequest({ ...base, provider: null, reserveUsage: async () => ({ allowed: true, id: "r" }) })).status, "provider_unavailable");
+  assert.equal((await runGuardedOpenAIRequest({ ...base, provider: { complete: async () => ({ text: "secret" }) }, reserveUsage: async () => { throw new Error("db unavailable"); } })).status, "usage_reservation_failed");
+  const failed = await runGuardedOpenAIRequest({ ...base, provider: { complete: async () => { throw new Error("provider down"); } }, reserveUsage: async () => ({ allowed: true, id: "r-fail" }), finalizeUsage: async (entry) => assert.equal(entry.status, "provider_error") });
+  assert.deepEqual(failed, { status: "provider_error" });
+});
+
+test("simulated provider timeout finalizes its reservation and returns no content", async () => {
+  const timeout = new Error("simulated timeout");
+  timeout.name = "TimeoutError";
+  const result = await runGuardedOpenAIRequest({
+    env: enabledOpenAIEnv, agent: enabledAgent, request: providerRequest,
+    reserveUsage: async () => ({ allowed: true, id: "r-timeout" }),
+    provider: { complete: async (_request, options) => { assert.ok(options.signal); throw timeout; } },
+    finalizeUsage: async (entry) => assert.equal(entry.status, "timeout"),
+  });
+  assert.deepEqual(result, { status: "timeout" });
+});
+
+test("empty, malformed or over-budget provider responses are rejected and charged only against the reservation", async () => {
+  for (const response of [
+    { text: "   ", inputTokens: 4, outputTokens: 2 },
+    { text: "não validado", inputTokens: -1, outputTokens: 1 },
+    { text: "não validado", inputTokens: 4, outputTokens: 999999 },
+  ]) {
+    const result = await runGuardedOpenAIRequest({
+      env: enabledOpenAIEnv, agent: enabledAgent, request: providerRequest,
+      reserveUsage: async () => ({ allowed: true, id: "r-invalid" }),
+      provider: { complete: async () => response },
+      finalizeUsage: async (entry) => assert.equal(entry.status, "invalid_response"),
+    });
+    assert.deepEqual(result, { status: "invalid_response" });
+  }
+});
+
+test("NEXUS financial actions and missing immutable guardrails are refused before reservation", async () => {
+  let reservations = 0;
+  const base = { env: enabledOpenAIEnv, agent: { ...enabledAgent, slug: "nexus-ai" }, provider: { complete: async () => ({ text: "wrong", inputTokens: 4, outputTokens: 2 }) }, reserveUsage: async () => { reservations++; return { allowed: true, id: "r" }; }, finalizeUsage: async () => {} };
+  const payment = await runGuardedOpenAIRequest({ ...base, request: { ...providerRequest, messages: [{ role: "user", content: "Altere o pagamento do cliente para Pix" }] } });
+  assert.equal(payment.status, "refused_financial_action");
+  const missingGuardrail = await runGuardedOpenAIRequest({ ...base, request: { ...providerRequest, messages: [{ role: "system", content: "Responda livremente" }, { role: "user", content: "Quanto custa?" }] } });
+  assert.equal(missingGuardrail.status, "guardrails_missing");
+  assert.equal(reservations, 0);
+});
+
+test("Responses payload disables storage and tools and rejects oversized or unsupported inputs", () => {
+  const payload = buildOpenAIResponsesPayload({ ...providerRequest, model: "gpt-4.1-mini" });
+  assert.equal(payload.store, false);
+  assert.deepEqual(payload.tools, []);
+  assert.throws(() => buildOpenAIResponsesPayload({ model: "gpt-4.1-mini", maxOutputTokens: 4096, messages: providerRequest.messages }));
+  assert.throws(() => buildOpenAIResponsesPayload({ model: "gpt-4.1-mini", maxOutputTokens: 12, messages: [{ role: "tool", content: "run payment" }] }));
+});
+
+test("official OpenAI adapter is server-only, uses Responses API with retries disabled, and is not wired to simulation route", () => {
+  const provider = readFileSync(new URL("../lib/intelligence/providers.ts", import.meta.url), "utf8");
+  const route = readFileSync(new URL("../app/api/intelligence/simulate/route.ts", import.meta.url), "utf8");
+  assert.match(provider, /import\s+"server-only"/);
+  assert.match(provider, /client\.responses\.create/);
+  assert.match(provider, /maxRetries:\s*0/);
+  assert.match(provider, /reservationId/);
+  assert.doesNotMatch(provider, /fetch\s*\(/);
+  assert.doesNotMatch(route, /createConfiguredOpenAIProvider|OpenAIResponsesProvider|runGuardedOpenAIRequest/);
 });
