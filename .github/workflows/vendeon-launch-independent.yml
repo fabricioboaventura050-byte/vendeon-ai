@@ -54,9 +54,9 @@ jobs:
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Assemble and inspect all five migration sets
-        run: ./scripts/launch-collect-migrations.sh "$GITHUB_WORKSPACE/work2" "$RUNNER_TEMP/launch-migrations" "$GITHUB_WORKSPACE/work1" "$GITHUB_WORKSPACE/work3" "$GITHUB_WORKSPACE/work4" "$GITHUB_WORKSPACE/work5" > "$RUNNER_TEMP/launch-migrations.txt"
+        run: bash scripts/launch-collect-migrations.sh "$GITHUB_WORKSPACE/work2" "$RUNNER_TEMP/launch-migrations" "$GITHUB_WORKSPACE/work1" "$GITHUB_WORKSPACE/work3" "$GITHUB_WORKSPACE/work4" "$GITHUB_WORKSPACE/work5" > "$RUNNER_TEMP/launch-migrations.txt"
       - name: Apply and replay migrations, enforce tenant controls, and restore synthetic backup
-        run: ./scripts/launch-postgres-disposable.sh "$GITHUB_WORKSPACE/work2" "$RUNNER_TEMP/launch-migrations.txt" "$GITHUB_WORKSPACE"
+        run: bash scripts/launch-postgres-disposable.sh "$GITHUB_WORKSPACE/work2" "$RUNNER_TEMP/launch-migrations.txt" "$GITHUB_WORKSPACE"
 
   module-contracts:
     runs-on: ubuntu-latest
