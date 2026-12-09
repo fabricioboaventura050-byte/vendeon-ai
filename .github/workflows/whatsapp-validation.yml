@@ -5,6 +5,7 @@ on:
     branches:
       - feature/whatsapp-integracao-validada
       - feature/whatsapp-integracao-final
+      - fix/work2-multi-org-send-message
 permissions:
   contents: read
 jobs:
