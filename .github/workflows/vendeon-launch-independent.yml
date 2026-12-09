@@ -1,0 +1,115 @@
+name: VENDEON LAUNCH independent validation
+on:
+  push:
+    branches: [feature/vendeon-launch]
+  pull_request:
+    branches: [feature/vendeon-launch]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: feature/vendeon-integracao-homologacao
+          path: work2
+      - uses: actions/checkout@v7
+        with:
+          ref: feature/asaas-financeiro-sandbox
+          path: work1
+      - uses: actions/checkout@v7
+        with:
+          ref: feature/vendeon-admin
+          path: work3
+      - uses: actions/checkout@v7
+        with:
+          ref: feature/whatsapp-integracao-final
+          path: work4
+      - uses: actions/checkout@v7
+        with:
+          ref: feature/vendeon-intelligence
+          path: work5
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Assemble and inspect all five migration sets
+        run: ./scripts/launch-collect-migrations.sh "$GITHUB_WORKSPACE/work2" "$GITHUB_WORKSPACE/work1" "$GITHUB_WORKSPACE/work3" "$GITHUB_WORKSPACE/work4" "$GITHUB_WORKSPACE/work5" > "$RUNNER_TEMP/launch-migrations.txt"
+      - name: Apply and replay migrations, enforce tenant controls, and restore synthetic backup
+        run: ./scripts/launch-postgres-disposable.sh "$GITHUB_WORKSPACE/work2" "$RUNNER_TEMP/launch-migrations.txt" "$GITHUB_WORKSPACE"
+
+  module-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: feature/vendeon-integracao-homologacao
+          path: work2
+      - uses: actions/checkout@v7
+        with:
+          ref: feature/asaas-financeiro-sandbox
+          path: work1
+      - uses: actions/checkout@v7
+        with:
+          ref: feature/vendeon-admin
+          path: work3
+      - uses: actions/checkout@v7
+        with:
+          ref: feature/whatsapp-integracao-final
+          path: work4
+      - uses: actions/checkout@v7
+        with:
+          ref: feature/vendeon-intelligence
+          path: work5
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+      - name: Run module simulation and authorization contracts
+        run: |
+          node --test work1/tests/asaas-sandbox-contract.test.mjs work1/tests/asaas-sandbox-scenarios.test.mjs
+          node --test work3/app/admin/tests/admin-access.test.mjs
+          node --test work4/tests/whatsapp-policy.test.mjs work4/tests/whatsapp-meta.test.mjs
+          node --test work5/tests/intelligence-core.test.mjs work5/tests/intelligence-postgres.test.mjs
+
+  unified-build-and-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Dependency audit
+        run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run test:commercial
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:e2e
