@@ -33,12 +33,3 @@ export async function requirePlatformAdmin(request: Request): Promise<AdminConte
 export function isDenied(value: AdminContext | NextResponse): value is NextResponse {
   return value instanceof NextResponse;
 }
-
-export async function writeAudit(db: SupabaseClient, actorId: string, action: string, details: Record<string, unknown> = {}) {
-  // Audit storage is added by the admin migration; the product operation remains usable if it is not installed yet.
-  try {
-    await db.from("admin_audit_logs").insert({ actor_id: actorId, action, details });
-  } catch {
-    // Keep an audit-table setup issue from changing the result of a completed admin operation.
-  }
-}
