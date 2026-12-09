@@ -3,6 +3,7 @@
 import { useEffect,useState } from "react";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "../lib/supabase-browser";
+import { useActiveOrganization } from "@/app/lib/active-organization";
 
 type Plan="Inicial"|"Profissional"|"Empresarial";
 type Subscription={plan:Plan;status:"simulated"|"cancelled_simulation";monthly_price:number|string;period_months:number};
@@ -14,9 +15,8 @@ const plans:{name:Plan;summary:string;features:string[]}[]=[
 ];
 export default function PlansPage(){
   const supabase=getSupabaseBrowserClient();
-  const [userId,setUserId]=useState("");
-  const [organizationId,setOrganizationId]=useState("");
-  const [role,setRole]=useState("");
+  const { organizationId, role } = useActiveOrganization();
+  const [loadedOrganizationId,setLoadedOrganizationId]=useState("");
   const [plan,setPlan]=useState<Plan>("Inicial");
   const [price,setPrice]=useState(defaults.Inicial);
   const [period,setPeriod]=useState(1);
@@ -27,21 +27,23 @@ export default function PlansPage(){
   useEffect(()=>{
     if(!supabase){void Promise.resolve().then(()=>setLoading(false));return;}
     let alive=true;
+    setSubscription(null);setLoadedOrganizationId("");setPlan("Inicial");setPrice(defaults.Inicial);setPeriod(1);setLoading(true);
     void Promise.resolve().then(async()=>{
       const {data:{user}}=await supabase.auth.getUser();
       if(!alive)return;
       if(!user){setMessage("Entre no painel para consultar a simulação.");setLoading(false);return;}
-      setUserId(user.id);
-      const {data:m,error}=await supabase.from("organization_members").select("organization_id,role").eq("user_id",user.id).limit(1).maybeSingle();
-      if(error||!m){setMessage("Não foi possível identificar a empresa ativa.");setLoading(false);return;}
-      setOrganizationId(m.organization_id);setRole(m.role);
-      const {data:s,error:e}=await supabase.from("simulated_subscriptions").select("plan,status,monthly_price,period_months").eq("organization_id",m.organization_id).maybeSingle();
-      if(e)setMessage("Não foi possível carregar a simulação.");
-      else if(s){const value=s as Subscription;setSubscription(value);setPlan(value.plan);setPrice(String(value.monthly_price).replace(".",","));setPeriod(value.period_months);}
+      if(!organizationId){setMessage("Selecione a empresa ativa no topo para consultar a assinatura simulada.");setLoading(false);return;}
+      const {data:s,error:e}=await supabase.from("simulated_subscriptions")
+        .select("plan,status,monthly_price,period_months").eq("organization_id",organizationId).maybeSingle();
+      if(!alive)return;
+      if(e)setMessage("Não foi possível carregar a simulação desta empresa.");
+      else if(s){const value=s as Subscription;setSubscription(value);setPlan(value.plan);setPrice(String(value.monthly_price).replace(".",","));setPeriod(value.period_months);setMessage("");}
+      else setMessage("");
+      setLoadedOrganizationId(organizationId);
       setLoading(false);
     });
     return()=>{alive=false;};
-  },[supabase]);
+  },[organizationId,supabase]);
   async function save(status:"simulated"|"cancelled_simulation"="simulated"){
     if(!supabase||!organizationId||!["owner","admin"].includes(role))return;
     const parsed=Number(price.replace(",","."));
@@ -53,6 +55,8 @@ export default function PlansPage(){
     else{setSubscription(data as Subscription);setMessage(status==="simulated"?"Simulação salva. Nenhuma cobrança foi feita.":"Simulação cancelada. Nenhuma cobrança ou cancelamento financeiro foi enviado.");}
     setBusy(false);
   }
+  if(!organizationId)return <main className="standard-page"><h1>Selecione a empresa ativa</h1><p>Use o seletor no topo para consultar ou alterar a simulação desta empresa.</p></main>;
+  if(loadedOrganizationId!==organizationId)return <main className="standard-page" role="status"><h1>Carregando empresa ativa…</h1><p>Os dados anteriores estão ocultos durante a troca.</p></main>;
   return <main className="standard-page" style={{maxWidth:1100,margin:"0 auto",padding:"28px 20px"}}>
     <div className="page-heading"><div><div className="eyebrow">SIMULAÇÃO SEM PAGAMENTO</div><h1>Planos e assinaturas</h1><p>Salve uma seleção de plano no banco de testes. Não existe checkout nem cobrança.</p></div><Link className="outline-btn" href="/">Voltar ao painel</Link></div>
     <div className="info-box">Os valores são ilustrativos. O banco aceita somente status de simulação e a plataforma não envia cobranças.</div>

@@ -94,25 +94,31 @@ jobs:
             ('00000000-0000-4000-8000-000000000002');
           INSERT INTO public.organizations(id) VALUES
             ('10000000-0000-4000-8000-000000000001'),
-            ('10000000-0000-4000-8000-000000000002');
+            ('10000000-0000-4000-8000-000000000002'),
+            ('10000000-0000-4000-8000-000000000003');
           INSERT INTO public.organization_members(organization_id,user_id) VALUES
             ('10000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001'),
+            ('10000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000001'),
             ('10000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000002');
           INSERT INTO public.whatsapp_accounts(organization_id,business_account_id,phone_number_id,api_version)
-            VALUES ('10000000-0000-4000-8000-000000000001','waba-1','phone-1','v26.0'),
-                   ('10000000-0000-4000-8000-000000000002','waba-2','phone-2','v26.0');
+            VALUES ('10000000-0000-4000-8000-000000000001','waba-1','phone-1','v27.0'),
+                   ('10000000-0000-4000-8000-000000000002','waba-2','phone-2','v27.0'),
+                   ('10000000-0000-4000-8000-000000000003','waba-3','phone-3','v27.0');
           INSERT INTO public.whatsapp_secrets(account_id,encrypted_access_token)
             SELECT id,'ciphertext-test' FROM public.whatsapp_accounts WHERE phone_number_id='phone-1';
           INSERT INTO public.whatsapp_conversations(organization_id,account_id,contact_phone)
             SELECT organization_id,id,'5511999999999' FROM public.whatsapp_accounts;
           SET ROLE authenticated;
           SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
-          DO $$
+          DO $
           DECLARE visible_accounts integer; visible_secrets integer; changed integer;
           BEGIN
             SELECT count(*) INTO visible_accounts FROM public.whatsapp_accounts;
             SELECT count(*) INTO visible_secrets FROM public.whatsapp_secrets;
-            IF visible_accounts <> 1 THEN RAISE EXCEPTION 'Tenant account isolation failed'; END IF;
+            IF visible_accounts <> 2 THEN RAISE EXCEPTION 'Multi-company member account scope failed'; END IF;
+            IF EXISTS (SELECT 1 FROM public.whatsapp_accounts WHERE organization_id='10000000-0000-4000-8000-000000000002') THEN
+              RAISE EXCEPTION 'Non-member company account was visible';
+            END IF;
             IF visible_secrets <> 0 THEN RAISE EXCEPTION 'Secret table exposed to authenticated'; END IF;
             UPDATE public.whatsapp_conversations SET handling_mode='ai'
               WHERE organization_id='10000000-0000-4000-8000-000000000001';
@@ -120,11 +126,23 @@ jobs:
             IF changed <> 0 THEN RAISE EXCEPTION 'Client unexpectedly updated protected conversation state'; END IF;
           END $$;
           RESET ROLE;
+          SET ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+          DO $$
+          BEGIN
+            IF (SELECT count(*) FROM public.whatsapp_accounts) <> 1 THEN
+              RAISE EXCEPTION 'Second user tenant isolation failed';
+            END IF;
+            IF EXISTS (SELECT 1 FROM public.whatsapp_accounts WHERE organization_id<>'10000000-0000-4000-8000-000000000002') THEN
+              RAISE EXCEPTION 'Second user saw another tenant';
+            END IF;
+          END $$;
+          RESET ROLE;
           DO $$
           BEGIN
             BEGIN
               INSERT INTO public.whatsapp_accounts(organization_id,business_account_id,phone_number_id,api_version)
-                VALUES ('10000000-0000-4000-8000-000000000002','waba-2','phone-1','v26.0');
+                VALUES ('10000000-0000-4000-8000-000000000002','waba-2','phone-1','v27.0');
               RAISE EXCEPTION 'Duplicate phone_number_id was accepted';
             EXCEPTION WHEN unique_violation THEN NULL;
             END;

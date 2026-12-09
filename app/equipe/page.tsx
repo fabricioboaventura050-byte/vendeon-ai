@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "../lib/supabase-browser";
+import { useActiveOrganization } from "@/app/lib/active-organization";
 
 type Role = "owner" | "admin" | "agent" | "analyst";
 type Member = { user_id: string; email: string; role: Role; created_at: string };
@@ -25,8 +26,7 @@ export default function TeamPage() {
   const [password,setPassword]=useState("");
   const [authMode,setAuthMode]=useState<"signup"|"login">("signup");
   const [inviteToken,setInviteToken]=useState("");
-  const [organizationId,setOrganizationId]=useState("");
-  const [role,setRole]=useState<Role|"">("");
+  const { organizationId, role, refreshOrganizations } = useActiveOrganization();
   const [members,setMembers]=useState<Member[]>([]);
   const [invitations,setInvitations]=useState<Invitation[]>([]);
   const [inviteEmail,setInviteEmail]=useState("");
@@ -35,27 +35,34 @@ export default function TeamPage() {
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
   const [message,setMessage]=useState("");
+  const [loadedTeamOrganizationId,setLoadedTeamOrganizationId]=useState("");
+  const generation=useRef(0);
   const [search,setSearch]=useState("");
   const claimed=useRef(false);
 
-  const loadTeam=useCallback(async(id:string)=>{
-    if(!supabase)return;
+  const loadTeam=useCallback(async(id:string,targetOrganizationId=organizationId)=>{
+    const currentGeneration=++generation.current;
+    setMembers([]);setInvitations([]);setInviteLink("");setLoadedTeamOrganizationId("");setLoading(true);
+    if(!supabase){setLoading(false);return;}
+    if(!targetOrganizationId){setLoading(false);return;}
     const {data:membership,error:membershipError}=await supabase.from("organization_members")
-      .select("organization_id,role").eq("user_id",id).limit(1).maybeSingle();
-    if(membershipError||!membership){setMessage("Esta conta ainda não está vinculada a uma empresa.");setLoading(false);return;}
-    setOrganizationId(membership.organization_id);setRole(membership.role as Role);
-    if(!["owner","admin"].includes(membership.role)){setMembers([]);setInvitations([]);setLoading(false);return;}
+      .select("organization_id,role").eq("organization_id",targetOrganizationId).eq("user_id",id).maybeSingle();
+    if(currentGeneration!==generation.current)return;
+    if(membershipError||!membership){setMessage("Sua conta não tem acesso à empresa selecionada.");setLoading(false);return;}
+    if(!["owner","admin"].includes(membership.role)){setMessage("");setLoadedTeamOrganizationId(targetOrganizationId);setLoading(false);return;}
     const [mr,ir]=await Promise.all([
-      supabase.rpc("list_organization_members",{p_organization_id:membership.organization_id}),
+      supabase.rpc("list_organization_members",{p_organization_id:targetOrganizationId}),
       supabase.from("organization_invitations").select("id,email,role,created_at,expires_at,accepted_at,revoked_at")
-        .eq("organization_id",membership.organization_id).order("created_at",{ascending:false}).limit(100)
+        .eq("organization_id",targetOrganizationId).order("created_at",{ascending:false}).limit(100)
     ]);
+    if(currentGeneration!==generation.current)return;
     if(mr.error)setMessage("Não foi possível consultar a equipe.");
     else setMembers((mr.data||[]) as Member[]);
     if(ir.error)setMessage("Não foi possível carregar os convites.");
     else setInvitations((ir.data||[]) as Invitation[]);
+    setLoadedTeamOrganizationId(targetOrganizationId);
     setLoading(false);
-  },[supabase]);
+  },[supabase,organizationId]);
 
   useEffect(()=>{
     const token=new URLSearchParams(window.location.hash.slice(1)).get("invite")||"";
@@ -65,16 +72,22 @@ export default function TeamPage() {
     void Promise.resolve().then(async()=>{
       const {data}=await supabase.auth.getSession();if(!alive)return;
       const current=data.session?.user;
-      if(current){setUserId(current.id);setEmail(current.email||"");await loadTeam(current.id);}
+      if(current){setUserId(current.id);setEmail(current.email||"");}
       else setLoading(false);
     });
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
       if(!alive)return;
-      if(session?.user){setUserId(session.user.id);setEmail(session.user.email||"");void loadTeam(session.user.id);}
-      else{setUserId("");setMembers([]);setInvitations([]);setRole("");}
+      if(session?.user){setUserId(session.user.id);setEmail(session.user.email||"");}
+      else{setUserId("");setMembers([]);setInvitations([]);setLoadedTeamOrganizationId("");}
     });
     return()=>{alive=false;subscription.unsubscribe();};
-  },[supabase,loadTeam]);
+  },[supabase]);
+
+  useEffect(()=>{
+    if(!userId){setMembers([]);setInvitations([]);setLoadedTeamOrganizationId("");setLoading(false);return;}
+    if(!organizationId){setMembers([]);setInvitations([]);setInviteLink("");setLoadedTeamOrganizationId("");setLoading(false);return;}
+    void loadTeam(userId,organizationId);
+  },[userId,organizationId,loadTeam]);
 
   useEffect(()=>{
     if(!supabase||!userId||!inviteToken||claimed.current)return;
@@ -82,9 +95,9 @@ export default function TeamPage() {
     void Promise.resolve().then(async()=>{
       const {error}=await supabase.rpc("accept_organization_invitation",{p_token:inviteToken});
       if(error)setMessage(error.message.includes("mesmo e-mail")?error.message:"Não foi possível aceitar. Confira se o convite está válido.");
-      else{window.history.replaceState(null,"",window.location.pathname);setInviteToken("");setMessage("Convite aceito. Você já faz parte da empresa.");await loadTeam(userId);}
+      else{window.history.replaceState(null,"",window.location.pathname);setInviteToken("");setMessage("Convite aceito. Escolha a empresa no seletor do topo para continuar.");await refreshOrganizations();}
     });
-  },[supabase,userId,inviteToken,loadTeam]);
+  },[supabase,userId,inviteToken,refreshOrganizations]);
 
   async function authenticate(event:React.FormEvent){
     event.preventDefault();if(!supabase)return;setBusy(true);setMessage("");
@@ -94,11 +107,11 @@ export default function TeamPage() {
     setBusy(false);
     if(result.error){setMessage(result.error.message);return;}
     if(authMode==="signup"&&!result.data.session)setMessage("Conta criada. Confirme o e-mail e depois entre para concluir o convite.");
-    else if(result.data.user){setUserId(result.data.user.id);setEmail(result.data.user.email||"");await loadTeam(result.data.user.id);}
+    else if(result.data.user){setUserId(result.data.user.id);setEmail(result.data.user.email||"");}
   }
 
   async function createInvite(event:React.FormEvent){
-    event.preventDefault();if(!supabase||!organizationId||!inviteEmail.trim())return;
+    event.preventDefault();if(!supabase||!organizationId||loadedTeamOrganizationId!==organizationId||!inviteEmail.trim())return;
     setBusy(true);setMessage("");setInviteLink("");
     try{
       const token=makeToken(),tokenHash=await hashToken(token);
@@ -108,7 +121,7 @@ export default function TeamPage() {
       if(error)throw error;
       const link=new URL("/equipe",window.location.origin);link.hash=new URLSearchParams({invite:token}).toString();
       setInviteLink(link.toString());setInviteEmail("");setMessage("Convite criado e válido por 7 dias. Copie o link e compartilhe com a pessoa.");
-      await loadTeam(userId);
+      await loadTeam(userId,organizationId);
     }catch(error){setMessage(error instanceof Error?error.message:"Não foi possível criar o convite.");}
     finally{setBusy(false);}
   }
@@ -117,17 +130,17 @@ export default function TeamPage() {
     catch{setMessage("Selecione e copie o link do convite.");}
   }
   async function changeRole(member:Member,nextRole:string){
-    if(!supabase||!organizationId)return;
+    if(!supabase||!organizationId||loadedTeamOrganizationId!==organizationId)return;
     const {error}=await supabase.rpc("update_organization_member_role",{p_organization_id:organizationId,p_user_id:member.user_id,p_role:nextRole});
     if(error)setMessage(error.message);else{setMessage("Função atualizada.");await loadTeam(userId);}
   }
   async function removeMember(member:Member){
-    if(!supabase||!organizationId||!window.confirm("Remover este funcionário da empresa?"))return;
+    if(!supabase||!organizationId||loadedTeamOrganizationId!==organizationId||!window.confirm("Remover este funcionário da empresa?"))return;
     const {error}=await supabase.rpc("remove_organization_member",{p_organization_id:organizationId,p_user_id:member.user_id});
     if(error)setMessage(error.message);else{setMessage("Funcionário removido.");await loadTeam(userId);}
   }
   async function revokeInvite(invitation:Invitation){
-    if(!supabase)return;
+    if(!supabase||!organizationId||loadedTeamOrganizationId!==organizationId)return;
     const {error}=await supabase.rpc("revoke_organization_invitation",{p_invitation_id:invitation.id});
     if(error)setMessage(error.message);else{setMessage("Convite revogado.");await loadTeam(userId);}
   }
@@ -144,7 +157,7 @@ export default function TeamPage() {
   </section></main>;
 
   return <main className="standard-page" style={{maxWidth:1100,margin:"0 auto",padding:"28px 20px"}}>
-    <div className="page-heading"><div><div className="eyebrow">EQUIPE DA EMPRESA</div><h1>Funcionários e permissões</h1><p>Gerencie os membros e convites da empresa conectada.</p></div><Link className="outline-btn" href="/">Voltar ao painel</Link></div>
+    <div className="page-heading"><div><div className="eyebrow">EQUIPE DA EMPRESA</div><h1>Funcionários e permissões</h1><p>Gerencie os membros e convites da empresa ativa.</p></div><Link className="outline-btn" href="/">Voltar ao painel</Link></div>
     {message&&<p className="info-box" role="status">{message}</p>}
     {!userId?<section className="surface-card"><h2>Entre para continuar</h2><p>Faça login no painel principal para gerenciar sua equipe.</p><Link className="connect-btn" href="/">Entrar</Link></section>:
     loading?<section className="surface-card">Carregando equipe…</section>:

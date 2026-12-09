@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import Link from "next/link";
+import { useActiveOrganization } from "@/app/lib/active-organization";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -11,8 +12,8 @@ const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabase
 
 export default function EmpresaPage() {
   const [nome, setNome] = useState("");
-  const [organizationId, setOrganizationId] = useState("");
-  const [role, setRole] = useState("");
+  const { organizationId, role } = useActiveOrganization();
+  const [loadedOrganizationId,setLoadedOrganizationId]=useState("");
   const [carregando, setCarregando] = useState(false);
   const [mensagem, setMensagem] = useState("");
   const [autenticado, setAutenticado] = useState(false);
@@ -22,27 +23,29 @@ export default function EmpresaPage() {
     let mounted = true;
     async function carregarEmpresa() {
       if (!supabase) { setMensagem("Supabase não configurado."); setVerificando(false); return; }
+      setNome("");
+      setLoadedOrganizationId("");
+      setVerificando(true);
       const { data: userData } = await supabase.auth.getUser();
-      const user = userData.user;
       if (!mounted) return;
+      const user = userData.user;
       setAutenticado(!!user);
       if (!user) { setVerificando(false); return; }
-      const { data: membership } = await supabase.from("organization_members")
-        .select("organization_id, role").eq("user_id", user.id).limit(1).maybeSingle();
-      if (!mounted) return;
-      if (!membership) { setMensagem("Não há uma empresa vinculada a esta conta."); setVerificando(false); return; }
-      setOrganizationId(membership.organization_id);
-      setRole(membership.role);
+      if (!organizationId) {
+        setMensagem("Selecione a empresa ativa no topo para consultar ou alterar os dados.");
+        setVerificando(false);
+        return;
+      }
       const { data: organization, error } = await supabase.from("organizations")
-        .select("name").eq("id", membership.organization_id).maybeSingle();
+        .select("name").eq("id", organizationId).maybeSingle();
       if (!mounted) return;
-      if (error || !organization) setMensagem("Não foi possível carregar os dados da empresa.");
-      else setNome(organization.name);
+      if (error || !organization) setMensagem("Não foi possível carregar os dados da empresa selecionada.");
+      else { setNome(organization.name); setLoadedOrganizationId(organizationId); setMensagem(""); }
       setVerificando(false);
     }
     void carregarEmpresa();
     return () => { mounted = false; };
-  }, []);
+  }, [organizationId]);
 
   async function salvarEmpresa(e: React.FormEvent) {
     e.preventDefault();
@@ -58,7 +61,6 @@ export default function EmpresaPage() {
       .eq("id", organizationId);
     setCarregando(false);
     if (error) { setMensagem("Não foi possível salvar o nome da empresa. Confira suas permissões."); return; }
-    await supabase.auth.updateUser({ data: { company_name: nome.trim() } });
     setMensagem("Nome da empresa atualizado.");
   }
 
@@ -87,13 +89,15 @@ export default function EmpresaPage() {
         <h2>Dados da empresa</h2>
         <p><Link href="/empresa/whatsapp">Conectar WhatsApp Business pela Meta →</Link></p>
 
-        {verificando ? (
-          <p>Verificando sua conta...</p>
+        {verificando || (organizationId && loadedOrganizationId !== organizationId) ? (
+          <p role="status">Carregando dados da empresa ativa...</p>
         ) : !autenticado ? (
           <>
             <p>Entre na sua conta para continuar.</p>
             <Link href="/">Fazer login</Link>
           </>
+        ) : !organizationId ? (
+          <p role="status">Selecione a empresa ativa no seletor do topo. Nenhum dado será carregado até a seleção.</p>
         ) : (
           <form onSubmit={salvarEmpresa}>
             <label htmlFor="nomeEmpresa">

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "../lib/supabase-browser";
+import { useActiveOrganization } from "@/app/lib/active-organization";
 
 type Lead={stage:string;value:number|string;created_at:string};
 type Message={direction:string;created_at:string};
@@ -10,6 +11,8 @@ type Metrics={leads:Lead[];messages:Message[];customerCount:number;activeProduct
 
 export default function ReportsPage(){
   const supabase=getSupabaseBrowserClient();
+  const { organizationId } = useActiveOrganization();
+  const [metricsOrganizationId,setMetricsOrganizationId]=useState("");
   const [days,setDays]=useState<7|30>(7);
   const [metrics,setMetrics]=useState<Metrics>({leads:[],messages:[],customerCount:0,activeProducts:0});
   const [now,setNow]=useState(0);
@@ -18,28 +21,35 @@ export default function ReportsPage(){
   useEffect(()=>{
     if(!supabase){void Promise.resolve().then(()=>setLoading(false));return;}
     let live=true;
+    setMetrics({leads:[],messages:[],customerCount:0,activeProducts:0});
+    setMetricsOrganizationId("");
+    setLoading(true);
     void Promise.resolve().then(async()=>{
       const {data:{user}}=await supabase.auth.getUser();
       if(!user){if(live){setMessage("Entre no painel para consultar os relatórios.");setLoading(false);}return;}
-      const {data:membership,error:membershipError}=await supabase.from("organization_members")
-        .select("organization_id").eq("user_id",user.id).limit(1).maybeSingle();
-      if(membershipError||!membership){if(live){setMessage("Não foi possível identificar a empresa ativa.");setLoading(false);}return;}
+      if(!organizationId){if(live){setMessage("Selecione a empresa ativa no topo para consultar os relatórios.");setLoading(false);}return;}
       const since=new Date(Date.now()-30*24*60*60*1000).toISOString();
       const [leads,messages,customers,products]=await Promise.all([
-        supabase.from("leads").select("stage,value,created_at").gte("created_at",since).order("created_at",{ascending:false}).limit(5000),
-        supabase.from("whatsapp_messages").select("direction,created_at").gte("created_at",since).order("created_at",{ascending:false}).limit(5000),
-        supabase.from("customers").select("id",{count:"exact",head:true}),
-        supabase.from("products").select("id",{count:"exact",head:true}).eq("active",true)
+        supabase.from("leads").select("stage,value,created_at").eq("organization_id",organizationId).gte("created_at",since).order("created_at",{ascending:false}).limit(5000),
+        supabase.from("whatsapp_messages").select("direction,created_at").eq("organization_id",organizationId).gte("created_at",since).order("created_at",{ascending:false}).limit(5000),
+        supabase.from("customers").select("id",{count:"exact",head:true}).eq("organization_id",organizationId),
+        supabase.from("products").select("id",{count:"exact",head:true}).eq("organization_id",organizationId).eq("active",true)
       ]);
       if(!live)return;
       const error=leads.error||messages.error||customers.error||products.error;
-      if(error)setMessage("Não foi possível carregar todos os indicadores. Atualize ou confira suas permissões.");
-      else setMetrics({leads:(leads.data||[]) as Lead[],messages:(messages.data||[]) as Message[],customerCount:customers.count||0,activeProducts:products.count||0});
+      if(error){setMessage("Não foi possível carregar os indicadores da empresa ativa.");setMetricsOrganizationId(organizationId);}
+      else {
+        setMetrics({leads:(leads.data||[]) as Lead[],messages:(messages.data||[]) as Message[],customerCount:customers.count||0,activeProducts:products.count||0});
+        setMetricsOrganizationId(organizationId);
+        setMessage("");
+      }
       setNow(Date.now());
       setLoading(false);
     });
     return()=>{live=false;};
-  },[supabase]);
+  },[supabase,organizationId]);
+  if (!organizationId) return <main className="standard-page"><h1>Selecione a empresa ativa</h1><p>Use o seletor do topo para consultar os relatórios autorizados.</p></main>;
+  if (metricsOrganizationId !== organizationId) return <main className="standard-page" role="status"><h1>Carregando empresa ativa…</h1><p>Os indicadores da empresa anterior estão ocultos durante a troca.</p></main>;
   const cutoff=now-days*24*60*60*1000;
   const leads=metrics.leads.filter(item=>new Date(item.created_at).getTime()>=cutoff);
   const messages=metrics.messages.filter(item=>new Date(item.created_at).getTime()>=cutoff);

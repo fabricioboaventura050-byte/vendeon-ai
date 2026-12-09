@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { ActiveOrganizationProvider } from "./lib/active-organization";
 
 export const metadata: Metadata = {
   title: "Vendeon AI — Plataforma de vendas",
@@ -13,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
-      <body>{children}</body>
+      <body><ActiveOrganizationProvider>{children}</ActiveOrganizationProvider></body>
     </html>
   );
 }

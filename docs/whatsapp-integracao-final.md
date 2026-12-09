@@ -41,7 +41,28 @@ Ao salvar variáveis, Vercel pede um novo Preview deploy. Confira que o Deployme
 6. No app Meta em Development, adicione apenas usuários de teste conhecidos em App Roles. O destinatário deve estar incluído/aceito na lista de números de teste do WhatsApp Manager. A VENDEON não manda mensagem durante esta etapa.
 7. Em Vercel, crie as variáveis de Preview da tabela. Nunca altere valores de Production. Depois gere um Preview novo.
 
-A Meta exige que o negócio complete as verificações, permissões de acesso avançado/App Review, domínio, configuração de login e assinatura de webhooks aplicáveis antes de onboardar clientes reais. A disponibilidade do botão de signup não significa aprovação do app.
+A Meta exige que a empresa complete as verificações, permissões de acesso avançado/App Review, domínio, configuração de login e assinatura dos webhooks aplicáveis antes de onboardar clientes reais. Tech Provider verification e App Review são etapas separadas; a concessão de uma não substitui a outra. A disponibilidade do botão de signup não significa aprovação do app.
+
+## Número existente: sem compra de outra linha
+
+A homologação foi preparada para conectar um número empresarial que a empresa já controla; a plataforma não exige comprar um número novo. A documentação Meta descreve o uso do mesmo número no WhatsApp Business App e na plataforma por coexistência, quando a conta/número e a configuração do Embedded Signup forem elegíveis. A Meta determina a elegibilidade e as opções exibidas no fluxo. Se coexistência não estiver disponível para esse número, a Meta poderá exigir migração/transferência e verificação; não desconecte o app nem inicie migração fora do fluxo oficial.
+
+Referências oficiais: [WhatsApp Business Platform e coexistência](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview), [Tech Providers](https://developers.facebook.com/docs/development/release/tech-providers/), [permissões de messaging e management para provedores](https://developers.facebook.com/docs/whatsapp/solution-providers/app-review/sample-submission), [telefones WABA no Graph API v27.0](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/phone_numbers/).
+
+## Checklist final de configuração Meta
+
+1. Verificar a empresa e habilitar o programa Tech Provider para permitir onboarding de outras empresas. A verificação de acesso é separada do App Review.
+2. Solicitar Advanced Access/App Review para `whatsapp_business_messaging` e `whatsapp_business_management`, incluindo a gravação demonstrativa e a explicação de uso exigidas pela Meta.
+3. Vincular o app ao Business Manager verificado e concluir os requisitos do app e o domínio HTTPS do Preview.
+4. Criar a configuração Facebook Login for Business para WhatsApp Embedded Signup, informar `NEXT_PUBLIC_META_CONFIG_ID`, domínios/redirects válidos e somente os escopos WhatsApp aprovados.
+5. Cadastrar o webhook HTTPS do Preview; usar o mesmo `WHATSAPP_VERIFY_TOKEN` na Meta e na Vercel; assinar `messages` e `account_update`.
+6. Cadastrar as variáveis da tabela exclusivamente em Preview, completar OAuth/Embedded Signup e selecionar o número existente aceito pela Meta. O PIN de registro, código OAuth e tokens não são persistidos em texto claro.
+
+A coexistência pode evitar a compra de outra linha quando a Meta a oferece para aquela conta; sua disponibilidade não é garantida pela VENDEON.
+
+## Seleção ativa e isolamento multiempresa
+
+O seletor global lista apenas associações atuais do usuário. Se houver várias empresas e nenhuma seleção válida estiver salva, a interface exige escolha e nunca seleciona a primeira associação. A preferência local não concede autorização: cada endpoint valida novamente o usuário contra o `organization_id` solicitado. Ao trocar de empresa, a interface limpa ou oculta números, PINs, convites, conversas e dados CRM anteriores até o carregamento dos dados da empresa selecionada. O endpoint legado da caixa de entrada também exige empresa explícita e filtra o histórico por ela.
 
 ## Backup restaurável antes de futura migração
 
@@ -56,6 +77,10 @@ Procedimento seguro antes de qualquer aplicação futura:
 
 A documentação Supabase informa que o plano Free não tem backups automáticos; recomenda `supabase db dump` com CLI. No Free, não é possível provar um backup restaurável somente pela tela Android sem ambiente CLI ou projeto de restauração separado. Não contrate plano/add-on para isso; a migração fica preparada até uma cópia restaurável ser verificada.
 
+## Seleção ativa e isolamento multiempresa
+
+O seletor global de empresa ativa lista somente associações atuais do usuário. Se ele tiver várias empresas e nenhuma seleção válida salva, a interface exige escolha; ela nunca seleciona a primeira associação. A preferência local não concede autorização: cada endpoint volta a validar o usuário contra o organization_id solicitado. Ao trocar de empresa, os componentes limpam números, PINs, convites, conversas e dados CRM anteriores e ocultam a tela até os dados da nova empresa carregar. O endpoint legado da caixa de entrada também exige empresa explícita e filtra o histórico pela mesma.
+
 ## Compatibilidade entre Works
 
 Comparação read-only das branches e SHAs consultados em 09/12/2026; nenhuma outra branch foi alterada:
@@ -64,7 +89,7 @@ Comparação read-only das branches e SHAs consultados em 09/12/2026; nenhuma ou
 |---|---|---|
 | Financeiro `feature/asaas-financeiro-sandbox` | API Asaas, migrações de billing | `.env.example`, `package.json`, workflow WhatsApp e a base do webhook antigo `app/api/whatsapp/route.ts`. A migração de WhatsApp é outro arquivo, mas depende de `organizations`, `organization_members` e tabela antiga `whatsapp_messages`. |
 | Operacional `feature/plataforma-operacional-testes` | membros, convites, atribuição e relatórios | Mesmos arquivos compartilhados do financeiro; validar papéis `owner/admin/agent/analyst`, associação de funcionário e página da empresa usada pela caixa de entrada. |
-| ADMIN `feature/vendeon-admin` | `app/admin`, `app/api/admin`, migração sob `app/admin/migrations` | `.env.example`, `package.json`, workflow e base compartilhada. A migração Admin tem caminho diferente e não colide por nome; métricas devem contar mensagens sem consultar `whatsapp_secrets`. |
+| ADMIN `feature/vendeon-admin` | `app/admin`, `app/api/admin`, migração em `migrations/20261209_test_vendeon_admin.sql` | `.env.example`, `package.json`, workflow e base compartilhada. A migração Admin também está no diretório raiz; não há conflito de caminho/arquivo. Métricas devem contar mensagens sem consultar `whatsapp_secrets`. |
 | INTELLIGENCE `feature/vendeon-intelligence` | `app/api/intelligence`, `lib/intelligence`, migração própria | `.env.example`, `package.json`, workflow e base compartilhada. A estrutura de conversas prevê os agentes, mas este branch bloqueia execução IA; qualquer integração futura deve respeitar esse flag e o modo humano da conversa. |
 
 A ordem recomendada para consolidação é: alinhar dependências/manifests e migrações base; financeiro e operacional; ADMIN e INTELLIGENCE; migrar WhatsApp em seguida porque ele depende de fundação multiempresa e papéis; rodar suíte unificada e testes RLS; Preview; homologar Meta; só então solicitar autorização separada para banco compartilhado. Reverter significa desligar os flags no Preview e não aplicar a migração; se migrada no futuro, rollback deve ser revisado para preservar mensagens e tokens e não deve ser um DROP automático.
