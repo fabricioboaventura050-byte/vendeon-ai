@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Collects migrations from read-only worktree checkouts. Duplicate filenames must have identical content.
+integration_root="${1:?integration checkout required}"
+shift
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/files"
+for root in "$integration_root" "$@"; do
+  [[ -d "$root/migrations" ]] || continue
+  while IFS= read -r -d '' file; do
+    name="$(basename "$file")"
+    digest="$(sha256sum "$file" | cut -d ' ' -f1)"
+    if [[ -f "$tmp/files/$name" ]]; then
+      prior="$(sha256sum "$tmp/files/$name" | cut -d ' ' -f1)"
+      if [[ "$prior" != "$digest" ]]; then
+        printf 'MIGRATION_CONFLICT: %s differs between work branches\n' "$name" >&2
+        exit 20
+      fi
+    else
+      cp "$file" "$tmp/files/$name"
+    fi
+  done < <(find "$root/migrations" -maxdepth 1 -type f -name '*.sql' -print0 | sort -z)
+done
+required=(
+  20261204_test_commercial_features.sql
+  20261205_test_asaas_billing.sql
+  20261205_test_security_hardening.sql
+  20261209_01_asaas_financial_read_restriction.sql
+  20261209_02_test_vendeon_intelligence.sql
+  20261209_test_vendeon_admin.sql
+  20261209_whatsapp_cloud_api.sql
+)
+for name in "${required[@]}"; do
+  if [[ ! -f "$tmp/files/$name" ]]; then
+    printf 'MISSING_REQUIRED_MIGRATION: %s\n' "$name" >&2
+    exit 21
+  fi
+done
+find "$tmp/files" -maxdepth 1 -type f -name '*.sql' -print | sort
