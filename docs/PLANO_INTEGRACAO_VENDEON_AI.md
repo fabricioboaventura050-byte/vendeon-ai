@@ -31,12 +31,11 @@ O CSS comercial foi escopado em .comercial-site, inclusive variáveis e seletore
 
 As branches comercial e financeira alteram package.json e package-lock.json. Combinar os scripts sem sobrescrever a suíte de outro Work:
 
-- lint: lint do repositório integrado.
-- test:commercial: contrato estático das 14 rotas comerciais.
-- test:asaas: suíte contratual do financeiro.
-- test:admin: suíte do Work 3 quando existir.
-- test: executar todas as suítes de módulos.
-- build: next build depois das validações relevantes.
+- Manter `test:commercial`, `test:asaas` e `test:admin` como contratos independentes.
+- Definir `test` como sequência dos três contratos; manter `test:e2e` separado porque depende do Chromium e do servidor de produção local.
+- Definir `build` como `npm run test && next build`; no CI, executar depois `npm run test:e2e`.
+- Preservar os scripts comuns `dev`, `start` e `lint`; combinar dependências de navegador e módulos, depois gerar um único `package-lock.json` revisável.
+- No estado atual, comercial usa Next 16.4.5/React 19.3.1/ESLint 10.16.0, Asaas inclui `test:asaas`, e Work 3 acrescenta `test:admin`. Não escolher um `package.json` de branch inteira.
 
 A branch comercial usa ESLint 10.16.0 com eslint-config-next 16.4.5 e Next 16.4.5. A suíte e o lint passam no GitHub Actions. ESLint 9 está em fim de vida. Porém eslint-plugin-import, eslint-plugin-react e eslint-plugin-jsx-a11y ainda declaram faixas de peer dependency que terminam na versão 9, gerando avisos npm com ESLint 10. As versões instaladas executaram o lint com sucesso. Não mascarar os avisos com legacy-peer-deps; reavaliar quando os plugins publicarem suporte formal e então alinhar o lockfile.
 
@@ -57,7 +56,7 @@ Antes de integrar, usar Node 22+, npm ci, npm audit, lint, TypeScript, contratos
 - app/comercial/site.css está escopado. Preservar app/layout.tsx e app/globals.css da plataforma.
 - package.json e package-lock.json são os conflitos conhecidos entre área comercial e financeira. Mesclar os scripts em vez de escolher uma branch inteira.
 - O site comercial não tem migrações. Migrações financeiras/Admin pertencem aos Works 1 e 3; não executar nesta fase.
-- A comparação atual com feature/integracao-final-vendeon-ai registra 30 commits exclusivos comerciais e 16 commits exclusivos na base desde o ancestral comum. O GitHub marca o PR #1 como aberto, draft e mergeable. Isso não substitui validação em branch integrada.
+- A comparação atual com feature/integracao-final-vendeon-ai registra 44 commits à frente no site e 16 à frente na base, desde o ancestral comum 9832855. O PR #1 está aberto como draft e o GitHub informa mergeable=true. A divergência ainda requer uma branch de integração de teste e validação completa; não é autorização para merge.
 - O projeto Vercel protege os Previews com SSO. Não criar bypass ou link temporário público para completar inspeção visual.
 
 ## Sequência de homologação
@@ -75,14 +74,19 @@ Antes de integrar, usar Node 22+, npm ci, npm audit, lint, TypeScript, contratos
 
 ## Cache do npm na Vercel
 
-Logs anteriores mostravam npm warn Unknown env config "cache-dir". Scripts curtos em scripts/vercel-install.sh e scripts/vercel-build.sh normalizam a variável para cache e removem a variante desconhecida antes de executar npm. O Preview mais recente concluiu READY sem registrar o aviso cache-dir. O primeiro protótipo foi recusado pelo limite de 256 caracteres de vercel.json; foi substituído por scripts no repositório. vercel.json define comandos de instalação/build para deployments desta branch e precisa ser revisto na consolidação, pois altera o processo de build a partir do repositório.
+O aviso observado era `npm warn Unknown env config \"cache-dir\"`. A branch mantém apenas `scripts/vercel-install.sh`, chamado por `vercel.json` como comando de instalação. Ele normaliza o alias de cache para `npm_config_cache`, remove o alias desconhecido e executa `npm ci --no-audit --no-fund`. O wrapper customizado de build foi removido; Next.js usa o build padrão. Os logs do Preview READY em `a06ed16` não registram o aviso `cache-dir`. Na consolidação, revisar `vercel.json` e o install command antes de reutilizá-los no ambiente integrado.
 
 ## Estado de validação e limitações
 
-- CI do PR #1 no commit comercial fab9072: instalação, audit de alta gravidade, lint, teste comercial e build passaram. O Preview ficou READY e pré-renderizou 23 páginas, incluindo as 14 comerciais.
-- scripts/test-commercial-routes.mjs verifica as 14 rotas, H1, metadata, destinos de links, estrutura do menu acessível, breakpoints, foco, redução de movimento, preços de referência e estados inativos do formulário/IA.
-- A branch financeira foi revisada anteriormente: preços coincidem com os planos e o contrato Asaas passou 6/6; o workflow financeiro concluiu lint, audit, TypeScript e build. Nenhuma branch financeira foi alterada nesta revisão.
-- Acesso visual interativo permanece bloqueado pela tela de autenticação Vercel desta sessão. Não tentamos login nem criamos link temporário de acesso. As verificações disponíveis são estáticas e CI; faltam capturas/avaliação visual manual, leitor de tela e métricas Core Web Vitals.
-- Termos e política são minutas pendentes de revisão jurídica. Preços são propostas; waitlist não coleta dados; recursos não homologados são apresentados como planejados ou indisponíveis.
+- CI do PR #1 no commit comercial `a06ed16f9afb993c17c4ad39258416129a5eb06f`: `npm ci`, audit (`0 vulnerabilities`), lint, contratos comerciais e build passaram.
+- A suíte Playwright/Axe passou 30/30: 14 rotas em Chromium desktop (1440×900) e em perfil móvel Pixel 7 (390×844), mais teste de link para pular conteúdo e navegação/menu nos dois tamanhos. Todos os checks Axe configurados passaram; não houve overflow horizontal. Orçamento de smoke local: DOMContentLoaded < 5 s e HTML < 400 KB. Isso não equivale a Core Web Vitals reais.
+- O workflow salvou capturas e relatório Playwright como artifact no GitHub Actions: https://github.com/fabricioboaventura050-byte/vendeon-ai/actions/runs/48201842381.
+- O teste estático também verifica as 14 rotas, H1/metadados, links internos, navegação, breakpoints, foco, movimento reduzido, preços indicativos e estado inativo do formulário e da IA.
+- Revisão de conteúdo: planos continuam provisórios e sem checkout; VICK AI/ALFA AI/NEXUS AI não executam; WhatsApp, convites, relatórios e pagamentos não validados aparecem como planejados, em preparação ou indisponíveis; pré-lançamento não coleta dados; termos e privacidade são minutas.
+- Os valores comerciais START/Inicial R$ 59,90, PRO/Profissional R$ 129,90 e BUSINESS/Empresarial R$ 249,90 coincidem com a documentação da branch financeira. A branch comercial não altera dados ou migrações.
+- ESLint 10.16.0 e lint passam, mas `npm ci` ainda registra avisos ERESOLVE: eslint-plugin-import, eslint-plugin-jsx-a11y e eslint-plugin-react declaram peers até ESLint 9. Não ocultar com `legacy-peer-deps`; revisar novamente quando upstream atualizar essas faixas. Auditoria de dependências reportou zero vulnerabilidades.
+- Vercel Preview `https://vendeon-1gd42waah-vendeon-ai.vercel.app` está READY no mesmo commit. Proteção SSO impede acesso público; não foi tentado login nem criado bypass. O usuário pode abrir direto se já tiver acesso Vercel.
+- A suíte automatizada não substitui leitura manual por leitor de tela, avaliação visual humana em dispositivos reais ou medição de Core Web Vitals. Capturas estão no artifact de CI.
+- O PR #1 permanece aberto como draft, sem merge. A base e o site ainda divergem (44/16 commits); a compatibilidade dos caminhos está mapeada, mas a homologação pós-consolidação ainda falta.
 
 Nenhum merge, mudança de produção ou banco, migração, contratação, cobrança real, mensagem ou ativação de IA ocorreu.
