@@ -4,9 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run test:asaas && next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:asaas": "node --test tests/asaas-sandbox-contract.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
