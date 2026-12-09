@@ -10,6 +10,7 @@ const ownerA = "10000000-0000-4000-8000-000000000001";
 const ownerB = "10000000-0000-4000-8000-000000000002";
 const analystA = "10000000-0000-4000-8000-000000000003";
 const agentA = "30000000-0000-4000-8000-000000000001";
+const reservationKeys = ["40000000-0000-4000-8000-000000000001", "40000000-0000-4000-8000-000000000002", "40000000-0000-4000-8000-000000000003"];
 
 async function createTestDatabase() {
   const db = new PGlite();
@@ -55,6 +56,9 @@ test("PostgreSQL migration is idempotent and enforces tenant RLS, permissions, d
   try {
     await db.exec(migration);
     await db.exec(migration);
+    const protectedTable = await db.query("select relrowsecurity from pg_class where oid='public.intelligence_provider_reservations'::regclass");
+    assert.equal(protectedTable.rows[0].relrowsecurity, true, "provider reservation ledger has RLS enabled");
+    await assert.rejects(as(db, ownerA, () => db.query("select * from intelligence_provider_reservations")), /permission denied/i);
     const policies = await db.query("select tablename from pg_policies where schemaname='public' and tablename like 'intelligence_%' group by tablename");
     assert.equal(policies.rows.length, 5, "each intelligence table has RLS policies after replay");
     await as(db, ownerA, () => db.query("insert into intelligence_agents(id,organization_id,slug,name) values ($1,$2,'test','Agent A')", [agentA, orgA]));
@@ -82,5 +86,95 @@ test("PostgreSQL migration is idempotent and enforces tenant RLS, permissions, d
     await assert.rejects(as(db, ownerA, () => db.query("select * from record_intelligence_simulation($1,$2,$3,0,1)", [orgA, agentA, ownerA])), /Invalid token estimate/i);
     const result = await db.query("select (select count(*)::int from intelligence_agents where organization_id=$1) agents, (select count(*)::int from intelligence_usage_events where organization_id=$1 and blocked) blocked", [orgA]);
     assert.deepEqual(result.rows[0], { agents: 1, blocked: 1 });
+  } finally { await db.close(); }
+});
+
+test("provider quota RPC serializes concurrent reservations, is idempotent, finalizes once and reconciles uncertain usage", async () => {
+  const db = await createTestDatabase();
+  try {
+    await db.exec(migration);
+    await db.exec(migration);
+    await as(db, ownerA, () => db.query("insert into intelligence_agents(id,organization_id,slug,name) values ($1,$2,'live-test','Provider Test Agent')", [agentA, orgA]));
+    await db.query("update public.intelligence_agents set execution_enabled=true where organization_id=$1 and id=$2", [orgA, agentA]);
+    await as(db, ownerA, () => db.query("insert into intelligence_usage_limits(organization_id,plan_code,monthly_token_limit) values ($1,'custom',20)", [orgA]));
+
+    const concurrent = await as(db, ownerA, () => Promise.all(reservationKeys.map((key) => db.query(
+      "select * from reserve_intelligence_provider_usage($1,$2,$3,$4,'mock-model',4,4)", [orgA, agentA, ownerA, key],
+    ))));
+    const rows = concurrent.map((result) => result.rows[0]);
+    assert.equal(rows.filter((row) => row.allowed).length, 2, "the 20-token org limit admits exactly two concurrent 8-token reservations");
+    assert.equal(rows.filter((row) => row.reason === "quota_exceeded").length, 1);
+    const accepted = rows.filter((row) => row.allowed);
+    const first = accepted[0];
+    const firstKey = reservationKeys[rows.indexOf(first)];
+    const replay = await as(db, ownerA, () => db.query(
+      "select * from reserve_intelligence_provider_usage($1,$2,$3,$4,'mock-model',4,4)", [orgA, agentA, ownerA, firstKey],
+    ));
+    assert.equal(replay.rows[0].allowed, false);
+    assert.equal(replay.rows[0].replayed, true);
+    assert.equal(replay.rows[0].reservation_id, first.reservation_id);
+
+    const completed = await as(db, ownerA, () => db.query(
+      "select * from finalize_intelligence_provider_usage($1,$2,$3,'completed',3,2)", [orgA, first.reservation_id, ownerA],
+    ));
+    assert.equal(completed.rows[0].status, "completed");
+    assert.equal(completed.rows[0].reconciliation_required, false);
+    const completedReplay = await as(db, ownerA, () => db.query(
+      "select * from finalize_intelligence_provider_usage($1,$2,$3,'completed',3,2)", [orgA, first.reservation_id, ownerA],
+    ));
+    assert.equal(completedReplay.rows[0].replayed, true);
+    assert.equal((await db.query("select count(*)::int n from intelligence_usage_events where provider_reservation_id=$1", [first.reservation_id])).rows[0].n, 1);
+
+    const second = accepted[1];
+    const timeout = await as(db, ownerA, () => db.query(
+      "select * from finalize_intelligence_provider_usage($1,$2,$3,'timeout',null,null)", [orgA, second.reservation_id, ownerA],
+    ));
+    assert.equal(timeout.rows[0].reconciliation_required, true);
+    assert.equal(timeout.rows[0].input_tokens + timeout.rows[0].output_tokens, 8, "unknown usage is provisionally charged at the reservation maximum");
+    await assert.rejects(as(db, ownerB, () => db.query(
+      "select * from reconcile_intelligence_provider_usage($1,$2,$3,2,1)", [orgA, second.reservation_id, ownerB],
+    )), /Unauthorized|Forbidden/i);
+    const reconciled = await as(db, ownerA, () => db.query(
+      "select * from reconcile_intelligence_provider_usage($1,$2,$3,2,1)", [orgA, second.reservation_id, ownerA],
+    ));
+    assert.equal(reconciled.rows[0].status, "reconciled");
+    assert.equal(reconciled.rows[0].replayed, false);
+    const reconciliationReplay = await as(db, ownerA, () => db.query(
+      "select * from reconcile_intelligence_provider_usage($1,$2,$3,2,1)", [orgA, second.reservation_id, ownerA],
+    ));
+    assert.equal(reconciliationReplay.rows[0].replayed, true);
+    await assert.rejects(as(db, ownerA, () => db.query(
+      "select * from reconcile_intelligence_provider_usage($1,$2,$3,9,9)", [orgA, second.reservation_id, ownerA],
+    )), /Reconciliation already finalized/i);
+    assert.equal((await db.query("select count(*)::int n from intelligence_audit_events where organization_id=$1 and action='usage.provider_reconciled'", [orgA])).rows[0].n, 1);
+
+    const orphan = await as(db, ownerA, () => db.query(
+      "select * from reserve_intelligence_provider_usage($1,$2,$3,$4,'mock-model',2,2)", [orgA, agentA, ownerA, "40000000-0000-4000-8000-000000000004"],
+    ));
+    await assert.rejects(as(db, ownerA, () => db.query(
+      "select * from reconcile_intelligence_provider_usage($1,$2,$3,1,1)", [orgA, orphan.rows[0].reservation_id, ownerA],
+    )), /not eligible for reconciliation/i);
+    await db.query("update intelligence_provider_reservations set created_at=now()-interval '16 minutes' where id=$1", [orphan.rows[0].reservation_id]);
+    await db.exec(`
+      create function public.reject_provider_reconcile_audit() returns trigger language plpgsql as $$
+      begin if new.action='usage.provider_reconciled' then raise exception 'simulated audit failure'; end if; return new; end $$;
+      create trigger reject_provider_reconcile_audit before insert on public.intelligence_audit_events
+      for each row execute function public.reject_provider_reconcile_audit();
+    `);
+    await assert.rejects(as(db, ownerA, () => db.query(
+      "select * from reconcile_intelligence_provider_usage($1,$2,$3,1,1)", [orgA, orphan.rows[0].reservation_id, ownerA],
+    )), /simulated audit failure/i);
+    const afterAuditFailure = await db.query("select status,reconciliation_required from intelligence_provider_reservations where id=$1", [orphan.rows[0].reservation_id]);
+    assert.deepEqual(afterAuditFailure.rows[0], { status: "reserved", reconciliation_required: false }, "failed audit rolls back reconciliation and keeps the reservation blocking quota");
+    await db.exec("drop trigger reject_provider_reconcile_audit on public.intelligence_audit_events; drop function public.reject_provider_reconcile_audit();");
+    const orphanReconciled = await as(db, ownerA, () => db.query(
+      "select * from reconcile_intelligence_provider_usage($1,$2,$3,1,1)", [orgA, orphan.rows[0].reservation_id, ownerA],
+    ));
+    assert.equal(orphanReconciled.rows[0].status, "reconciled");
+    const totals = await db.query("select sum(input_tokens)::int input, sum(output_tokens)::int output from intelligence_usage_events where organization_id=$1 and mode='provider'", [orgA]);
+    assert.deepEqual(totals.rows[0], { input: 6, output: 4 });
+    await assert.rejects(as(db, ownerA, () => db.query(
+      "select * from reserve_intelligence_provider_usage($1,$2,$3,$4,'mock-model',1,1)", [orgB, agentA, ownerA, "40000000-0000-4000-8000-000000000004"],
+    )), /Forbidden|Agent execution/i);
   } finally { await db.close(); }
 });
