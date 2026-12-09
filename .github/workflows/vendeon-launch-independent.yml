@@ -96,7 +96,7 @@ jobs:
           node --test work5/tests/intelligence-core.test.mjs work5/tests/intelligence-postgres.test.mjs
 
   unified-build-and-browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
