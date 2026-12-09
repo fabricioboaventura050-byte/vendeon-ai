@@ -18,13 +18,13 @@ const sections = [
 const datasets: Record<string, string> = {
   companies: "organizations", subscriptions: "subscriptions", revenue: "billing_payments", expenses: "admin_expenses",
   plans: "admin_plans", ai: "intelligence_usage_events", whatsapp: "whatsapp_accounts", affiliates: "admin_affiliates",
-  support: "admin_support_tickets", notifications: "admin_notifications", admins: "admin_users", audit: "admin_audit_logs", settings: "admin_platform_settings",
+  support: "admin_support_tickets", notifications: "admin_notifications", externalNotifications: "admin_notification_outbox", admins: "admin_users", audit: "admin_audit_logs", settings: "admin_platform_settings",
 };
 const columns: Record<string, string[]> = {
   companies: ["name", "admin_status", "created_at"], subscriptions: ["organization_id", "plan", "amount", "status", "billing_mode", "created_at"],
   revenue: ["organization_id", "amount", "status", "paid_at", "created_at"], expenses: ["description", "category", "amount", "expense_date"],
   plans: ["name", "monthly_price", "active", "description"], ai: ["organization_id", "mode", "provider", "model", "input_tokens", "output_tokens", "estimated_cost_usd", "blocked", "created_at"],
-  whatsapp: ["organization_id", "display_phone_number", "connection_status", "api_version", "last_health_check_at", "last_error_code"], affiliates: ["name", "email", "commission_percent", "status"], commissions: ["affiliate_id", "organization_id", "amount", "status", "period_start"],
+  whatsapp: ["organization_id", "display_phone_number", "connection_status", "api_version", "last_health_check_at", "last_error_code"], affiliates: ["name", "email", "commission_percent", "status"], commissions: ["payment_id", "payment_amount", "commission_percent", "amount", "status", "period_start"], externalNotifications: ["organization_id", "channel", "title", "delivery_status", "created_at"],
   support: ["subject", "email", "status", "created_at"], notifications: ["title", "audience", "read", "created_at"],
   admins: ["email", "role", "status", "created_at"], audit: ["actor_id", "action", "created_at"], settings: ["key", "value", "updated_at"],
 };
@@ -38,7 +38,7 @@ export default function AdminPanel() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [form, setForm] = useState<FormState>({ description: "", category: "Operação", amount: "", date: "", name: "", email: "", title: "", detail: "", monthly_price: "", plan_code: "Inicial", plan_active: "true", commission_percent: "10", affiliate_id: "", organization_id: "", period_start: "" });
+  const [form, setForm] = useState<FormState>({ description: "", category: "Operação", amount: "", date: "", name: "", email: "", title: "", detail: "", monthly_price: "", plan_code: "Inicial", plan_active: "true", commission_percent: "10", affiliate_id: "", organization_id: "", period_start: "", payment_id: "", channel: "email" });
 
   const load = useCallback(async () => {
     setLoading(true); setError(""); setPayload(null);
@@ -127,8 +127,16 @@ export default function AdminPanel() {
           {active === "subscriptions" && <section className="data-card table-card"><div className="section-heading"><div><h3>Clientes cadastrados pelas empresas</h3><p>Registros reais na tabela de clientes</p></div></div><Table rows={payload.datasets.customers?.data ?? []} fields={["organization_id", "name", "email", "phone", "created_at"]} unavailable={payload.datasets.customers?.available === false}/></section>}
           {active === "companies" && <CompanyControls rows={data} send={send} busy={busy}/>}
           {active === "notifications" && <NotificationControls rows={data} send={send} busy={busy}/>}
-          {active === "affiliates" && <><ActionForm active="commissions" form={form} setForm={setForm} send={send} busy={busy} unavailable={payload.datasets.admin_commissions?.available === false}/><section className="data-card table-card"><div className="section-heading"><div><h3>Comissões registradas</h3><p>Registro administrativo pendente; pagamentos e transferências não são executados.</p></div></div><Table rows={payload.datasets.admin_commissions?.data ?? []} fields={columns.commissions}/></section></>}
-          {active === "notifications" && <p className="admin-footnote">As notificações são gravadas na central administrativa. O envio para usuários finais ainda não está integrado.</p>}
+          {active === "affiliates" && <>
+            <ActionForm active="affiliate-assignment" form={form} setForm={setForm} send={send} busy={busy} unavailable={payload.datasets.admin_affiliate_organizations?.available === false}/>
+            <ActionForm active="commission-calculate" form={form} setForm={setForm} send={send} busy={busy} unavailable={payload.datasets.admin_commissions?.available === false}/>
+            <CommissionHistory rows={payload.datasets.admin_commissions?.data ?? []} send={send} busy={busy} unavailable={payload.datasets.admin_commissions?.available === false}/>
+          </>}
+          {active === "notifications" && <>
+            <p className="admin-footnote">Notificações externas ficam apenas como rascunho preparado. Não existe worker ou endpoint de envio; status preparado não significa entrega.</p>
+            <ActionForm active="external-notification" form={form} setForm={setForm} send={send} busy={busy} unavailable={payload.datasets.admin_notification_outbox?.available === false}/>
+            <section className="data-card table-card"><div className="section-heading"><div><h3>Rascunhos externos</h3><p>Fila inerte; nenhum e-mail ou WhatsApp foi enviado.</p></div></div><Table rows={payload.datasets.admin_notification_outbox?.data ?? []} fields={columns.externalNotifications}/></section>
+          </>}
           {active === "admins" && <p className="admin-footnote">O formulário registra solicitações, mas não concede acesso. A autorização efetiva continua restrita à lista VENDEON_ADMIN_USER_IDS no ambiente de servidor.</p>}
           {message && <p className="form-message" role="status">{message}</p>}
         </>}
@@ -171,13 +179,24 @@ function NotificationControls({ rows, send, busy }: { rows: Row[]; send: (action
   </section>;
 }
 
+
+function CommissionHistory({ rows, send, busy, unavailable }: { rows: Row[]; send: (action: string, body: Record<string, unknown>) => Promise<void>; busy: boolean; unavailable: boolean }) {
+  if (unavailable) return <section className="data-card table-card"><div className="empty-state">Histórico de comissões indisponível sem a migração administrativa.</div></section>;
+  return <section className="data-card table-card"><div className="section-heading"><div><h3>Histórico e aprovações</h3><p>Comissões calculadas sobre pagamentos confirmados; aprovação não transfere dinheiro.</p></div></div>
+    {!rows.length ? <div className="empty-state">Nenhuma comissão calculada.</div> : <div className="support-queue">{rows.map((row, index) => <article className="data-card support-item" key={String(row.id ?? index)}><div><b>{brl(row.amount)} · {display(row.status)}</b><small>Pagamento {display(row.payment_id)} · Empresa {display(row.organization_id)}</small><p>{brl(row.payment_amount)} × {display(row.commission_percent)}% · período {display(row.period_start)}</p></div>{row.status === "pending" && <button className="primary-button" disabled={busy} onClick={() => { if (window.confirm("Aprovar esta comissão? Nenhum valor será transferido.")) void send("commission.approve", { commission_id: row.id, confirmed: true }); }}>Aprovar comissão</button>}</article>)}</div>}
+  </section>;
+}
+
 function ActionForm({ active, form, setForm, send, busy, unavailable }: { active: string; form: Record<string, string>; setForm: (value: (old: Record<string, string>) => Record<string, string>) => void; send: (action: string, body: Record<string, unknown>) => Promise<void>; busy: boolean; unavailable: boolean }) {
   const field = (name: string, label: string, type = "text") => <label>{label}<input type={type} value={form[name] ?? ""} onChange={(event) => setForm((old) => ({ ...old, [name]: event.target.value }))}/></label>;
-  const submit = (event: React.FormEvent) => { event.preventDefault(); if (active === "expenses") void send("expense.create", { description: form.description, category: form.category, amount: Number(form.amount), date: form.date }); if (active === "plans") void send("plan.save", { id: form.plan_code, name: form.name, monthly_price: Number(form.monthly_price), active: form.plan_active !== "false", description: form.detail }); if (active === "affiliates") void send("affiliate.create", { name: form.name, email: form.email, commission_percent: Number(form.commission_percent) }); if (active === "commissions") void send("commission.create", { affiliate_id: form.affiliate_id, organization_id: form.organization_id || null, amount: Number(form.amount), period_start: form.period_start }); if (active === "notifications") void send("notification.create", { title: form.title, message: form.detail }); if (active === "support") void send("ticket.create", { email: form.email, subject: form.title, message: form.detail, organization_id: form.organization_id || null }); if (active === "admins") void send("admin.request", { email: form.email }); if (active === "settings") void send("settings.save", { key: form.name, value: form.detail }); };
-  const enabled = ["expenses", "plans", "affiliates", "commissions", "notifications", "support", "admins", "settings"].includes(active);
+  const submit = (event: React.FormEvent) => { event.preventDefault(); if (active === "expenses") void send("expense.create", { description: form.description, category: form.category, amount: Number(form.amount), date: form.date }); if (active === "plans") void send("plan.save", { id: form.plan_code, name: form.name, monthly_price: Number(form.monthly_price), active: form.plan_active !== "false", description: form.detail }); if (active === "affiliates") void send("affiliate.create", { name: form.name, email: form.email, commission_percent: Number(form.commission_percent) }); if (active === "affiliate-assignment") void send("affiliate.assign-company", { affiliate_id: form.affiliate_id, organization_id: form.organization_id }); if (active === "commission-calculate") void send("commission.calculate", { payment_id: form.payment_id }); if (active === "external-notification") void send("notification.prepare-external", { organization_id: form.organization_id, channel: form.channel, title: form.title, message: form.detail }); if (active === "notifications") void send("notification.create", { title: form.title, message: form.detail }); if (active === "support") void send("ticket.create", { email: form.email, subject: form.title, message: form.detail, organization_id: form.organization_id || null }); if (active === "admins") void send("admin.request", { email: form.email }); if (active === "settings") void send("settings.save", { key: form.name, value: form.detail }); };
+  const enabled = ["expenses", "plans", "affiliates", "affiliate-assignment", "commission-calculate", "external-notification", "notifications", "support", "admins", "settings"].includes(active);
   if (!enabled) return null;
   return <form className="data-card action-form" onSubmit={submit}><div className="section-heading"><div><h3>{active === "admins" ? "Solicitar acesso administrativo" : `Adicionar ${activeNameFor(active)}`}</h3><p>{active === "admins" ? "A inclusão no servidor também exige adicionar o ID do usuário à variável VENDEON_ADMIN_USER_IDS." : "A alteração será gravada na base do ambiente de testes."}</p></div></div><div className="form-grid">
     {active === "expenses" && <>{field("description", "Descrição")}{field("category", "Categoria")}{field("amount", "Valor em R$", "number")}{field("date", "Data", "date")}</>}
+    {active === "commission-calculate" && field("payment_id", "ID do pagamento confirmado")}
+    {active === "affiliate-assignment" && <>{field("affiliate_id", "ID do afiliado ativo")}{field("organization_id", "ID da empresa indicada")}</>}
+    {active === "external-notification" && <>{field("organization_id", "ID da empresa destinatária")}<label>Canal<select value={form.channel ?? "email"} onChange={(event) => setForm((old) => ({ ...old, channel: event.target.value }))}><option value="email">E-mail (rascunho)</option><option value="whatsapp">WhatsApp (rascunho)</option></select></label>{field("title", "Título")}{field("detail", "Mensagem")}</>}
     {active === "plans" && <><label>Código do checkout<select value={form.plan_code ?? "Inicial"} onChange={(event) => setForm((old) => ({ ...old, plan_code: event.target.value }))}><option value="Inicial">Inicial</option><option value="Profissional">Profissional</option><option value="Empresarial">Empresarial</option></select></label>{field("name", "Nome exibido")}{field("monthly_price", "Preço mensal em R$", "number")}<label>Disponibilidade<select value={form.plan_active ?? "true"} onChange={(event) => setForm((old) => ({ ...old, plan_active: event.target.value }))}><option value="true">Ativo no checkout</option><option value="false">Pausado para novas assinaturas</option></select></label>{field("detail", "Descrição")}</>}
     {active === "affiliates" && <>{field("name", "Nome")}{field("email", "E-mail", "email")}{field("commission_percent", "Comissão (%)", "number")}</>}
     {active === "commissions" && <>{field("affiliate_id", "ID do afiliado")}{field("organization_id", "ID da empresa (opcional)")}{field("amount", "Valor de comissão pendente em R$", "number")}{field("period_start", "Início do período", "date")}</>}
