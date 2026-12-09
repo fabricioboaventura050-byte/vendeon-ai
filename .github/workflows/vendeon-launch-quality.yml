@@ -1,0 +1,36 @@
+name: VENDEON LAUNCH quality gate
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/vendeon-launch
+
+permissions:
+  contents: read
+
+jobs:
+  launch-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Run dependency-free launch safety contracts
+        run: node --test tests/launch/*.test.mjs
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Dependency vulnerability audit
+        run: npm audit --audit-level=moderate
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Production build with synthetic public config
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: synthetic-test-key
