@@ -17,7 +17,7 @@ const assignment = new RegExp(
   "g"
 );
 const privateKeyHeader = new RegExp(
-  ["-----BEGIN", "(?:RSA|EC|OPENSSH|PRIVATE)", "PRIVATE KEY-----"].join("\\s+"),
+  ["-----BEGIN", "(?:(?:RSA|EC|OPENSSH)\\s+)?PRIVATE", "KEY-----"].join("\\s+"),
   "m"
 );
 const tokenPrefixes = ["gh" + "p_", "gh" + "o_", "github" + "_pat_", "xox" + "[baprs]-"];
@@ -41,7 +41,7 @@ for (const path of tracked) {
 }
 
 if (findings.length) {
-  for (const finding of findings) process.stderr.write(`Potential secret: ${finding.rule} in ${finding.path}\\n`);
+  for (const finding of findings) process.stderr.write(`Potential secret: ${finding.rule} in ${finding.path}\n`);
   process.exitCode = 1;
 } else {
   process.stdout.write(`Secret scan passed for ${tracked.length} tracked files (working tree only; no history scan).\\n`);
