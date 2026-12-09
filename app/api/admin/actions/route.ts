@@ -118,8 +118,11 @@ export async function POST(request: Request) {
     result = await audited({ key, value: body.value ?? null });
   } else if (action === "admin.request") {
     const email = text(body.email, 254).toLowerCase();
-    if (!email.includes("@")) return NextResponse.json({ error: "Informe um e-mail válido." }, { status: 400 });
-    result = await audited({ email });
+    const role = text(body.role, 20);
+    if (!email.includes("@") || !["support", "finance", "analyst"].includes(role)) {
+      return NextResponse.json({ error: "Informe e-mail e perfil de solicitação válidos." }, { status: 400 });
+    }
+    result = await audited({ email, role });
   } else {
     return NextResponse.json({ error: "Ação não reconhecida." }, { status: 400 });
   }
