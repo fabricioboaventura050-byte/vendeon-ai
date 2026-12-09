@@ -26,7 +26,7 @@ test("overview and writes both require server authorization", () => {
 });
 
 test("money, notifications, plans, and support changes validate and persist via admin API", () => {
-  for (const action of ["expense.create", "plan.save", "ticket.create", "ticket.update", "notification.create", "notification.read", "affiliate.create", "commission.create", "settings.save", "admin.request", "company.set-status"]) {
+  for (const action of ["expense.create", "plan.save", "ticket.create", "ticket.update", "notification.create", "notification.read", "affiliate.create", "affiliate.assign-company", "commission.calculate", "commission.approve", "notification.prepare-external", "settings.save", "admin.request", "company.set-status"]) {
     assert.ok(actions.includes(action), `Missing admin action: ${action}`);
   }
   assert.match(actions, /Number\.isFinite/);
@@ -106,4 +106,41 @@ test("company suspension and reactivation have explicit atomic audit paths", () 
   assert.ok(migration.includes("company.reactivated"));
   assert.ok(migration.includes("create or replace function public.admin_write_audited_action"));
   assert.ok(migration.includes("revoke all on function public.admin_write_audited_action(uuid,text,jsonb)"));
+});
+
+
+test("financial plan editor is the checkout catalog contract and sandbox remains fail-closed", async () => {
+  const checkout = await readFile(new URL("../../api/billing/checkout/route.ts", import.meta.url), "utf8");
+  const helper = await readFile(new URL("../../api/billing/managed-plan.mjs", import.meta.url), "utf8");
+  assert.match(checkout, /admin_plans/);
+  assert.match(checkout, /managedPlanFromRow/);
+  assert.match(checkout, /amount: managedPlan\.amount/);
+  assert.match(checkout, /items: \[\{ name: managedPlan\.label, quantity: 1, value: managedPlan\.amount \}\]/);
+  assert.match(checkout, /if \(!sandboxReady\(\)\)/);
+  assert.match(helper, /Inicial.*Profissional.*Empresarial/);
+  assert.match(migration, /on conflict\(id\) do nothing/);
+});
+
+test("commission contract calculates only confirmed payments once and approval is audited without payout", () => {
+  assert.match(migration, /admin_calculate_commission/);
+  assert.match(migration, /lower\(v_payment\.status\) not in \('paid','received','confirmed'\)/);
+  assert.match(migration, /round\(v_payment\.amount \* v_affiliate\.commission_percent \/ 100,2\)/);
+  assert.match(migration, /admin_commissions_payment_id_uq/);
+  assert.match(migration, /commission\.calculated/);
+  assert.match(migration, /admin_approve_commission/);
+  assert.match(migration, /commission\.approved/);
+  assert.match(migration, /check \(status in \('pending','approved','void'\)\)/);
+  assert.doesNotMatch(migration, /\btransfer|\bpayout|\bpaid_at\b/i);
+});
+
+test("external notifications are inert drafts and administrator requests cannot elevate access", () => {
+  assert.match(actions, /notification\.prepare-external/);
+  assert.match(migration, /delivery_status = 'prepared_disabled'/);
+  assert.match(migration, /'prepared_disabled'/);
+  assert.doesNotMatch(actions, /sendgrid|resend|messages\.create|whatsapp.*POST/i);
+  assert.match(migration, /admin\.request/);
+  assert.match(migration, /pending_allowlist/);
+  assert.match(migration, /Unsupported administrative request role/);
+  assert.match(auth, /VENDEON_ADMIN_USER_IDS/);
+  assert.doesNotMatch(auth, /admin_users/);
 });
