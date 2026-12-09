@@ -20,6 +20,9 @@ test("billing remains closed unless the sandbox flag and all test credentials ar
     "NEXT_PUBLIC_SUPABASE_ANON_KEY",
     "SUPABASE_SERVICE_ROLE_KEY",
   ]) assert.ok(shared.includes(name), name);
+  assert.match(shared, /webhookToken\.length >= 32/);
+  assert.match(shared, /webhookToken\.length <= 255/);
+  assert.ok(shared.includes("!/\s/.test(webhookToken)"));
   assert.match(checkout, /if \(!sandboxReady\(\)\)[\s\S]{0,180}status: 503/);
   assert.match(cancel, /if \(!sandboxReady\(\)\)[\s\S]{0,120}status: 503/);
   assert.match(webhook, /if \(!sandboxReady\(\)\)[\s\S]{0,120}status: 503/);
