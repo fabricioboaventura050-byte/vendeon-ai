@@ -318,9 +318,14 @@ begin
       on conflict(key) do update set value=excluded.value,updated_by=p_actor_id,updated_at=pg_catalog.now()
       returning key into v_id;
     when 'admin.request' then
+      if coalesce(v_payload->>'role','') not in ('support','finance','analyst') then
+        raise exception 'Unsupported administrative request role';
+      end if;
+      if exists(select 1 from public.admin_users where email=lower(btrim(v_payload->>'email'))) then
+        raise exception 'Administrator request already exists';
+      end if;
       insert into public.admin_users(email,role,status,created_by)
-      values(v_payload->>'email','platform_admin','pending_allowlist',p_actor_id)
-      on conflict(email) do update set role='platform_admin',status='pending_allowlist',created_by=p_actor_id
+      values(lower(btrim(v_payload->>'email')),v_payload->>'role','pending_allowlist',p_actor_id)
       returning id::text into v_id;
     else
       raise exception 'Unsupported audited administrative action';
