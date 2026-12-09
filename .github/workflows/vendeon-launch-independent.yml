@@ -131,9 +131,9 @@ jobs:
       - name: Local bounded capacity smoke test
         working-directory: integration-under-audit
         run: |
-          npm run start > "$RUNNER_TEMP/vendeon-next-local.log" 2>&1 &
+          setsid npm run start > "$RUNNER_TEMP/vendeon-next-local.log" 2>&1 &
           server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          trap 'kill -- -"$server_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 40); do
             if curl --fail --silent http://127.0.0.1:3000/comercial > /dev/null; then break; fi
             sleep 1
