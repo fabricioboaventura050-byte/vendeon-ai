@@ -2,81 +2,87 @@
 
 Data: 09/12/2026  
 Ambiente: branches de teste e Previews  
-Estado: planejamento; nenhum merge ou alteração em produção foi executado.
+Estado: preparação e homologação em branches; nenhum merge ou deploy de produção foi executado.
 
-## Responsabilidades e limites
+## Responsabilidades
 
-| Work | Responsabilidade | Área de código prevista |
+| Work | Responsabilidade | Caminhos de trabalho |
 | --- | --- | --- |
-| Work 1 | Plataforma principal, autenticação, multiempresa e financeiro Asaas Sandbox | rotas existentes em `app/`, `app/api/billing/`, `app/api/asaas/`, testes e migrações financeiras |
-| Work 2 | Site comercial público | `app/comercial/`, CSS escopado, testes comerciais e conteúdo institucional |
-| Work 3 | VENDEON ADMIN, com acesso de proprietário da plataforma | área administrativa isolada, rotas de servidor, testes e auditoria |
+| Work 1 | Plataforma, autenticação, multiempresa e financeiro Asaas Sandbox | /, painel, /api/billing/*, /api/asaas/*, contratos financeiros e migrações |
+| Work 2 | Site comercial | app/comercial/*, conteúdo institucional, CSS isolado e testes comerciais |
+| Work 3 | VENDEON ADMIN | /admin/* quando definido pelo Work 3, rotas server-side, auditoria e testes |
 
-Cada Work mantém sua branch de origem. A consolidação deve ocorrer somente em uma branch de integração de teste, por PRs revisáveis. O PR #1 do site comercial permanece aberto como draft. Não publicar em produção, não executar migrações, não habilitar cobranças e manter a IA desativada.
+Preservar cada branch original. Fazer consolidação somente em uma branch de integração de teste com revisão por PR. O PR #1 permanece aberto como draft. Não publicar em produção, executar migrações, iniciar cobranças ou ativar IA.
 
 ## Mapa de rotas e fronteiras
 
-| Módulo | Rotas/arquivos | Dados e acesso |
+| Módulo | Rotas/arquivos | Regras |
 | --- | --- | --- |
-| Plataforma | `/`, rotas do painel e estilos comuns em `app/globals.css` | Supabase Auth, organização ativa e RLS por empresa |
-| Financeiro | `/planos`, `/api/billing/*`, `/api/asaas/webhook` | Asaas Sandbox; contrato e pagamentos vinculados a `organization_id`; confirmação por webhook no servidor |
-| Comercial | 14 páginas em `/comercial/*` e seu layout em `app/comercial/layout.tsx` | Conteúdo público; sem acesso ao banco, checkout ou coleta da lista de espera |
-| VENDEON ADMIN | reservar `/admin/*` quando o Work 3 definir a estrutura | acesso de proprietário validado no servidor; funções administrativas auditadas |
+| Plataforma | /, painel e app/globals.css | Supabase Auth e RLS com escopo da organização |
+| Financeiro | /planos, /api/billing/*, /api/asaas/webhook | Sandbox; registros ligados a organization_id; confirmação server-side e idempotência |
+| Comercial | 14 rotas /comercial/*, layout próprio | Conteúdo sem sessão, banco, checkout ou envio de inscrições |
+| VENDEON ADMIN | reservar /admin/* para o Work 3 | Papel global do proprietário validado no servidor e ações auditadas |
 
-A rota comercial de planos (`/comercial/planos`) é independente da área autenticada `/planos`. CTAs comerciais não devem chamar checkout. A integração WhatsApp, mensagens automáticas, agentes de IA, convites, relatórios e pagamentos só podem ser descritos como disponíveis depois de implementação e homologação do Work responsável.
+/comercial/planos é conteúdo institucional; /planos é a área financeira. CTAs comerciais não devem abrir checkout. IA, respostas automáticas, convites, relatórios, afiliados, suporte e pagamentos só podem ser anunciados como operacionais quando a equipe responsável concluir implementação e homologação.
 
-O CSS comercial agora fica sob `.comercial-site`, incluindo variáveis e classes comuns como `.breadcrumb`, `.avatar`, `.active` e `.eyebrow`; isso reduz colisões com o CSS do painel.
+O CSS comercial foi escopado em .comercial-site, inclusive variáveis e seletores compartilhados como .breadcrumb, .avatar, .active e .eyebrow, para reduzir vazamento ao painel.
 
-## Dependências e scripts
+## Dependências e scripts para consolidar
 
-As branches financeira e comercial alteram `package.json` em pontos diferentes. A financeira adiciona `test:asaas` e integra o contrato Asaas ao build. A comercial define ESLint 9.39.5 (intervalo aceito pelos plugins do Next), `test:commercial` e testes comerciais. Na branch de integração, combinar explicitamente os scripts e manter o lockfile coerente:
+As branches comercial e financeira alteram package.json e package-lock.json. Combinar os scripts sem sobrescrever a suíte de outro Work:
 
-- `lint`: ESLint sobre o repositório integrado.
-- `test:asaas`: suíte contratual financeira.
-- `test:commercial`: smoke tests das 14 páginas comerciais.
-- `test:admin`: testes do Work 3 quando existirem.
-- `test`: executar as suítes dos módulos integrados.
-- `build`: executar os testes exigidos pela política de integração e então `next build`.
+- lint: lint do repositório integrado.
+- test:commercial: contrato estático das 14 rotas comerciais.
+- test:asaas: suíte contratual do financeiro.
+- test:admin: suíte do Work 3 quando existir.
+- test: executar todas as suítes de módulos.
+- build: next build depois das validações relevantes.
 
-Antes de aprovar a consolidação, executar `npm ci` no lockfile final, `npm audit`, lint, testes, TypeScript e build. Não resolver divergência de lockfile com instalação local não reproduzível.
+A branch comercial usa ESLint 10.16.0 com eslint-config-next 16.4.5 e Next 16.4.5. A suíte e o lint passam no GitHub Actions. ESLint 9 está em fim de vida. Porém eslint-plugin-import, eslint-plugin-react e eslint-plugin-jsx-a11y ainda declaram faixas de peer dependency que terminam na versão 9, gerando avisos npm com ESLint 10. As versões instaladas executaram o lint com sucesso. Não mascarar os avisos com legacy-peer-deps; reavaliar quando os plugins publicarem suporte formal e então alinhar o lockfile.
 
-## Autenticação, autorização e isolamento
+Antes de integrar, usar Node 22+, npm ci, npm audit, lint, TypeScript, contratos por módulo e next build. Resolver o lockfile final em uma alteração revisável. O workflow comercial foi atualizado para Node 22.
 
-1. Manter o painel de empresas sob Supabase Auth e RLS; consultas de clientes, produtos, conversas e cobranças precisam carregar o escopo da empresa no servidor e no banco.
-2. Restringir checkout/cancelamento financeiro a papéis gerenciais da empresa. Ativar assinatura somente após evento validado pelo webhook no servidor. Manter idempotência de request, payment e provider event.
-3. Guardar Asaas API key, token de webhook, chave de serviço Supabase e segredos Meta somente em variáveis server-side dos ambientes de teste. Não copiar credenciais de produção.
-4. O VENDEON ADMIN não pode confiar em um papel de funcionário de uma empresa para autorizar acesso global. O Work 3 deve definir um papel de proprietário separado, checado no servidor em cada rota administrativa; ações entre empresas devem gerar auditoria. Nunca expor service role no cliente.
-5. Testar acesso não autenticado, proprietário, admin de empresa, funcionário, usuário de outra empresa e admin global. Cada caso deve provar que não consegue ler ou alterar dados fora do papel e do escopo.
-6. Preservar flags: Asaas Sandbox fechado até homologação explicitamente autorizada; Meta sem envio real; agentes de IA desativados.
+## Autenticação, permissões e dados
 
-## Conflitos e compatibilidade observados
+1. Manter a plataforma sob Supabase Auth e RLS. Consultas de clientes, produtos, conversas e cobranças precisam impor a empresa no servidor e no banco.
+2. Restringir cobrança e cancelamento a papéis gerenciais da empresa. Ativar assinatura apenas após webhook validado no servidor; proteger idempotência de requisição, pagamento e evento do provedor.
+3. Manter API keys Asaas, tokens de webhook, chave de serviço Supabase e segredos Meta apenas em variáveis server-side de Preview/teste. Não copiar credenciais reais para teste.
+4. Não reutilizar o papel de funcionário da empresa para acesso de administrador global. Work 3 define e verifica no servidor um papel independente de proprietário em cada rota administrativa. Auditar ações entre empresas. Nunca enviar service role ao cliente.
+5. Homologar usuário anônimo, proprietário, gerente, funcionário, usuário de outra empresa e proprietário global com dados sintéticos; validar que cada perfil não ultrapassa seu escopo.
+6. Manter Asaas Sandbox fechado até homologação, sem cobrança real. Manter envio Meta real bloqueado e IA desativada.
 
-- As páginas comerciais vivem em `app/comercial/*`; não ocupam `/`, `/planos` ou `/api/*` da plataforma/financeiro.
-- A área comercial importa CSS global do Next, mas seus seletores e tokens foram escopados em `.comercial-site` para evitar vazamento no painel.
-- `package.json` é o único arquivo de código compartilhado que as branches comercial e financeira editam. Os campos devem ser combinados conforme a seção de scripts; o ESLint 9 e o lockfile comercial devem prevalecer para eliminar os peer warnings.
-- Não há migração no módulo comercial. Migrações financeiras ou administrativas continuam responsabilidade do Work 1/3, em ambiente de teste, com autorização e validação de backup apropriadas.
-- O Preview Vercel usa proteção SSO. Não criar bypass ou URL temporária pública para concluir inspeção visual.
+## Compatibilidade e conflitos
 
-## Ordem de homologação na branch de integração
+- As páginas estão em app/comercial/*; não ocupam as rotas de raiz, /planos ou /api/*.
+- app/comercial/site.css está escopado. Preservar app/layout.tsx e app/globals.css da plataforma.
+- package.json e package-lock.json são os conflitos conhecidos entre área comercial e financeira. Mesclar os scripts em vez de escolher uma branch inteira.
+- O site comercial não tem migrações. Migrações financeiras/Admin pertencem aos Works 1 e 3; não executar nesta fase.
+- A comparação atual com feature/integracao-final-vendeon-ai registra 30 commits exclusivos comerciais e 16 commits exclusivos na base desde o ancestral comum. O GitHub marca o PR #1 como aberto, draft e mergeable. Isso não substitui validação em branch integrada.
+- O projeto Vercel protege os Previews com SSO. Não criar bypass ou link temporário público para completar inspeção visual.
 
-1. Work 1 confirma a plataforma, RLS e Asaas Sandbox sem habilitar cobranças.
-2. Revisar o diff do PR #1; integrar o site comercial somente à branch de teste, mantendo o PR em draft até a revisão visual.
-3. Work 3 prepara o Admin em sua branch, sem acoplar autorizações globais às permissões de uma empresa. Revisar e testar essa branch antes de acrescentá-la à integração.
-4. Resolver `package.json`/lockfile e manter os três conjuntos de testes. Confirmar que `next build` gera as rotas esperadas sem avisos de peer dependency.
-5. Homologar na Preview integrada:
-   - as 14 rotas comerciais em mobile e desktop; navegação por teclado, foco, títulos, contraste e leitor de tela;
-   - autenticação e RBAC com usuários sintéticos de duas empresas;
-   - CRM, equipe, relatórios, notificações e área de Admin sem vazamento entre empresas;
-   - Asaas Sandbox: Pix/boleto/cartão de teste, webhook válido/inválido, evento repetido, renovação, cancelamento e inadimplência, sem pagamento real;
-   - Meta e agentes de IA permanecem sem execução real.
-6. Registrar resultados, capturas e limitações. Só considerar a plataforma pronta para comercialização após todas as áreas estarem implementadas, a inspeção visual ser concluída e os controles financeiros/administrativos passarem.
-7. Manter a branch de integração como candidata de homologação. Produção, banco de produção, cobrança real e ativação de IA continuam fora deste plano.
+## Sequência de homologação
 
-## Aviso npm `cache-dir`
+1. Work 1 revisa a plataforma e mantém RLS, Asaas Sandbox, bloqueio de envio e IA desligados.
+2. Revisar o diff comercial e consolidar o PR #1 somente em branch de teste; manter draft até a revisão visual manual.
+3. Work 3 prepara a área administrativa em sua branch. Revisar permissão global separadamente de papéis de empresa.
+4. Resolver scripts/dependências e regenerar o lockfile uma vez. Rodar npm ci, audit, lint, TypeScript, todos os contratos e build.
+5. No Preview integrado, homologar:
+   - 14 rotas em celular e desktop, navegação por teclado, foco, contraste, leitor de tela e overflow;
+   - CRM, equipe, relatórios, notificações e Admin com duas empresas sintéticas;
+   - Asaas Sandbox em Pix, boleto e cartão de teste, webhook válido/inválido/duplicado, renovação, cancelamento e inadimplência;
+   - envio Meta e agentes de IA sem execução real.
+6. Anexar resultados e capturas; só declarar prontidão comercial após revisão visual, segurança e fluxos financeiros/administrativos aprovados.
 
-Os logs Vercel mostram `npm warn Unknown env config "cache-dir"`. A branch não tem `.npmrc` nem `vercel.json` que definam essa chave. O npm documenta configuração por variáveis `npm_config_*` e reconhece a opção `cache`, não `cache-dir`; isso sugere um parâmetro fornecido pelo ambiente de build, mas a origem exata não foi identificada sem ler variáveis de ambiente. O build passa. Não alteramos instalação/configuração do projeto: um `installCommand` em `vercel.json` substitui a configuração de instalação do projeto e poderia afetar futuros deploys de produção. Reinvestigar somente com configuração separada para Preview ou confirmação da Vercel.
+## Cache do npm na Vercel
 
-## Pendências de homologação
+Logs anteriores mostravam npm warn Unknown env config "cache-dir". Scripts curtos em scripts/vercel-install.sh e scripts/vercel-build.sh normalizam a variável para cache e removem a variante desconhecida antes de executar npm. O Preview mais recente concluiu READY sem registrar o aviso cache-dir. O primeiro protótipo foi recusado pelo limite de 256 caracteres de vercel.json; foi substituído por scripts no repositório. vercel.json define comandos de instalação/build para deployments desta branch e precisa ser revisto na consolidação, pois altera o processo de build a partir do repositório.
 
-- O Preview direto exige login Vercel via SSO no navegador desta sessão. Não foi solicitado nem tentado outro login ou bypass. CI, geração de páginas e análise estática passam, mas revisão visual interativa e Core Web Vitals continuam pendentes.
-- A branch de integração tem commits que ainda não foram trazidos à comercial; uma comparação limpa de merge não substitui o teste integrado na Preview.
+## Estado de validação e limitações
+
+- CI do PR #1 no commit comercial fab9072: instalação, audit de alta gravidade, lint, teste comercial e build passaram. O Preview ficou READY e pré-renderizou 23 páginas, incluindo as 14 comerciais.
+- scripts/test-commercial-routes.mjs verifica as 14 rotas, H1, metadata, destinos de links, estrutura do menu acessível, breakpoints, foco, redução de movimento, preços de referência e estados inativos do formulário/IA.
+- A branch financeira foi revisada anteriormente: preços coincidem com os planos e o contrato Asaas passou 6/6; o workflow financeiro concluiu lint, audit, TypeScript e build. Nenhuma branch financeira foi alterada nesta revisão.
+- Acesso visual interativo permanece bloqueado pela tela de autenticação Vercel desta sessão. Não tentamos login nem criamos link temporário de acesso. As verificações disponíveis são estáticas e CI; faltam capturas/avaliação visual manual, leitor de tela e métricas Core Web Vitals.
+- Termos e política são minutas pendentes de revisão jurídica. Preços são propostas; waitlist não coleta dados; recursos não homologados são apresentados como planejados ou indisponíveis.
+
+Nenhum merge, mudança de produção ou banco, migração, contratação, cobrança real, mensagem ou ativação de IA ocorreu.
