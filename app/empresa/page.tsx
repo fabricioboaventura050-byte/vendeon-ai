@@ -85,6 +85,7 @@ export default function EmpresaPage() {
         </h1>
 
         <h2>Dados da empresa</h2>
+        <p><Link href="/empresa/whatsapp">Conectar WhatsApp Business pela Meta →</Link></p>
 
         {verificando ? (
           <p>Verificando sua conta...</p>

@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 type Lead = { id: string; name: string; email: string | null; phone: string | null; stage: string; interest: string | null; value: number };
 type Customer = { id: string; name: string; email: string | null; phone: string | null };
 type Product = { id: string; name: string; description: string | null; price: number; active: boolean };
-type ChatMessage = { id: string; from: "client" | "agent"; text: string; time: string };
+type ChatMessage = { id: string; from: "client" | "agent"; text: string; time: string; status?: string };
 type Conversation = { id: string; name: string; phone: string; preview: string; time: string; unread: number; messages: ChatMessage[] };
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -65,6 +65,7 @@ export default function Home() {
   const [activeChat, setActiveChat] = useState("");
   const inboxGeneration = useRef(0);
   const sendingRef = useRef(false);
+  const idempotencyRef = useRef(new Map<string, string>());
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
@@ -186,7 +187,7 @@ export default function Home() {
             groups.set(phone, chat);
           }
           if (chat.name === phone && msg.contact_name) chat.name = msg.contact_name;
-          chat.messages.unshift({ id: msg.message_id, from: msg.direction === "outgoing" ? "agent" : "client", text: msg.message_text || "", time });
+          chat.messages.unshift({ id: msg.message_id, from: msg.direction === "outgoing" ? "agent" : "client", text: msg.message_text || "", time, status: msg.status });
         }
         const chats = Array.from(groups.values());
         setConversations(chats);
@@ -242,10 +243,13 @@ export default function Home() {
         setMessage("Faça login novamente para enviar mensagens.");
         return;
       }
+      const idempotencyScope = `${chatId}:${text}`;
+      let idempotencyKey = idempotencyRef.current.get(idempotencyScope);
+      if (!idempotencyKey) { idempotencyKey = crypto.randomUUID().replace(/-/g, ""); idempotencyRef.current.set(idempotencyScope, idempotencyKey); }
       const response = await fetch("/api/send-message", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ to: phone, text }),
+        body: JSON.stringify({ to: phone, text, idempotency_key: idempotencyKey }),
       });
       const result = await response.json().catch(() => null);
       if (result?.deliveryUnknown || !result || (response.ok && result.success !== true)) {
@@ -257,10 +261,11 @@ export default function Home() {
         setMessage(typeof result.error === "string" ? result.error : "Não foi possível enviar a mensagem.");
         return;
       }
+      idempotencyRef.current.delete(idempotencyScope);
       const now = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
       setConversations(current => current.map(c => c.id === chatId ? {
         ...c, preview: text, time: now,
-        messages: [...c.messages, { id: result.messageId, from: "agent", text, time: now }]
+        messages: [...c.messages, { id: result.messageId, from: "agent", text, time: now, status: "sent" }]
       } : c));
       setDraft(current => current.trim() === text ? "" : current);
       if (result.historySaved !== true) {
@@ -521,8 +526,8 @@ export default function Home() {
           <section className="chat-panel">
             {activeConversation ? <>
               <div className="chat-header"><button type="button" className="mobile-back" onClick={() => setMobileChatOpen(false)} aria-label="Voltar às conversas">←</button><span className="contact-avatar">{activeConversation.name.split(" ").map(x => x[0]).slice(0,2).join("")}</span><div><b>{activeConversation.name}</b><small>{activeConversation.phone} · atendimento</small></div><button className="subtle-icon chat-menu">•••</button></div>
-              <div className="chat-body"><div className="date-chip">Hoje</div>{activeConversation.messages.map(m => <div key={m.id} className={`message-row ${m.from === "agent" ? "outgoing" : "incoming"}`}><div className="chat-bubble">{m.text}<small>{m.time} {m.from === "agent" ? "✓✓" : ""}</small></div></div>)}</div>
-              <form className="composer" onSubmit={sendMessage}><input value={draft} onChange={e => setDraft(e.target.value)} placeholder="Envio desativado no ambiente de testes" disabled /><button className="send-btn" disabled aria-label="Envio desativado">➤</button></form>
+              <div className="chat-body"><div className="date-chip">Hoje</div>{activeConversation.messages.map(m => <div key={m.id} className={`message-row ${m.from === "agent" ? "outgoing" : "incoming"}`}><div className="chat-bubble">{m.text}<small>{m.time} {m.from === "agent" ? (m.status === "read" ? "Lida ✓✓" : m.status === "delivered" ? "Entregue ✓✓" : m.status === "failed" ? "Falhou" : m.status === "sent" ? "Enviada ✓" : "Enviando") : ""}</small></div></div>)}</div>
+              <form className="composer" onSubmit={sendMessage}><input value={draft} onChange={e => setDraft(e.target.value)} placeholder="Mensagem (janela de 24 horas)" disabled={!activeConversation} /><button className="send-btn" disabled={!draft.trim() || !activeConversation} aria-label="Enviar mensagem">➤</button></form>
               <div className="demo-warning">Envio real bloqueado nesta branch de testes. Nenhuma mensagem será enviada.</div>
             </> : <div className="empty-state">Selecione uma conversa.</div>}
           </section>

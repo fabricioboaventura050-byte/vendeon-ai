@@ -18,9 +18,115 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run lint
+      - run: npm test
       - run: npm audit --audit-level=moderate
       - run: npx tsc --noEmit
       - run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: synthetic-test-key
+
+  migration-rls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: vendeon_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d vendeon_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare isolated Supabase-compatible schema
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          psql -h localhost -U postgres -d vendeon_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          CREATE SCHEMA auth;
+          CREATE TABLE auth.users (id uuid PRIMARY KEY);
+          CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
+            $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+          CREATE TABLE public.organizations (id uuid PRIMARY KEY);
+          CREATE TABLE public.organization_members (
+            organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+            user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+            role text NOT NULL DEFAULT 'owner',
+            PRIMARY KEY (organization_id, user_id)
+          );
+          CREATE TABLE public.whatsapp_messages (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            message_id text NOT NULL UNIQUE,
+            organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+            phone_number text NOT NULL,
+            contact_name text,
+            message_text text,
+            direction text NOT NULL DEFAULT 'incoming' CHECK (direction IN ('incoming','outgoing')),
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          GRANT USAGE ON SCHEMA public, auth TO authenticated, service_role;
+          GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
+          SQL
+      - name: Apply migration twice to verify idempotency
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          psql -h localhost -U postgres -d vendeon_test -v ON_ERROR_STOP=1 -f migrations/20261209_whatsapp_cloud_api.sql
+          psql -h localhost -U postgres -d vendeon_test -v ON_ERROR_STOP=1 -f migrations/20261209_whatsapp_cloud_api.sql
+          psql -h localhost -U postgres -d vendeon_test -v ON_ERROR_STOP=1 -c 'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;'
+      - name: Verify tenant isolation and protected token storage
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          psql -h localhost -U postgres -d vendeon_test -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO auth.users(id) VALUES
+            ('00000000-0000-4000-8000-000000000001'),
+            ('00000000-0000-4000-8000-000000000002');
+          INSERT INTO public.organizations(id) VALUES
+            ('10000000-0000-4000-8000-000000000001'),
+            ('10000000-0000-4000-8000-000000000002');
+          INSERT INTO public.organization_members(organization_id,user_id) VALUES
+            ('10000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001'),
+            ('10000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000002');
+          INSERT INTO public.whatsapp_accounts(organization_id,business_account_id,phone_number_id,api_version)
+            VALUES ('10000000-0000-4000-8000-000000000001','waba-1','phone-1','v26.0'),
+                   ('10000000-0000-4000-8000-000000000002','waba-2','phone-2','v26.0');
+          INSERT INTO public.whatsapp_secrets(account_id,encrypted_access_token)
+            SELECT id,'ciphertext-test' FROM public.whatsapp_accounts WHERE phone_number_id='phone-1';
+          INSERT INTO public.whatsapp_conversations(organization_id,account_id,contact_phone)
+            SELECT organization_id,id,'5511999999999' FROM public.whatsapp_accounts;
+          SET ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+          DO $$
+          DECLARE visible_accounts integer; visible_secrets integer; changed integer;
+          BEGIN
+            SELECT count(*) INTO visible_accounts FROM public.whatsapp_accounts;
+            SELECT count(*) INTO visible_secrets FROM public.whatsapp_secrets;
+            IF visible_accounts <> 1 THEN RAISE EXCEPTION 'Tenant account isolation failed'; END IF;
+            IF visible_secrets <> 0 THEN RAISE EXCEPTION 'Secret table exposed to authenticated'; END IF;
+            UPDATE public.whatsapp_conversations SET handling_mode='ai'
+              WHERE organization_id='10000000-0000-4000-8000-000000000001';
+            GET DIAGNOSTICS changed = ROW_COUNT;
+            IF changed <> 0 THEN RAISE EXCEPTION 'Client unexpectedly updated protected conversation state'; END IF;
+          END $$;
+          RESET ROLE;
+          DO $$
+          BEGIN
+            BEGIN
+              INSERT INTO public.whatsapp_accounts(organization_id,business_account_id,phone_number_id,api_version)
+                VALUES ('10000000-0000-4000-8000-000000000002','waba-2','phone-1','v26.0');
+              RAISE EXCEPTION 'Duplicate phone_number_id was accepted';
+            EXCEPTION WHEN unique_violation THEN NULL;
+            END;
+          END $$;
+          SQL

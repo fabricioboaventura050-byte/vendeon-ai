@@ -1,46 +1,43 @@
-# WhatsApp Business Cloud API — branch final
+# Integração oficial WhatsApp Business — estado da branch
 
-## Estado após análise da referência
+## Base e compatibilidade
 
-Base: `feature/whatsapp-integracao-validada`, commit `3ebb2d0e5faff1bae72e2e0e01caeaebeaffc79c`.
+Branch: `feature/whatsapp-integracao-final`, baseada em `feature/whatsapp-integracao-validada` (commit de base `3ebb2d0e5faff1bae72e2e0e01caeaebeaffc79c`). O banco compartilhado não foi alterado e nenhum merge foi feito.
 
-O código já recebe webhooks oficiais em `app/api/whatsapp/route.ts`, valida `X-Hub-Signature-256` com HMAC-SHA256 e comparação timing-safe, identifica uma empresa pelo `phone_number_id` e usa `message_id` único com `ignore-duplicates`. A rota de listagem valida JWT do Supabase. O envio e o agente de IA estão explicitamente fechados em `app/api/send-message` e `app/api/ai-agent`.
+A integração existente recebia texto por webhook e verificava assinatura, mas não tinha conta/token por empresa, conversas, mídia, consentimento, status, modelos ou envio funcional. A migração `migrations/20261209_whatsapp_cloud_api.sql` prepara essas tabelas e políticas RLS; contém transação idempotente e não foi aplicada ao Supabase.
 
-## Limite de compatibilidade
+## Implementação na branch
 
-O schema atual tem `organizations.whatsapp_phone_number_id` e uma tabela `whatsapp_messages` com texto, telefone, direção e data. Ele não modela WABA/conta por empresa, token da Meta, conversas, atribuição a funcionários, consentimento, janela de 24 horas, anexos, status, templates, modo humano/IA, horas de atendimento ou métricas de uso. Eventos com mais de um `phone_number_id` são rejeitados. Tipos diferentes de texto são reduzidos a marcadores como `[image]`; atualizações de status não são persistidas.
+- `POST /api/whatsapp/signup`: inicia estado CSRF de uso único e conclui Embedded Signup; troca o código no servidor, confere WABA/telefone pela Graph API e guarda token cifrado AES-256-GCM fora das tabelas acessíveis a usuários.
+- `GET /api/whatsapp/accounts`: lista somente metadados não secretos da empresa autenticada.
+- `GET/POST /api/whatsapp/messages`: histórico isolado por empresa e envio oficial de texto, mídia e modelo aprovado.
+- `POST /api/whatsapp/media` e `GET /api/whatsapp/media/[mediaId]`: upload para a Meta e download autenticado de mídia vinculada à empresa.
+- `GET/POST /api/whatsapp`: verificação e recebimento de eventos assinados; aceita vários números por evento, persiste mensagens e mídia, atualiza status de envio/entrega/leitura/falha e ignora duplicatas.
+- `GET/PATCH /api/whatsapp/conversations`: histórico de conversas, atribuição/transferência a membros da mesma empresa, resolução e modo humano/IA. IA segue fechada por padrão e agente selecionável entre VICK AI, ALFA AI e NEXUS AI; a mudança para IA retorna 403.
+- `GET /api/whatsapp/templates`: sincroniza modelos e seus estados diretamente da Meta.
+- `PUT /api/whatsapp/consents`: registra ou revoga consentimento com origem.
+- `GET/PUT /api/whatsapp/hours`: configura horário e fuso da empresa.
+- `GET /api/whatsapp/health` e `GET /api/whatsapp/usage`: verifica a conexão e resume volume/categorias/custos efetivamente informados. Custo monetário permanece nulo quando a Meta não fornece valor; a plataforma não inventa tarifas.
 
-Logo, habilitar envio ou onboarding sobre o schema atual poderia misturar contas de empresas ou não conseguir validar a janela/consentimento. Não foi executado SQL nem chamada de envio à Meta. A IA permanece bloqueada.
+A tela `/empresa/whatsapp` inicia o Embedded Signup. A caixa de entrada existente já atualiza a cada cinco segundos e lê mensagens sob RLS. O envio usa a API nova e fica bloqueado por padrão; para qualquer teste de envio, ambos `WHATSAPP_SEND_ENABLED=true` e um destinatário autorizado em `WHATSAPP_TEST_RECIPIENTS` são necessários. Ainda assim, não habilitar sem confirmação de que o número é destinatário de teste.
 
-## Trabalho seguro feito nesta branch
+A janela de 24 horas é verificada pelo instante da última mensagem recebida; fora dela, somente modelo aprovado e consentimento registrado são aceitos. Segredos não são enviados ao cliente nem registrados em logs. Os agentes VICK AI, ALFA AI e NEXUS AI não são acionados; a rota de IA permanece desativada.
 
-Esta branch serve como análise compatível e ponto de integração isolado. O Preview pode validar instalação, lint, auditoria, TypeScript e build; ele não comprova conexão Meta, envio/recebimento real nem teste multiempresa. Nenhum segredo ou dado de cliente foi incluído.
+## Testes e bloqueios de ativação
 
-## Plano de compatibilidade para implementação funcional
+O workflow roda lint, testes unitários com respostas simuladas da Graph API, auditoria, TypeScript e build. Também inicia PostgreSQL 16 descartável, aplica a migração duas vezes e verifica isolamento por empresa, acesso negado aos tokens e bloqueio de escrita privilegiada. Isto não aplica migração ao banco Supabase compartilhado.
 
-Antes de habilitar conexão/envio, preparar e revisar uma migração separada, com backup restaurável verificado:
+Credenciais e aprovações da Meta não são necessárias para os testes simulados, mas são necessárias para concluir OAuth e provar conexão real. O teste Meta precisa de App ID, App Secret, Config ID/redirect URI, permissões aprovadas, webhook inscrito e número destinatário de teste. Os envs têm nomes em `.env.example`; nunca enviar segredos pelo chat. Até essa configuração segura, `WHATSAPP_SEND_ENABLED` permanece false e a allowlist vazia.
 
-- tabela de números/contas por organização, com unicidade de `phone_number_id`, estado da conexão e versão da API;
-- tokens de acesso armazenados criptografados no servidor com chave de criptografia dedicada, nunca em tabelas legíveis pelo cliente ou em variáveis `NEXT_PUBLIC_*`;
-- conversas e mensagens associadas a organização, número e contato; IDs de mensagem Meta únicos; tipo, metadados de mídia, timestamps e status;
-- consentimento e instante da última mensagem recebida para aplicar a janela de atendimento de 24 horas; envio fora da janela somente com template aprovado e consentimento válido;
-- atribuição a funcionário e modo de atendimento com IA como flag explicitamente desativada;
-- idempotência de chamadas de saída, auditoria, métricas por categoria e retenção mínima necessária;
-- políticas RLS por organização; rotas privilegiadas autenticam usuário, verificam associação e papel antes de cada operação.
+## Compatibilidade com os outros Works
 
-Após revisão e autorização da migração, implementar endpoints Meta Cloud API versionados para Embedded Signup/OAuth com `state` de uso único, troca de código server-side, envio dos tipos permitidos, consulta de templates, ingestão de status e mídia. Webhook deve responder rápido, verificar assinatura sobre o corpo bruto, enfileirar/processar cada conta e evento, e ignorar duplicatas com segurança. Mídia deve ser baixada apenas via Graph API usando credencial da empresa, com limites de tamanho e validação de tipo; URLs fornecidas pelo cliente não devem ser buscadas pelo servidor.
+Comparação das branches com a referência, sem escrever nelas:
 
-## Dependências externas ainda pendentes
+| Work | Branch | Sobreposição observada |
+|---|---|---|
+| Work 1 — Asaas | `feature/asaas-financeiro-sandbox` (32 commits à frente da referência) | `.env.example`, `package.json`, `schema.sql`; seus arquivos de workflow e APIs financeiras são separados. |
+| Work 1 — operacional | `feature/plataforma-operacional-testes` (20 commits à frente) | Herda mudanças Asaas e adiciona workflow/docs/testes próprios; permissões/equipe são relevantes para atribuição de conversas. |
+| Work 2 — comercial | `feature/site-comercial-vendeon-ai` (40 commits à frente, divergiu por 1 commit) | `package.json` e `package-lock.json`; suas páginas e CSS comerciais ficam sob `app/comercial`. |
+| Work 3 — VENDEON ADMIN | `feature/vendeon-admin` (33 commits à frente) | Herda Asaas e adiciona `app/admin`, rotas/admin e migração própria sob `app/admin/migrations`; painel global deve consumir métricas sem ler tokens WhatsApp. |
 
-A conexão autorizada ao Vercel/GitHub permite inspecionar o projeto e criar esta branch, mas não expõe credenciais da Meta. Para testar onboarding e chamadas reais, a Meta precisa ter App, WhatsApp product, permissões aprovadas, redirect URI e número de teste/autorizado configurados; não registrar tokens no chat. O endpoint oficial configurado no app deverá apontar para o Preview somente quando as variáveis server-side e o schema compatível estiverem prontos. Nenhuma mensagem real deve ser enviada sem um destinatário de teste autorizado.
-
-## Conflitos entre Works
-
-- Work 1 (plataforma/Asaas): potencial sobreposição em `organizations`, autenticação, migrações e políticas RLS. Esta branch parte da referência de WhatsApp e não altera a branch do Work 1.
-- Work 2 (site comercial): potencial sobreposição em `app/page.tsx`, layout, estilos e dependências. Não foi alterado conteúdo comercial.
-- Work 3 (VENDEON ADMIN): potencial sobreposição em organizações, assinaturas, métricas, funcionários, permissões e auditoria. A integração deve fornecer eventos/API, sem assumir a implementação do painel administrativo.
-- Merge futuro exige reconciliar migrações/schema e políticas RLS antes de deploy conjunto.
-
-## Verificação e critério de prontidão
-
-O workflow da branch roda lint, auditoria, TypeScript e build. Resultado READY de Preview verifica somente compilação/deploy. Considerar integração operacional somente após testes de contrato/webhook, isolamento entre duas empresas, idempotência, janela/consentimento, entrega/mídia e template aprovado em ambiente de teste Meta; nenhum deles foi alegado como concluído nesta etapa.
+A branch desta integração altera `.env.example`, `package.json`, workflow WhatsApp, novas rotas WhatsApp e uma migração top-level dedicada. Antes de consolidação, reconciliar env/scripts/dependências com os Works 1–3 e validar as políticas de equipe e RLS; nenhuma dessas branches foi modificada.
