@@ -60,7 +60,7 @@ test("internal notification reads are scoped to the authenticated admin", () => 
   assert.match(migration, /notification\.read/);
   assert.match(migration, /admin_user_id/);
   assert.match(migration, /primary key \(notification_id,admin_user_id\)/);
-  assert.match(migration, /revoke all on public\.admin_company_controls,public\.admin_notification_reads from public,anon,authenticated/);
+  assert.match(migration, /revoke all on public\.admin_company_controls,public\.admin_notification_reads,public\.admin_affiliate_organizations,public\.admin_notification_outbox from public,anon,authenticated/);
 });
 
 test("tenant helper denies suspended organizations and finance routes fail closed", async () => {
