@@ -10,7 +10,8 @@ test("admin server authorization uses a server-side user ID allowlist", () => {
   assert.match(auth, /VENDEON_ADMIN_USER_IDS/);
   assert.match(auth, /auth\.getUser\(token\)/);
   assert.match(auth, /ids\.includes\(data\.user\.id\)/);
-  assert.match(auth, /status: 403/);
+  assert.match(auth, /, 403\)/);
+  assert.match(auth, /cache-control.*no-store/);
   assert.doesNotMatch(auth, /user_metadata|app_metadata/);
 });
 
