@@ -13,7 +13,7 @@ const forbiddenKeys = [
   "OPENAI_API_KEY",
 ];
 const assignment = new RegExp(
-  "(?:" + forbiddenKeys.join("|") + ")\\s*=\\s*([^\\s#\\\"'\x60]{16,})",
+  "(?:" + forbiddenKeys.join("|") + ")[ \\t]*=[ \\t]*([^\\r\\n \\t#\\\"'\x60]{16,})",
   "g"
 );
 const privateKeyHeader = new RegExp(
@@ -44,5 +44,5 @@ if (findings.length) {
   for (const finding of findings) process.stderr.write(`Potential secret: ${finding.rule} in ${finding.path}\n`);
   process.exitCode = 1;
 } else {
-  process.stdout.write(`Secret scan passed for ${tracked.length} tracked files (working tree only; no history scan).\\n`);
+  process.stdout.write(`Secret scan passed for ${tracked.length} tracked files (working tree only; no history scan).\n`);
 }
