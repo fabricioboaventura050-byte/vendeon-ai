@@ -3,6 +3,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { isWithinServiceWindow } from "./whatsapp-policy.mjs";
 import { requestGraph, resolveGraphVersion } from "./whatsapp-meta.mjs";
+import { selectAuthorizedOrganization } from "./whatsapp-organization.mjs";
 
 export type Json = Record<string, unknown>;
 const isRecord = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -33,10 +34,11 @@ export async function authenticate(request: NextRequest) {
 export async function organizationAccess(request: NextRequest, organizationId: string, roles?: string[]) {
   if (!/^[0-9a-f-]{36}$/i.test(organizationId)) throw new ApiError(400, "Empresa inválida.");
   const { user, db } = await authenticate(request);
-  const { data, error } = await db.from("organization_members").select("role")
+  const { data, error } = await db.from("organization_members").select("organization_id,role")
     .eq("organization_id", organizationId).eq("user_id", user.id).maybeSingle();
-  if (error || !data || (roles && !roles.includes(data.role))) throw new ApiError(403, "Acesso negado.");
-  return { user, db, role: data.role as string };
+  const selected = error ? null : selectAuthorizedOrganization(organizationId, data ? [data] : [], roles);
+  if (!selected) throw new ApiError(403, "Acesso negado.");
+  return { user, db, role: selected.role };
 }
 
 export function apiError(error: unknown) {
