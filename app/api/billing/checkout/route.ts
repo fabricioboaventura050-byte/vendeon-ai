@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminClient, asaasRequest, authorizeManager, isUuid, planCatalog, sandboxReady, type BillingPlan } from "../_shared";
+import { managedPlanFromRow } from "../managed-plan.mjs";
 
 export const runtime = "nodejs";
 
@@ -26,6 +27,11 @@ export async function POST(request: NextRequest) {
   const auth = await authorizeManager(request, body.organizationId);
   if (auth.error) return auth.error;
   const { db, userId } = auth;
+  const { data: planRow, error: planError } = await db.from("admin_plans")
+    .select("id,name,monthly_price,active").eq("id", plan).eq("active", true).maybeSingle();
+  if (planError) return NextResponse.json({ error: "Catálogo de planos indisponível. Aplique a migração administrativa após backup aprovado." }, { status: 503 });
+  const managedPlan = managedPlanFromRow(planRow);
+  if (!managedPlan) return NextResponse.json({ error: "Este plano está indisponível para novas assinaturas." }, { status: 409 });
   const { data: previous } = await db.from("billing_contracts").select("id,status,plan,billing_type,asaas_checkout_id,asaas_subscription_id")
     .eq("organization_id", body.organizationId).eq("request_id", body.requestId).maybeSingle();
   if (previous) return NextResponse.json({ contract: previous, checkoutUrl: previous.asaas_checkout_id ? `https://sandbox.asaas.com/checkoutSession/show?id=${encodeURIComponent(previous.asaas_checkout_id)}` : null, reused: true });
@@ -33,7 +39,7 @@ export async function POST(request: NextRequest) {
   const contractId = crypto.randomUUID();
   const { error: insertError } = await db.from("billing_contracts").insert({
     id: contractId, organization_id: body.organizationId, request_id: body.requestId,
-    plan, amount: planCatalog[plan].amount, billing_type: billingType, status: "processing", created_by: userId,
+    plan, amount: managedPlan.amount, billing_type: billingType, status: "processing", created_by: userId,
   });
   if (insertError) {
     if (insertError.code === "23505") return NextResponse.json({ error: "Já existe uma assinatura em andamento para esta empresa. Aguarde a confirmação ou cancele antes de iniciar outra." }, { status: 409 });
@@ -55,7 +61,7 @@ export async function POST(request: NextRequest) {
       const checkout = await asaasRequest<ProviderCheckout>("/checkouts", { method: "POST", body: JSON.stringify({
         billingTypes: ["CREDIT_CARD"], chargeTypes: ["RECURRENT"], externalReference: contractId,
         callback: { successUrl: `${callbackBase}/planos?retorno=aguardando`, cancelUrl: `${callbackBase}/planos?retorno=cancelado`, expiredUrl: `${callbackBase}/planos?retorno=expirado` },
-        items: [{ name: planCatalog[plan].label, quantity: 1, value: planCatalog[plan].amount }],
+        items: [{ name: managedPlan.label, quantity: 1, value: managedPlan.amount }],
         customer: customerId,
         subscription: { cycle: "MONTHLY", nextDueDate: new Date(Date.now() + 86400000).toISOString().slice(0,10) },
         minutesToExpire: 60,
@@ -63,7 +69,7 @@ export async function POST(request: NextRequest) {
       checkoutUrl = `https://sandbox.asaas.com/checkoutSession/show?id=${encodeURIComponent(checkout.id)}`;
       await db.from("billing_contracts").update({ asaas_customer_id: customerId, asaas_checkout_id: checkout.id, status: "checkout_pending", updated_at: new Date().toISOString() }).eq("id", contractId);
     } else {
-      const subscription = await asaasRequest<ProviderSubscription>("/subscriptions", { method: "POST", body: JSON.stringify({ customer: customerId, billingType, value: planCatalog[plan].amount, cycle: "MONTHLY", nextDueDate: new Date(Date.now() + 86400000).toISOString().slice(0,10), description: planCatalog[plan].label, externalReference: contractId }) });
+      const subscription = await asaasRequest<ProviderSubscription>("/subscriptions", { method: "POST", body: JSON.stringify({ customer: customerId, billingType, value: managedPlan.amount, cycle: "MONTHLY", nextDueDate: new Date(Date.now() + 86400000).toISOString().slice(0,10), description: managedPlan.label, externalReference: contractId }) });
       await db.from("billing_contracts").update({ asaas_customer_id: customerId, asaas_subscription_id: subscription.id, status: "pending_payment", updated_at: new Date().toISOString() }).eq("id", contractId);
     }
     return NextResponse.json({ contractId, checkoutUrl, status: "pending_payment", sandbox: true });
