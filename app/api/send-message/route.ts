@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
     const organizationId = parseExplicitOrganizationId(body.organization_id);
     if (!organizationId) throw new ApiError(400, "Selecione uma empresa válida para continuar.");
 
-    const { user, db } = await organizationAccess(request, organizationId, ["owner", "admin", "agent"]);
+    const { db } = await organizationAccess(request, organizationId, ["owner", "admin", "agent"]);
     const to = requireString(body.to, "Destinatário", 30);
     const text = requireString(body.text, "Mensagem", 4000);
 
