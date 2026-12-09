@@ -77,3 +77,8 @@ test("legacy WhatsApp webhook rejects suspended companies before saving messages
   assert.ok(webhook.indexOf("companyStatus === \"suspended\"") < webhook.indexOf("whatsapp_messages?on_conflict"));
   assert.match(webhook, /Controle administrativo indisponível[\s\S]*?status: 503/);
 });
+
+test("security hardening policy migration tolerates the clean schema and reruns", async () => {
+  const hardening = await readFile(new URL("../../../migrations/20261205_test_security_hardening.sql", import.meta.url), "utf8");
+  assert.match(hardening, /drop policy if exists customers_admin_delete on public\.customers;\s*create policy customers_admin_delete/);
+});
