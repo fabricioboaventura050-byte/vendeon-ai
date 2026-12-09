@@ -35,7 +35,17 @@ export async function POST(request: NextRequest) {
     for (const entry of entries) {
       if (!isRecord(entry) || !Array.isArray(entry.changes)) continue;
       for (const change of entry.changes) {
-        if (!isRecord(change) || change.field !== "messages") continue;
+        if (!isRecord(change)) continue;
+        if (change.field === "account_update") {
+          const wabaId = asString(entry.id);
+          if (!wabaId) continue;
+          const { data: account } = await db.from("whatsapp_accounts").select("id,organization_id")
+            .eq("business_account_id", wabaId).maybeSingle();
+          if (account) await db.from("whatsapp_accounts").update({ last_health_check_at: new Date().toISOString() })
+            .eq("id", account.id).eq("organization_id", account.organization_id);
+          continue;
+        }
+        if (change.field !== "messages") continue;
         const value = record(change.value); const phoneId = asString(record(value.metadata).phone_number_id);
         if (!phoneId) continue;
         const { data: account } = await db.from("whatsapp_accounts").select("id,organization_id,phone_number_id")

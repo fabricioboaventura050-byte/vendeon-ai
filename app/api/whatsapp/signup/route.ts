@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { ApiError, apiError, graphRequest, graphVersion, organizationAccess, record, encryptToken } from "@/app/lib/whatsapp-server";
+import { ApiError, apiError, graphRequest, graphVersion, organizationAccess, record, encryptToken, decryptToken } from "@/app/lib/whatsapp-server";
 
 export const runtime = "nodejs";
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -9,6 +9,31 @@ export async function POST(request: NextRequest) {
     const body = record(await request.json().catch(() => null));
     const organizationId = typeof body.organization_id === "string" ? body.organization_id : "";
     const access = await organizationAccess(request, organizationId, ["owner", "admin"]);
+    if (body.action === "register") {
+      const accountId = typeof body.account_id === "string" ? body.account_id : "";
+      const pin = typeof body.pin === "string" ? body.pin : "";
+      if (!/^[0-9a-f-]{36}$/i.test(accountId) || !/^\d{6}$/.test(pin))
+        throw new ApiError(400, "Informe um PIN de verificação em duas etapas com 6 dígitos.");
+      const { data: account } = await access.db.from("whatsapp_accounts")
+        .select("id,business_account_id,phone_number_id,connection_status")
+        .eq("id", accountId).eq("organization_id", organizationId).maybeSingle();
+      if (!account) throw new ApiError(404, "Número conectado não encontrado.");
+      const { data: secret } = await access.db.from("whatsapp_secrets")
+        .select("encrypted_access_token").eq("account_id", account.id).maybeSingle();
+      if (!secret) throw new ApiError(503, "Credencial da Meta não encontrada.");
+      const token = decryptToken(secret.encrypted_access_token, account.id);
+      await graphRequest(`${account.business_account_id}/subscribed_apps`, token, { method: "POST" });
+      await graphRequest(`${account.phone_number_id}/register`, token, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messaging_product: "whatsapp", pin }),
+      });
+      const { error } = await access.db.from("whatsapp_accounts").update({
+        connection_status: "connected", last_health_check_at: new Date().toISOString(),
+        last_error_code: null, last_error_at: null, updated_at: new Date().toISOString(),
+      }).eq("id", account.id).eq("organization_id", organizationId);
+      if (error) throw new ApiError(503, "Número registrado, mas não foi possível atualizar o estado da conexão.");
+      return NextResponse.json({ registered: true });
+    }
     if (body.action === "begin") {
       const state = randomBytes(32).toString("base64url");
       const { error } = await access.db.from("whatsapp_signup_states").insert({
@@ -39,8 +64,8 @@ export async function POST(request: NextRequest) {
     const redirectUri = process.env.META_EMBEDDED_SIGNUP_REDIRECT_URI;
     if (!appId || !appSecret || !redirectUri) throw new ApiError(503, "Embedded Signup ainda não configurado.");
     const url = new URL(`https://graph.facebook.com/${graphVersion()}/oauth/access_token`);
-    url.search = new URLSearchParams({ client_id: appId, client_secret: appSecret, code, redirect_uri: redirectUri }).toString();
-    const tokenResult = record(await fetch(url, { cache: "no-store" }).then(r => r.json()));
+    url.search = new URLSearchParams({ client_id: appId, client_secret: appSecret, code }).toString();
+    const tokenResponse = await fetch(url, { cache: "no-store" });\n    const tokenResult = record(await tokenResponse.json().catch(() => null));\n    if (!tokenResponse.ok) throw new ApiError(502, "A Meta não autorizou a conclusão do cadastro.");
     if (typeof tokenResult.access_token !== "string") throw new ApiError(502, "A Meta não retornou uma credencial válida.");
     const token = tokenResult.access_token;
     const details = record(await graphRequest(`${phoneId}?fields=id,display_phone_number,verified_name,whatsapp_business_account`, token));
@@ -49,7 +74,7 @@ export async function POST(request: NextRequest) {
     const accountFields = {
       organization_id: organizationId, business_account_id: wabaId, phone_number_id: phoneId,
       display_phone_number: details.display_phone_number ?? null, verified_name: details.verified_name ?? null,
-      api_version: graphVersion(), connection_status: "connected", last_health_check_at: new Date().toISOString(),
+      api_version: graphVersion(), connection_status: "pending_setup", last_health_check_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
     const { data: existingAccount } = await access.db.from("whatsapp_accounts")
@@ -83,6 +108,9 @@ export async function POST(request: NextRequest) {
       updated_at: new Date().toISOString(),
     });
     if (secret.error) throw new ApiError(503, "A conexão foi criada, mas a credencial não pôde ser armazenada.");
+    // Subscription is safe to retry; phone registration is completed separately with the owner-entered PIN.
+    try { await graphRequest(`${wabaId}/subscribed_apps`, token, { method: "POST" }); }
+    catch { /* Keep the account pending so the owner can retry registration from the UI. */ }
     return NextResponse.json({ account }, { status: 201 });
   } catch (error) { return apiError(error); }
 }

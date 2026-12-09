@@ -41,7 +41,7 @@ export async function organizationAccess(request: NextRequest, organizationId: s
 
 export function apiError(error: unknown) {
   if (error instanceof ApiError) return Response.json({ error: error.message }, { status: error.status });
-  console.error("WhatsApp API failure", error instanceof Error ? error.message : "unknown");
+  console.error("WhatsApp API failure", error instanceof ApiError ? `status:${error.status}` : error instanceof Error ? error.name : "unknown");
   return Response.json({ error: "Não foi possível concluir a operação." }, { status: 500 });
 }
 
@@ -69,7 +69,7 @@ export function decryptToken(value: string, accountId: string): string {
 }
 
 export function graphVersion(): string {
-  try { return resolveGraphVersion(process.env.META_GRAPH_API_VERSION ?? "v26.0"); }
+  try { return resolveGraphVersion(process.env.META_GRAPH_API_VERSION ?? "v27.0"); }
   catch { throw new ApiError(503, "Versão da Graph API inválida."); }
 }
 export async function graphRequest(path: string, token: string, init: RequestInit = {}) {

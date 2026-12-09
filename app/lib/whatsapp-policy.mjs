@@ -4,7 +4,7 @@ export function isWithinServiceWindow(lastInboundAt, now = Date.now()) {
   const time = Date.parse(lastInboundAt);
   return Number.isFinite(time) && time <= now && now - time < 24 * 60 * 60 * 1000;
 }
-export function maySendTemplate({ approved, consent }) { return approved === true && consent === true; }
+export function maySendTemplate({ approved, consent, revoked }) { return approved === true && consent === true && revoked !== true; }
 export function isValidMetaStatusTransition(current, next) {
   const rank = { accepted: 0, sent: 1, delivered: 2, read: 3, failed: 3, received: 3 };
   if (!(next in rank) || !(current in rank)) return false;

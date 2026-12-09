@@ -12,7 +12,7 @@ create table if not exists public.whatsapp_accounts (
   verified_name text,
   api_version text not null,
   connection_status text not null default 'connected'
-    check (connection_status in ('connected','reconnecting','disconnected','error')),
+    check (connection_status in ('connected','pending_setup','reconnecting','disconnected','error')),
   last_health_check_at timestamptz,
   last_error_code text,
   last_error_at timestamptz,
@@ -29,7 +29,7 @@ create table if not exists public.whatsapp_secrets (
   token_expires_at timestamptz,
   updated_at timestamptz not null default now()
 );
-alter table public.whatsapp_secrets enable row level security;
+alter table public.whatsapp_secrets enable row level security;\nrevoke all on public.whatsapp_secrets from anon, authenticated;
 
 create table if not exists public.whatsapp_signup_states (
   id uuid primary key default gen_random_uuid(),
@@ -40,7 +40,7 @@ create table if not exists public.whatsapp_signup_states (
   created_by uuid not null references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
 );
-alter table public.whatsapp_signup_states enable row level security;
+alter table public.whatsapp_signup_states enable row level security;\nrevoke all on public.whatsapp_signup_states from anon, authenticated;
 
 create table if not exists public.whatsapp_conversations (
   id uuid primary key default gen_random_uuid(),

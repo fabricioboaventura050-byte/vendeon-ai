@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export function resolveGraphVersion(version = "v26.0") {
+export function resolveGraphVersion(version = "v27.0") {
   if (!/^v\d+\.\d+$/.test(version)) throw new Error("Invalid Meta Graph API version");
   return version;
 }
@@ -25,7 +25,7 @@ export function buildMessagePayload({ to, type, text, media, template }) {
   else throw new Error("Unsupported WhatsApp message type");
   return payload;
 }
-export async function requestGraph(path, token, { version = "v26.0", init = {}, fetchImpl = fetch } = {}) {
+export async function requestGraph(path, token, { version = "v27.0", init = {}, fetchImpl = fetch } = {}) {
   const graphVersion = resolveGraphVersion(version);
   if (!/^[A-Za-z0-9_./-]+$/.test(path) || path.includes("..")) throw new Error("Invalid Graph API path");
   const response = await fetchImpl(`https://graph.facebook.com/${graphVersion}/${path.replace(/^\//, "")}`, {
@@ -48,4 +48,21 @@ export function extractWebhookChanges(payload) {
       result.push({ phoneNumberId: change.value.metadata.phone_number_id, value: change.value });
   }
   return result;
+}
+
+export function parseEmbeddedSignupMessage(origin, rawData) {
+  let host;
+  try { host = new URL(origin).hostname.toLowerCase(); } catch { return null; }
+  if (host !== "facebook.com" && !host.endsWith(".facebook.com")) return null;
+  let message = rawData;
+  if (typeof message === "string") {
+    try { message = JSON.parse(message); } catch { return null; }
+  }
+  if (!message || typeof message !== "object" || message.type !== "WA_EMBEDDED_SIGNUP") return null;
+  const data = message.data && typeof message.data === "object" ? message.data : {};
+  return {
+    event: typeof message.event === "string" ? message.event : "",
+    phoneNumberId: typeof data.phone_number_id === "string" ? data.phone_number_id : null,
+    businessAccountId: typeof data.waba_id === "string" ? data.waba_id : null,
+  };
 }

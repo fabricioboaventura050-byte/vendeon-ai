@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { buildMessagePayload, extractWebhookChanges, normalizeStatus, requestGraph, verifyMetaSignature } from "../app/lib/whatsapp-meta.mjs";
+import { buildMessagePayload, extractWebhookChanges, normalizeStatus, parseEmbeddedSignupMessage, requestGraph, verifyMetaSignature } from "../app/lib/whatsapp-meta.mjs";
 
 test("webhook signature authenticates the exact raw body", () => {
   const body = '{"object":"whatsapp_business_account"}';
@@ -23,6 +23,15 @@ test("official message payloads preserve supported media ids and templates", () 
   assert.equal(buildMessagePayload({to:"5511999999999",type:"text",text:"Olá"}).text.body, "Olá");
   assert.throws(() => buildMessagePayload({to:"x",type:"qr"}));
 });
+test("Embedded Signup v4 messages accept Meta string payloads and reject foreign origins", () => {
+  const event = JSON.stringify({type:"WA_EMBEDDED_SIGNUP",event:"FINISH",data:{phone_number_id:"123",waba_id:"456"}});
+  assert.deepEqual(parseEmbeddedSignupMessage("https://www.facebook.com",event), {
+    event:"FINISH", phoneNumberId:"123", businessAccountId:"456",
+  });
+  assert.equal(parseEmbeddedSignupMessage("https://facebook.com.attacker.example",event), null);
+  assert.equal(parseEmbeddedSignupMessage("https://www.facebook.com","{bad json"), null);
+  assert.equal(parseEmbeddedSignupMessage("https://www.facebook.com",{type:"OTHER"}), null);
+});
 test("status updates are idempotent and monotonic", () => {
   assert.equal(normalizeStatus("sent","delivered"), true);
   assert.equal(normalizeStatus("read","sent"), false);
@@ -35,15 +44,15 @@ test("Graph API simulation checks official host, version, auth and payload", asy
     return {ok:true, json:async()=>({messages:[{id:"wamid.test"}]})};
   };
   const result = await requestGraph("123/messages","mock-token", {
-    version:"v23.0", init:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"text"})}, fetchImpl,
+    version:"v27.0", init:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"text"})}, fetchImpl,
   });
-  assert.equal(call.url,"https://graph.facebook.com/v23.0/123/messages");
+  assert.equal(call.url,"https://graph.facebook.com/v27.0/123/messages");
   assert.equal(call.init.headers.Authorization,"Bearer mock-token");
   assert.equal(JSON.parse(call.init.body).type,"text");
   assert.equal(result.messages[0].id,"wamid.test");
-  await assert.rejects(() => requestGraph("../secrets","x",{fetchImpl}));
+  await assert.rejects(() => requestGraph("../secrets","x",{fetchImpl}));\n  await assert.rejects(() => requestGraph("https://evil.test/123/messages","x",{fetchImpl}));
 });
 test("Meta rejection is surfaced as a safe API error status", async () => {
   const fetchImpl = async () => ({ok:false,status:400,json:async()=>({error:{message:"invalid parameter"}})});
-  await assert.rejects(() => requestGraph("123/messages","x",{fetchImpl}), e => e.status === 502);
+  await assert.rejects(() => requestGraph("123/messages","x",{fetchImpl}), e => e.status === 502);\n  const limited = async () => ({ok:false,status:429,json:async()=>({error:{message:"rate limit"}})});\n  await assert.rejects(() => requestGraph("123/messages","x",{fetchImpl:limited}), e => e.status === 503);
 });

@@ -24,6 +24,10 @@ test("only supported official Cloud API message types are enabled", () => {
   for (const type of ["text","image","audio","video","document","template"]) assert.equal(MEDIA_TYPES.has(type), true);
   assert.equal(MEDIA_TYPES.has("qr_automation"), false);
 });
+test("consent remains mandatory for proactive sends and revoked consent blocks templates", () => {
+  assert.equal(maySendTemplate({approved:true, consent:false}), false);
+  assert.equal(maySendTemplate({approved:true, consent:true, revoked:true}), false);
+});
 test("business hours use the configured timezone and day intervals", () => {
   const schedule = { 1: [{open:"09:00",close:"17:00"}] };
   assert.equal(isWithinBusinessHours(schedule, "America/Sao_Paulo", new Date("2026-12-07T15:00:00Z")), true);

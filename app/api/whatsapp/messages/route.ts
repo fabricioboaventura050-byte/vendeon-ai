@@ -27,9 +27,9 @@ export async function POST(request: NextRequest) {
     const accountId = requireString(body.account_id, "Número conectado", 36);
     const phone = requireString(body.to, "Destinatário", 20).replace(/\D/g, "");
     if (!validPhone(phone)) throw new ApiError(400, "Use o telefone no formato internacional.");
-    const { data: account } = await db.from("whatsapp_accounts").select("id,phone_number_id")
+    const { data: account } = await db.from("whatsapp_accounts").select("id,phone_number_id,connection_status")
       .eq("id", accountId).eq("organization_id", org).maybeSingle();
-    if (!account) throw new ApiError(404, "Número conectado não encontrado.");
+    if (!account) throw new ApiError(404, "Número conectado não encontrado.");\n    if (account.connection_status !== "connected") throw new ApiError(409, "Conclua o registro do número antes de enviar mensagens.");
     if (process.env.WHATSAPP_SEND_ENABLED !== "true") throw new ApiError(403, "Envio real desativado até a autorização de destinatário de teste.");
     const allowedRecipients = (process.env.WHATSAPP_TEST_RECIPIENTS ?? "").split(",").map(v => v.replace(/\D/g, "")).filter(Boolean);
     if (!allowedRecipients.includes(phone)) throw new ApiError(403, "Destinatário não consta na lista autorizada de testes.");

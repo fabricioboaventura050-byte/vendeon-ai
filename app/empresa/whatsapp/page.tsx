@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getSupabaseBrowserClient } from "@/app/lib/supabase-browser";
+import { getSupabaseBrowserClient } from "@/app/lib/supabase-browser";\nimport { parseEmbeddedSignupMessage } from "@/app/lib/whatsapp-meta.mjs";
 
 type MetaWindow = Window & { FB?: { init(options: Record<string, unknown>): void; login(callback: (response: Record<string, unknown>) => void, options: Record<string, unknown>): void }; fbAsyncInit?: () => void };
 declare const process: { env: { NEXT_PUBLIC_META_APP_ID?: string; NEXT_PUBLIC_META_CONFIG_ID?: string; NEXT_PUBLIC_META_GRAPH_API_VERSION?: string } };
@@ -10,7 +10,7 @@ export default function WhatsAppSetupPage() {
   const [organizationId, setOrganizationId] = useState("");
   const [accounts, setAccounts] = useState<Record<string, unknown>[]>([]);
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);\n  const [pin, setPin] = useState("");
   const configured = Boolean(process.env.NEXT_PUBLIC_META_APP_ID && process.env.NEXT_PUBLIC_META_CONFIG_ID);
 
   async function session() {
@@ -38,7 +38,7 @@ export default function WhatsAppSetupPage() {
     const w = window as MetaWindow;
     const appId = process.env.NEXT_PUBLIC_META_APP_ID;
     if (appId && !w.FB) {
-      w.fbAsyncInit = () => w.FB?.init({ appId, cookie: true, xfbml: false, version: process.env.NEXT_PUBLIC_META_GRAPH_API_VERSION || "v26.0" });
+      w.fbAsyncInit = () => w.FB?.init({ appId, cookie: true, xfbml: false, version: process.env.NEXT_PUBLIC_META_GRAPH_API_VERSION || "v27.0" });
       const script = document.createElement("script");
       script.src = "https://connect.facebook.net/pt_BR/sdk.js";
       script.async = true; script.defer = true; script.crossOrigin = "anonymous";
@@ -63,12 +63,11 @@ export default function WhatsAppSetupPage() {
       const detailsPromise = new Promise<{ phone_number_id: string; business_account_id: string }>((resolve, reject) => {
         const timer = window.setTimeout(() => reject(new Error("Tempo do cadastro expirado. Inicie novamente.")), 90_000);
         messageHandler = event => {
-          if (event.origin !== "https://www.facebook.com" || typeof event.data !== "object" || !event.data) return;
-          const data = event.data as { type?: string; event?: string; data?: Record<string, unknown> };
-          if (data.type !== "WA_EMBEDDED_SIGNUP") return;
+          const data = parseEmbeddedSignupMessage(event.origin, event.data);
+          if (!data) return;
           if (data.event === "CANCEL" || data.event === "ERROR") { clearTimeout(timer); reject(new Error("Cadastro Meta cancelado ou recusado.")); return; }
-          if (data.event === "FINISH" && typeof data.data?.phone_number_id === "string" && typeof data.data?.waba_id === "string") {
-            clearTimeout(timer); resolve({ phone_number_id: data.data.phone_number_id, business_account_id: data.data.waba_id });
+          if (data.event.startsWith("FINISH") && (data.event !== "FINISH" || !data.phoneNumberId || !data.businessAccountId)) {\n            clearTimeout(timer); reject(new Error("Esse tipo de conclusão Meta ainda requer configuração específica do provedor.")); return;\n          }\n          if (data.event === "FINISH" && data.phoneNumberId && data.businessAccountId) {
+            clearTimeout(timer); resolve({ phone_number_id: data.phoneNumberId, business_account_id: data.businessAccountId });
           }
         };
         window.addEventListener("message", messageHandler);
@@ -81,7 +80,7 @@ export default function WhatsAppSetupPage() {
           if (typeof auth?.code !== "string") reject(new Error("A Meta não autorizou o Embedded Signup."));
           else resolve(auth.code);
         }, { config_id: process.env.NEXT_PUBLIC_META_CONFIG_ID, response_type: "code", override_default_response_type: true, state,
-          extras: { featureType: "whatsapp_embedded_signup", sessionInfoVersion: "3" } });
+          extras: { setup: {} } });
       });
       const [details, code] = await Promise.all([detailsPromise, codePromise]);
       const complete = await fetch("/api/whatsapp/signup", {
@@ -90,11 +89,28 @@ export default function WhatsAppSetupPage() {
       });
       const result = await complete.json();
       if (!complete.ok) throw new Error(result.error || "A Meta não concluiu a conexão.");
-      setMessage("Número oficial conectado.");
+      setMessage("Cadastro Meta recebido. Conclua o registro do número com o PIN de 6 dígitos da empresa.");
       await load();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Falha na conexão Meta."); }
     finally { if (messageHandler) window.removeEventListener("message", messageHandler); setBusy(false); }
   }
+  async function register(accountId: string) {
+    setBusy(true); setMessage("");
+    try {
+      const { token } = await session();
+      const response = await fetch("/api/whatsapp/signup", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: "register", organization_id: organizationId, account_id: accountId, pin }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível registrar o número.");
+      setPin("");
+      setMessage("Número registrado e conectado à Meta.");
+      await load();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Falha ao registrar."); }
+    finally { setBusy(false); }
+  }
+
   return <main style={{ maxWidth: 820, margin: "32px auto", padding: 24 }}>
     <a href="/empresa">← Dados da empresa</a>
     <h1>WhatsApp Business</h1>
@@ -106,6 +122,12 @@ export default function WhatsAppSetupPage() {
     {!configured && <p>O fluxo Embedded Signup aguarda App ID e Config ID da Meta na configuração da Preview.</p>}
     {message && <p role="status">{message}</p>}
     <h2>Números conectados</h2>
-    {accounts.length ? <ul>{accounts.map(a => <li key={String(a.id)}>{String(a.display_phone_number || a.phone_number_id)} — {String(a.connection_status)}</li>)}</ul> : <p>Nenhum número conectado.</p>}
+    {accounts.length ? <ul>{accounts.map(a => <li key={String(a.id)}>
+      {String(a.display_phone_number || a.phone_number_id)} — {String(a.connection_status)}
+      {a.connection_status === "pending_setup" && <div>
+        <label>PIN de registro definido pela empresa (6 dígitos) <input inputMode="numeric" autoComplete="off" maxLength={6} value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ""))} /></label>
+        <button type="button" disabled={busy || pin.length !== 6} onClick={() => void register(String(a.id))}>Registrar número</button>
+      </div>}
+    </li>)}</ul> : <p>Nenhum número conectado.</p>}
   </main>;
 }
