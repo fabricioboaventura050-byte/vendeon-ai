@@ -73,8 +73,8 @@ test("billing tables keep tenant RLS and privileged webhook execution server-onl
 const financialAccessMigration = await read("../migrations/20261209_asaas_financial_read_restriction.sql");
 
 test("financial records are readable only by organization owners and admins after the prepared correction", () => {
-  assert.match(financialAccessMigration, /billing_contracts_read[\\s\\S]{0,180}array\\['owner','admin'\\]/i);
-  assert.match(financialAccessMigration, /billing_payments_read[\\s\\S]{0,180}array\\['owner','admin'\\]/i);
+  assert.match(financialAccessMigration, /billing_contracts_read[\s\S]{0,180}array\['owner','admin'\]/i);
+  assert.match(financialAccessMigration, /billing_payments_read[\s\S]{0,180}array\['owner','admin'\]/i);
   assert.doesNotMatch(financialAccessMigration, /'agent'|'analyst'/i);
   assert.match(financialAccessMigration, /do not apply until the test backup is restorable/i);
 });
