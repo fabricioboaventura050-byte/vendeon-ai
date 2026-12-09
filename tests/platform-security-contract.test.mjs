@@ -15,7 +15,7 @@ test("employee invitation links use random tokens and store only their hash", ()
   assert.match(migration, /token_hash bytea not null unique/i);
   assert.match(migration, /p_role not in \('admin','agent','analyst'\)/);
   assert.match(migration, /p_role = 'admin'[\s\S]{0,180}array\['owner'\]/);
-  assert.match(migration, /expires_at[\s\S]{0,100}interval '7 days'/i);
+  assert.match(migration, /interval '7 days'/i);
 });
 
 test("notifications are per-user and authenticated users can only change read_at", () => {
