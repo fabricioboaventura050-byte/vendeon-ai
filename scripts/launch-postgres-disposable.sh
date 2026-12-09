@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${PGHOST:=127.0.0.1}" "${PGPORT:=5432}" "${PGUSER:=postgres}" "${PGPASSWORD:=postgres}"
+export PGHOST PGPORT PGUSER PGPASSWORD
+integration_root="${1:?integration checkout required}"
+migration_list="${2:?migration list required}"
+repo_root="${3:-.}"
+db="vendeon_launch_test"
+restore_db="vendeon_launch_restore"
+cleanup() {
+  dropdb --if-exists "$restore_db" >/dev/null 2>&1 || true
+  dropdb --if-exists "$db" >/dev/null 2>&1 || true
+  rm -f "${RUNNER_TEMP:-/tmp}/vendeon-launch-synthetic.dump"
+}
+trap cleanup EXIT
+dropdb --if-exists "$db" >/dev/null
+createdb "$db"
+psql -v ON_ERROR_STOP=1 -d "$db" <<'SQL'
+create role anon nologin;
+create role authenticated nologin;
+create role service_role nologin bypassrls;
+create schema auth;
+create schema extensions;
+create table auth.users(
+  id uuid primary key,
+  email text unique,
+  raw_user_meta_data jsonb not null default '{}'::jsonb
+);
+create extension if not exists pgcrypto with schema extensions;
+create or replace function auth.uid() returns uuid language sql stable as
+$$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid $$;
+create or replace function auth.role() returns text language sql stable as
+$$ select nullif(current_setting('request.jwt.claim.role', true),'') $$;
+grant usage on schema auth to authenticated, anon, service_role;
+grant execute on function auth.uid(), auth.role() to authenticated, anon, service_role;
+SQL
+psql -v ON_ERROR_STOP=1 -d "$db" -f "$integration_root/schema.sql"
+while IFS= read -r migration; do
+  printf 'APPLY %s\n' "$migration"
+  psql -v ON_ERROR_STOP=1 -d "$db" -f "$migration"
+done < "$migration_list"
+psql -v ON_ERROR_STOP=1 -d "$db" -f "$repo_root/tests/launch/disposable-access-control.sql"
+printf '\nREPLAYING ALL MIGRATIONS FOR IDEMPOTENCY\n'
+while IFS= read -r migration; do
+  printf 'REPLAY %s\n' "$migration"
+  psql -v ON_ERROR_STOP=1 -d "$db" -f "$migration"
+done < "$migration_list"
+# Synthetic-only backup/restore: no shared project dump or credentials are used.
+pg_dump --format=custom --no-owner --no-acl --file="${RUNNER_TEMP:-/tmp}/vendeon-launch-synthetic.dump" "$db"
+pg_restore --list "${RUNNER_TEMP:-/tmp}/vendeon-launch-synthetic.dump" >/dev/null
+createdb "$restore_db"
+pg_restore --exit-on-error --no-owner --no-acl --dbname="$restore_db" "${RUNNER_TEMP:-/tmp}/vendeon-launch-synthetic.dump"
+source_counts="$(psql -At -d "$db" -c "select (select count(*) from public.organizations)||':'||(select count(*) from public.customers)||':'||(select count(*) from public.billing_contracts)||':'||(select count(*) from public.intelligence_agents)")"
+restored_counts="$(psql -At -d "$restore_db" -c "select (select count(*) from public.organizations)||':'||(select count(*) from public.customers)||':'||(select count(*) from public.billing_contracts)||':'||(select count(*) from public.intelligence_agents)")"
+[[ "$source_counts" == "$restored_counts" ]] || { echo "RESTORE_MISMATCH source=$source_counts restored=$restored_counts" >&2; exit 30; }
+printf 'PASS: disposable PostgreSQL migration replay and synthetic backup restore (%s)\n' "$restored_counts"
