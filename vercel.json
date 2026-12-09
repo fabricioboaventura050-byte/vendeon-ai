@@ -1,5 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "sh scripts/vercel-install.sh",
-  "buildCommand": "sh scripts/vercel-build.sh"
+  "installCommand": "sh scripts/vercel-install.sh"
 }
