@@ -207,13 +207,6 @@ Referências oficiais atualizadas:
 
 ## Preview observado
 
-O Preview atual da branch Launch é [https://vendeon-eov4mt259-vendeon-ai.vercel.app](https://vendeon-eov4mt259-vendeon-ai.vercel.app), associado ao commit `800f7e7`, estado Vercel `READY`. A raiz respondeu HTTP 200 e `/api/billing/status` respondeu HTTP 200 com `ready:false`. `/comercial` respondeu HTTP 404 neste Preview. Esse Preview pertence ao snapshot da branch Launch e não deve ser tratado como Preview da integração atual do Work 2. Não houve promoção para produção.
+A branch de integração atual tem Preview READY em [https://vendeon-o3gkfiw60-vendeon-ai.vercel.app](https://vendeon-o3gkfiw60-vendeon-ai.vercel.app), commit `74238eb949e5793245823cb35822a82c5d4f96cc`. Verifiquei `/comercial` → HTTP 200 e `/api/billing/status` → HTTP 200 com `ready:false`. É somente um Preview; não foi promovido para produção. Este snapshot ainda não contém a migração/API administrativa atual do Work 3 nem a migração/API multiempresa do Work 4, então não representa a plataforma completa.
 
-
-### Registro do último resultado verificável
-
-- Commit testado pelo workflow E2E/aplicação: `800f7e7fd5ea4cf73a32bb1d09385dc97eb545a7`.
-- [Quality gate 48418641067](https://github.com/fabricioboaventura050-byte/vendeon-ai/actions/runs/48418641067): aprovado.
-- [Homologação independente 48418641173](https://github.com/fabricioboaventura050-byte/vendeon-ai/actions/runs/48418641173): módulos 71/71 e build/commercial/E2E aprovado (30/30); PostgreSQL descartável reprovou no bootstrap SQL antes das asserções de segurança, replay e restauração.
-- Capacidade local no mesmo run: 200 requisições / concorrência 20, p50 25 ms, p95 75 ms, zero falhas.
-- O commit atual adicionou isolamento do checkout sob auditoria e do script de carga; os avisos de raiz de repositório do teste anterior devem desaparecer no novo run. A classificação não muda: bloqueada para comercialização por integração incompleta e PostgreSQL/migrações sem aprovação.
+O Preview isolado da branch Launch no commit `800f7e7` também estava READY; a raiz respondeu 200 e billing continuou `ready:false`, mas `/comercial` respondeu 404 nesse snapshot antigo. Para revisar as rotas comerciais deste ciclo, use o Preview da integração acima.
