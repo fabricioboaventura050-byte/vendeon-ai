@@ -2,10 +2,11 @@
 set -euo pipefail
 # Collects migrations from read-only worktree checkouts. Duplicate filenames must have identical content.
 integration_root="${1:?integration checkout required}"
-shift
+output_dir="${2:?persistent output directory required}"
+shift 2
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/files"
+mkdir -p "$tmp/files" "$output_dir"
 for root in "$integration_root" "$@"; do
   [[ -d "$root/migrations" ]] || continue
   while IFS= read -r -d '' file; do
@@ -37,4 +38,5 @@ for name in "${required[@]}"; do
     exit 21
   fi
 done
-find "$tmp/files" -maxdepth 1 -type f -name '*.sql' -print | sort
+cp "$tmp/files/"*.sql "$output_dir/"
+find "$output_dir" -maxdepth 1 -type f -name '*.sql' -print | sort
