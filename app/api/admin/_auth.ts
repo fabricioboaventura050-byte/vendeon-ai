@@ -31,5 +31,9 @@ export function isDenied(value: AdminContext | NextResponse): value is NextRespo
 
 export async function writeAudit(db: SupabaseClient, actorId: string, action: string, details: Record<string, unknown> = {}) {
   // Audit storage is added by the admin migration; the product operation remains usable if it is not installed yet.
-  await db.from("admin_audit_logs").insert({ actor_id: actorId, action, details }).then(() => undefined).catch(() => undefined);
+  try {
+    await db.from("admin_audit_logs").insert({ actor_id: actorId, action, details });
+  } catch {
+    // Keep an audit-table setup issue from changing the result of a completed admin operation.
+  }
 }
