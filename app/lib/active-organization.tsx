@@ -60,7 +60,7 @@ export function ActiveOrganizationProvider({ children }: { children: ReactNode }
       setOrganizations([]); setOrganizationId(""); setError("Não foi possível carregar suas empresas."); setLoading(false); return;
     }
     const rows = memberships ?? [];
-    const ids = [...new Set(rows.map(row => row.organization_id).filter((id): id is string => typeof id === "string"))];
+    const ids = Array.from(new Set(rows.map(row => row.organization_id).filter((id): id is string => typeof id === "string")));
     if (!ids.length) {
       setOrganizations([]); setOrganizationId(""); setError(""); setLoading(false); return;
     }

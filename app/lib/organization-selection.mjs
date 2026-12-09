@@ -1,9 +1,9 @@
 export const ACTIVE_ORGANIZATION_STORAGE_KEY = "vendeon.activeOrganizationId";
 
 export function resolveActiveOrganization(memberships, preferredId = "") {
-  const ids = [...new Set((Array.isArray(memberships) ? memberships : [])
+  const ids = Array.from(new Set((Array.isArray(memberships) ? memberships : [])
     .map(item => item && typeof item.id === "string" ? item.id : item?.organization_id)
-    .filter(id => typeof id === "string" && id.length > 0))];
+    .filter(id => typeof id === "string" && id.length > 0)));
   if (preferredId && ids.includes(preferredId)) return preferredId;
   return ids.length === 1 ? ids[0] : "";
 }

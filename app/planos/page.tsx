@@ -17,6 +17,7 @@ export default function PlansPage(){
   const supabase=getSupabaseBrowserClient();
   const { organizationId, role } = useActiveOrganization();
   const [loadedOrganizationId,setLoadedOrganizationId]=useState("");
+  const [userId,setUserId]=useState("");
   const [plan,setPlan]=useState<Plan>("Inicial");
   const [price,setPrice]=useState(defaults.Inicial);
   const [period,setPeriod]=useState(1);
@@ -31,7 +32,8 @@ export default function PlansPage(){
     void Promise.resolve().then(async()=>{
       const {data:{user}}=await supabase.auth.getUser();
       if(!alive)return;
-      if(!user){setMessage("Entre no painel para consultar a simulação.");setLoading(false);return;}
+      if(!user){setUserId("");setMessage("Entre no painel para consultar a simulação.");setLoading(false);return;}
+      setUserId(user.id);
       if(!organizationId){setMessage("Selecione a empresa ativa no topo para consultar a assinatura simulada.");setLoading(false);return;}
       const {data:s,error:e}=await supabase.from("simulated_subscriptions")
         .select("plan,status,monthly_price,period_months").eq("organization_id",organizationId).maybeSingle();
