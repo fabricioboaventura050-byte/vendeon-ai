@@ -6,12 +6,15 @@ The `/admin` module reads platform data through server routes. Every route verif
 
 Set `VENDEON_ADMIN_USER_IDS` to the platform owner's Supabase Auth user UUID, and make `SUPABASE_SERVICE_ROLE_KEY` available to the `feature/vendeon-admin` Preview environment. Keep both out of browser bundles and chat. Existing Supabase URL and publishable key are used only to validate the session. Do not copy a secret from another branch in code.
 
-Administrative tables are described in `migrations/20261209_vendeon_admin.sql`. The migration has not been applied. Apply it only after a complete, restorable backup has been verified and the owner has approved that exact database operation.
+Administrative tables and reversible company controls are in `migrations/20261209_vendeon_admin.sql`. The migration has not been applied to the shared test database. The status change and audit record are atomic. Apply it only after a restorable backup is verified and the owner approves that exact database operation.
 
 ## Data boundaries
 
 - Financial figures count provider payments marked confirmed/received; test simulations are explicitly identified and never counted as revenue.
-- Costs, AI telemetry, WhatsApp health, commissions, support, and platform settings are read only when real records exist. Empty or absent sources are labeled unavailable.
-- Notification records are internal to the administrative console. End-user delivery is not integrated.
+- VENDEON INTELLIGENCE telemetry reads `intelligence_usage_events`; AI cost is the Work 5 estimate in USD, not a provider invoice. The AI route remains closed.
+- WhatsApp health and recorded usage read Work 4 tables without selecting secrets or calling Meta. Meta-reported cost may be unavailable.
+- Notification records are internal to the administrative console. External delivery is disabled. Support entries and commission amounts are administrative records; no payout is executed.
+- Suspended companies are blocked from tenant access through the shared membership helper and from the billing API. The legacy WhatsApp webhook also checks suspension; the newer Work 4 service-role routes must adopt this same check when the branches are integrated.
 - Admin requests are stored as pending only. Adding an email to the request list cannot grant access; the server allowlist remains the authority.
-- This branch does not call Meta, Asaas, or an AI provider and cannot initiate real messages, charges, or AI runs.
+- Asaas remains Sandbox-only behind its existing disabled-by-default flag. This module does not initiate charges, real messages, or AI runs.
+- `.github/workflows/vendeon-admin-validation.yml` runs app checks and applies the financial, security, Work 4, Work 5, and admin migrations to a temporary PostgreSQL service. It never connects to the shared Supabase project.

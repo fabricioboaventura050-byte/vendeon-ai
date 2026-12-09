@@ -110,6 +110,17 @@ export async function POST(request: NextRequest) {
   const organizationId = Array.isArray(organizationRows) && isRecord(organizationRows[0]) ? organizationRows[0].id : null;
   if (typeof organizationId !== "string") return NextResponse.json({ received: true });
 
+  // The legacy webhook must honor the reversible owner suspension control too.
+  // Fail closed if the control table is unavailable; no message is persisted.
+  const controlLookup = await fetch(
+    supabaseUrl + "/rest/v1/admin_company_controls?organization_id=eq." + encodeURIComponent(organizationId) + "&select=status&limit=1",
+    { headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey }, cache: "no-store" }
+  );
+  if (!controlLookup.ok) return new NextResponse("Controle administrativo indisponível", { status: 503 });
+  const controls: unknown = await controlLookup.json();
+  const companyStatus = Array.isArray(controls) && isRecord(controls[0]) ? controls[0].status : "active";
+  if (companyStatus === "suspended") return NextResponse.json({ received: true, stored: false });
+
   const messages: {
     message_id: string;
     phone_number: string;
@@ -177,4 +188,5 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ received: true });
 
 }
+
 

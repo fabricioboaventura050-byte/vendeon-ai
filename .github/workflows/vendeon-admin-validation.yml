@@ -1,0 +1,114 @@
+name: VENDEON ADMIN validation
+
+on:
+  push:
+    branches: [feature/vendeon-admin]
+  pull_request:
+    branches: [feature/vendeon-admin]
+  workflow_dispatch:
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:admin
+      - run: npm run lint
+      - run: npm run build
+
+  disposable-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vendeon_admin_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d vendeon_admin_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Prepare isolated Supabase-compatible roles
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon nologin;
+          create role authenticated nologin;
+          create role service_role nologin bypassrls;
+          create schema auth;
+          create schema extensions;
+          create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb not null default '{}'::jsonb);
+          create extension if not exists pgcrypto with schema extensions;
+          create or replace function auth.uid() returns uuid language sql stable as $$
+            select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
+          $$;
+          create or replace function auth.role() returns text language sql stable as $$
+            select coalesce(nullif(current_setting('request.jwt.claim.role',true),''),current_user::text)
+          $$;
+          SQL
+      - name: Apply baseline and independent module migrations
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f schema.sql
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261204_test_commercial_features.sql
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261205_test_fresh_schema_policy_cleanup.sql
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261205_test_invitation_digest_fix.sql
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261205_test_security_hardening.sql
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261205_test_asaas_billing.sql
+          git fetch --no-tags origin feature/whatsapp-integracao-final
+          git show FETCH_HEAD:migrations/20261209_whatsapp_cloud_api.sql > "$RUNNER_TEMP/work4-whatsapp.sql"
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/work4-whatsapp.sql"
+          git fetch --no-tags origin feature/vendeon-intelligence
+          git show FETCH_HEAD:migrations/20261209_test_vendeon_intelligence.sql > "$RUNNER_TEMP/work5-intelligence.sql"
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/work5-intelligence.sql"
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f app/admin/migrations/20261209_vendeon_admin.sql
+      - name: Verify suspension, audit atomicity, tenant isolation, and private tables
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 <<'SQL'
+          insert into auth.users(id,email) values
+            ('10000000-0000-4000-8000-000000000001','owner@example.test'),
+            ('10000000-0000-4000-8000-000000000002','other@example.test');
+          insert into public.organizations(id,name) values
+            ('20000000-0000-4000-8000-000000000001','Empresa teste'),
+            ('20000000-0000-4000-8000-000000000002','Outra empresa');
+          insert into public.organization_members(organization_id,user_id,role) values
+            ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','owner'),
+            ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','owner');
+          select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+          do $$ begin
+            if not vendeon_private.user_has_org_role('20000000-0000-4000-8000-000000000001',array['owner']) then raise exception 'active owner access denied'; end if;
+            if vendeon_private.user_has_org_role('20000000-0000-4000-8000-000000000002',array['owner']) then raise exception 'cross-tenant access granted'; end if;
+          end $$;
+          set role service_role;
+          select public.admin_set_company_status('20000000-0000-4000-8000-000000000001','suspended','Validation test','10000000-0000-4000-8000-000000000001');
+          reset role;
+          do $$ begin
+            if vendeon_private.user_has_org_role('20000000-0000-4000-8000-000000000001',array['owner']) then raise exception 'suspended owner access granted'; end if;
+            if (select count(*) from public.admin_audit_logs where action='company.suspended') <> 1 then raise exception 'suspension audit missing'; end if;
+            if has_table_privilege('authenticated','public.admin_expenses','select') then raise exception 'admin table exposed to authenticated'; end if;
+            if not exists(select 1 from public.organizations where id='20000000-0000-4000-8000-000000000001') then raise exception 'organization data deleted'; end if;
+          end $$;
+          set role service_role;
+          select public.admin_set_company_status('20000000-0000-4000-8000-000000000001','active','Validation reactivation','10000000-0000-4000-8000-000000000001');
+          reset role;
+          do $$ begin
+            if not vendeon_private.user_has_org_role('20000000-0000-4000-8000-000000000001',array['owner']) then raise exception 'reactivation failed'; end if;
+            if (select count(*) from public.admin_audit_logs where action in ('company.suspended','company.reactivated')) <> 2 then raise exception 'reactivation audit missing'; end if;
+          end $$;
+          SQL

@@ -100,6 +100,88 @@ create table if not exists public.admin_audit_logs (
   created_at timestamptz not null default now()
 );
 create index if not exists admin_audit_created_idx on public.admin_audit_logs(created_at desc);
+-- Company suspension is a reversible access control; organization and business records remain intact.
+create table if not exists public.admin_company_controls (
+  organization_id uuid primary key references public.organizations(id) on delete restrict,
+  status text not null default 'active' check (status in ('active','suspended')),
+  reason text not null default '',
+  changed_by uuid not null references auth.users(id),
+  changed_at timestamptz not null default now()
+);
+create index if not exists admin_company_controls_status_idx on public.admin_company_controls(status,changed_at desc);
+create table if not exists public.admin_notification_reads (
+  notification_id uuid not null references public.admin_notifications(id) on delete cascade,
+  admin_user_id uuid not null references auth.users(id) on delete cascade,
+  read_at timestamptz not null default now(),
+  primary key (notification_id,admin_user_id)
+);
+alter table public.admin_company_controls enable row level security;
+alter table public.admin_notification_reads enable row level security;
+revoke all on public.admin_company_controls,public.admin_notification_reads from public,anon,authenticated;
+grant all on public.admin_company_controls,public.admin_notification_reads to service_role;
+
+-- An RPC makes the status change and its audit entry atomic. It never deletes organization data.
+create or replace function public.admin_set_company_status(
+  p_organization_id uuid,p_status text,p_reason text,p_actor_id uuid
+) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if p_organization_id is null or p_actor_id is null or p_status is null or p_status not in ('active','suspended')
+     or length(pg_catalog.btrim(coalesce(p_reason,''))) not between 3 and 500 then
+    raise exception 'Invalid company status request';
+  end if;
+  if not exists(select 1 from public.organizations o where o.id=p_organization_id) then
+    raise exception 'Organization not found';
+  end if;
+  insert into public.admin_company_controls(organization_id,status,reason,changed_by,changed_at)
+  values(p_organization_id,p_status,pg_catalog.btrim(p_reason),p_actor_id,pg_catalog.now())
+  on conflict(organization_id) do update set status=excluded.status,reason=excluded.reason,
+    changed_by=excluded.changed_by,changed_at=excluded.changed_at;
+  insert into public.admin_audit_logs(actor_id,action,details)
+  values(p_actor_id,case when p_status='suspended' then 'company.suspended' else 'company.reactivated' end,
+    pg_catalog.jsonb_build_object('organization_id',p_organization_id,'status',p_status,'reason',pg_catalog.btrim(p_reason)));
+end $$;
+revoke all on function public.admin_set_company_status(uuid,text,text,uuid) from public,anon,authenticated;
+grant execute on function public.admin_set_company_status(uuid,text,text,uuid) to service_role;
+
+-- Reuse the shared tenant-membership policy helper so direct customer queries also
+-- stop working for suspended organizations after this migration is installed.
+create or replace function vendeon_private.user_has_org_role(p_organization_id uuid,p_roles text[])
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.organization_members m
+    where m.organization_id=p_organization_id and m.user_id=(select auth.uid()) and m.role=any(p_roles)
+  ) and not exists (
+    select 1 from public.admin_company_controls c
+    where c.organization_id=p_organization_id and c.status='suspended'
+  );
+$$;
+revoke all on function vendeon_private.user_has_org_role(uuid,text[]) from public,anon;
+grant execute on function vendeon_private.user_has_org_role(uuid,text[]) to authenticated;
+
+-- Work 4 originally checks raw memberships in these read policies; replace those
+-- predicates so paused tenants also lose direct authenticated table access.
+do $$
+declare v record;
+begin
+  for v in select * from (values
+    ('whatsapp_accounts','whatsapp_accounts_member_read'),
+    ('whatsapp_conversations','whatsapp_conversations_member_access'),
+    ('whatsapp_messages','whatsapp_messages_member_read'),
+    ('whatsapp_consents','whatsapp_consents_member_access'),
+    ('whatsapp_templates','whatsapp_templates_member_read'),
+    ('whatsapp_business_hours','whatsapp_hours_member_access'),
+    ('whatsapp_usage_events','whatsapp_usage_member_read')
+  ) as policies(table_name,policy_name)
+  loop
+    if pg_catalog.to_regclass('public.'||v.table_name) is not null then
+      execute pg_catalog.format('drop policy if exists %I on public.%I',v.policy_name,v.table_name);
+      execute pg_catalog.format(
+        'create policy %I on public.%I for select to authenticated using (vendeon_private.user_has_org_role(organization_id,array[''owner'',''admin'',''agent'',''analyst'']))',
+        v.policy_name,v.table_name
+      );
+    end if;
+  end loop;
+end $$;
 -- Browser/customer sessions cannot access platform-wide admin schemas. API handlers use service_role only after
 -- verifying the Supabase session and matching the immutable VENDEON_ADMIN_USER_IDS server-side allowlist.
 do $$
@@ -107,7 +189,7 @@ declare t text;
 begin
   foreach t in array array['admin_plans','admin_expenses','admin_ai_usage','admin_whatsapp_status',
     'admin_affiliates','admin_commissions','admin_support_tickets','admin_notifications','admin_users',
-    'admin_platform_settings','admin_audit_logs'] loop
+    'admin_platform_settings','admin_audit_logs','admin_company_controls','admin_notification_reads'] loop
     execute format('alter table public.%I enable row level security',t);
     execute format('revoke all on public.%I from public, anon, authenticated',t);
     execute format('grant all on public.%I to service_role',t);

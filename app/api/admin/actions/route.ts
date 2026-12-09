@@ -30,11 +30,45 @@ export async function POST(request: Request) {
     const status = text(body.status, 30);
     if (!id || !["open", "in_progress", "resolved", "closed"].includes(status)) return NextResponse.json({ error: "Chamado ou situação inválida." }, { status: 400 });
     result = await db.from("admin_support_tickets").update({ status, admin_reply: text(body.reply, 2000), updated_by: userId, updated_at: new Date().toISOString() }).eq("id", id);
+  } else if (action === "ticket.create") {
+    const email = text(body.email, 254).toLowerCase();
+    const subject = text(body.subject, 180);
+    const content = text(body.message, 4000);
+    const organizationId = text(body.organization_id, 80) || null;
+    if (!email.includes("@") || !subject || !content || (organizationId && !/^[0-9a-f-]{36}$/i.test(organizationId))) {
+      return NextResponse.json({ error: "E-mail, assunto e relato são obrigatórios; ID da empresa deve ser válido." }, { status: 400 });
+    }
+    result = await db.from("admin_support_tickets").insert({ email, subject, message: content, organization_id: organizationId, status: "open" });
   } else if (action === "notification.create") {
     const title = text(body.title, 120);
     const message = text(body.message, 1000);
     if (!title || !message) return NextResponse.json({ error: "Informe título e mensagem." }, { status: 400 });
-    result = await db.from("admin_notifications").insert({ title, message, audience: text(body.audience, 40) || "all", created_by: userId });
+    result = await db.from("admin_notifications").insert({ title, message, audience: "admin", created_by: userId });
+  } else if (action === "notification.read") {
+    const notificationId = text(body.id, 80);
+    if (!/^[0-9a-f-]{36}$/i.test(notificationId)) return NextResponse.json({ error: "Notificação inválida." }, { status: 400 });
+    result = await db.from("admin_notification_reads").upsert({ notification_id: notificationId, admin_user_id: userId, read_at: new Date().toISOString() }, { onConflict: "notification_id,admin_user_id" });
+  } else if (action === "company.set-status") {
+    const organizationId = text(body.organization_id, 80);
+    const status = text(body.status, 20);
+    const reason = text(body.reason, 500);
+    if (body.confirmed !== true) return NextResponse.json({ error: "Confirme a alteração antes de continuar." }, { status: 400 });
+    if (!/^[0-9a-f-]{36}$/i.test(organizationId) || !["active", "suspended"].includes(status) || reason.length < 3) {
+      return NextResponse.json({ error: "Empresa, situação e justificativa são obrigatórias." }, { status: 400 });
+    }
+    const { error } = await db.rpc("admin_set_company_status", {
+      p_organization_id: organizationId, p_status: status, p_reason: reason, p_actor_id: userId,
+    });
+    result = { error: error ? { message: error.message } : null };
+  } else if (action === "commission.create") {
+    const affiliateId = text(body.affiliate_id, 80);
+    const organizationId = text(body.organization_id, 80) || null;
+    const value = amount(body.amount);
+    const period = text(body.period_start, 10);
+    if (!/^[0-9a-f-]{36}$/i.test(affiliateId) || (organizationId && !/^[0-9a-f-]{36}$/i.test(organizationId)) || value === null || !/^\d{4}-\d{2}-\d{2}$/.test(period)) {
+      return NextResponse.json({ error: "Afiliado, valor e período válidos são obrigatórios." }, { status: 400 });
+    }
+    result = await db.from("admin_commissions").insert({ affiliate_id: affiliateId, organization_id: organizationId, amount: value, period_start: period, status: "pending" });
   } else if (action === "affiliate.create") {
     const name = text(body.name, 120);
     const email = text(body.email, 254).toLowerCase();
@@ -54,6 +88,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Ação não reconhecida." }, { status: 400 });
   }
   if (result.error) return NextResponse.json({ error: "Não foi possível salvar. Verifique se a migração administrativa foi aplicada após backup e aprovação." }, { status: 503 });
-  await writeAudit(db, userId, action, { record_id: text(body.id, 80) || null });
+  if (action !== "company.set-status") await writeAudit(db, userId, action, { record_id: text(body.id, 80) || null });
   return NextResponse.json({ ok: true });
 }
