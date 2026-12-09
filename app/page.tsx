@@ -169,7 +169,6 @@ export default function Home() {
 
     const generation = ++inboxGeneration.current;
     let running = false;
-    let stopped = false;
     async function refresh() {
       if (!supabase || !organizationId || stopped || running || sendingRef.current) return;
       running = true;
