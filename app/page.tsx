@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 
 type Lead = { id: string; name: string; email: string | null; phone: string | null; stage: string; interest: string | null; value: number };
 type Customer = { id: string; name: string; email: string | null; phone: string | null };
-type Product = { id: string; name: string; description: string | null; price: number; active: boolean };
+type Product = { id: string; name: string; description: string | null; price: number; stock_quantity?: number | null; active: boolean };
 type ChatMessage = { id: string; from: "client" | "agent"; text: string; time: string };
 type Conversation = { id: string; name: string; phone: string; preview: string; time: string; unread: number; messages: ChatMessage[] };
 
@@ -20,6 +20,7 @@ const navItems = [
   { id: "dashboard", label: "Visão geral", icon: "◫" },
   { id: "inbox", label: "Caixa de entrada", icon: "▤" },
   { id: "automation", label: "Automações", icon: "✧" },
+  { id: "intelligence", label: "Agentes e IA", icon: "✦" },
   { id: "contacts", label: "Contatos", icon: "♙" },
   { id: "knowledge", label: "Produtos e respostas", icon: "▣" },
   { id: "plans", label: "Planos", icon: "◇" },
@@ -72,6 +73,7 @@ export default function Home() {
   const [conversationFilter, setConversationFilter] = useState<"all" | "unread">("all");
   const [productName, setProductName] = useState("");
   const [productPrice, setProductPrice] = useState("");
+  const [productStock, setProductStock] = useState("");
   const [productDescription, setProductDescription] = useState("");
   const [editingProductId, setEditingProductId] = useState("");
   const [productSearch, setProductSearch] = useState("");
@@ -358,10 +360,16 @@ export default function Home() {
       setMessage("Confira o preço do produto.");
       return;
     }
+    const stock = productStock.trim() === "" ? null : Number(productStock);
+    if (stock !== null && (!Number.isInteger(stock) || stock < 0)) {
+      setMessage("O estoque precisa ser um número inteiro igual ou maior que zero.");
+      return;
+    }
     const values = {
       name: productName.trim(),
       description: productDescription.trim() || null,
-      price
+      price,
+      stock_quantity: stock
     };
     const query = editingProductId
       ? supabase.from("products").update(values).eq("id", editingProductId).eq("organization_id", organizationId)
@@ -376,13 +384,13 @@ export default function Home() {
       : [data as Product, ...current]);
     const wasEditing = Boolean(editingProductId);
     setEditingProductId("");
-    setProductName(""); setProductPrice(""); setProductDescription("");
+    setProductName(""); setProductPrice(""); setProductStock(""); setProductDescription("");
     setMessage(wasEditing ? "Produto atualizado." : "Produto cadastrado com sucesso.");
   }
 
   function editProduct(product: Product) {
     setEditingProductId(product.id); setProductName(product.name);
-    setProductPrice(String(product.price)); setProductDescription(product.description || "");
+    setProductPrice(String(product.price)); setProductStock(product.stock_quantity == null ? "" : String(product.stock_quantity)); setProductDescription(product.description || "");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -476,7 +484,7 @@ export default function Home() {
       <div className="workspace"><span className="workspace-dot" /><div><small>ESPAÇO DE TRABALHO</small><strong>{user.user_metadata.company_name || "Minha empresa"}</strong></div><span className="chevron">⌄</span></div>
       <div className="nav-caption">MENU PRINCIPAL</div>
       <nav>{navItems.map(item => <button key={item.id} className={`nav-item ${tab === item.id ? "active" : ""}`} onClick={() => {
-        const routes: Record<string, string> = { "company-preview": "/empresa", automation: "/agente", plans: "/planos", "subscriptions-demo": "/planos", "reports-demo": "/relatorios", "team-demo": "/equipe", "notifications-demo": "/notificacoes" };
+        const routes: Record<string, string> = { "company-preview": "/empresa", automation: "/agente", intelligence: "/agentes", plans: "/planos", "subscriptions-demo": "/planos", "reports-demo": "/relatorios", "team-demo": "/equipe", "notifications-demo": "/notificacoes" };
         const destination = routes[item.id];
         if (destination) router.push(destination); else setTab(item.id);
       }}><span className="nav-icon">{item.icon}</span>{item.label}{item.id === "inbox" && conversations.length > 0 && <em>{conversations.length}</em>}</button>)}</nav>
@@ -553,8 +561,8 @@ export default function Home() {
 
       {tab === "knowledge" && <div className="standard-page"><div className="page-heading"><div><div className="eyebrow">CATÁLOGO E BASE DE RESPOSTAS</div><h1>Produtos e respostas</h1><p>Cadastre e consulte produtos da empresa ativa.</p></div></div>
         <section className="surface-card"><h2>Pesquisar produtos</h2><input className="crm-search" aria-label="Pesquisar produtos" placeholder="Buscar por nome ou descrição" value={productSearch} onChange={e => setProductSearch(e.target.value)} /><div className="crm-summary"><span>{filteredProducts.length} produtos cadastrados</span></div></section>
-        <section className="surface-card"><h2>{editingProductId ? "Editar produto ou serviço" : "Cadastrar produto ou serviço"}</h2><p>O cadastro será salvo na empresa ativa. Somente proprietário ou administrador pode gerenciar produtos.</p><form className="product-form" onSubmit={addProduct}><input required maxLength={120} value={productName} onChange={e => setProductName(e.target.value)} placeholder="Nome do produto ou serviço" /><input inputMode="decimal" maxLength={20} required value={productPrice} onChange={e => setProductPrice(e.target.value)} placeholder="Preço (R$)" /><input maxLength={1000} value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Descrição (opcional)" /><button className="connect-btn" type="submit" disabled={!organizationId || !["owner","admin"].includes(memberRole)}>{editingProductId ? "Salvar alterações" : "Cadastrar produto"}</button>{editingProductId&&<button className="outline-btn" type="button" onClick={()=>{setEditingProductId("");setProductName("");setProductPrice("");setProductDescription("");}}>Cancelar</button>}</form></section>
-        <section className="surface-card"><h2>Produtos cadastrados</h2><p>Produtos ativos e arquivados da empresa.</p><div className="table-wrap"><table><thead><tr><th>Produto</th><th>Descrição</th><th>Preço</th><th>Status</th><th>Ações</th></tr></thead><tbody>{filteredProducts.map(p => <tr key={p.id}><td><b>{p.name}</b></td><td>{p.description || "—"}</td><td>{Number(p.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td><td>{p.active ? "Ativo" : "Arquivado"}</td><td><div className="notice-demo-actions"><button type="button" className="outline-btn" disabled={! ["owner","admin"].includes(memberRole)} onClick={()=>editProduct(p)}>Editar</button><button type="button" className="outline-btn" disabled={! ["owner","admin"].includes(memberRole)} onClick={()=>void toggleProduct(p)}>{p.active ? "Arquivar" : "Ativar"}</button></div></td></tr>)}{filteredProducts.length === 0 && <tr><td colSpan={5} className="empty-state">Nenhum produto cadastrado encontrado.</td></tr>}</tbody></table></div></section>
+        <section className="surface-card"><h2>{editingProductId ? "Editar produto ou serviço" : "Cadastrar produto ou serviço"}</h2><p>O cadastro será salvo na empresa ativa. Somente proprietário ou administrador pode gerenciar produtos.</p><form className="product-form" onSubmit={addProduct}><input required maxLength={120} value={productName} onChange={e => setProductName(e.target.value)} placeholder="Nome do produto ou serviço" /><input inputMode="decimal" maxLength={20} required value={productPrice} onChange={e => setProductPrice(e.target.value)} placeholder="Preço (R$)" /><input inputMode="numeric" type="number" min="0" step="1" value={productStock} onChange={e => setProductStock(e.target.value)} placeholder="Estoque (opcional)" aria-label="Quantidade em estoque"/><input maxLength={1000} value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Descrição (opcional)" /><button className="connect-btn" type="submit" disabled={!organizationId || !["owner","admin"].includes(memberRole)}>{editingProductId ? "Salvar alterações" : "Cadastrar produto"}</button>{editingProductId&&<button className="outline-btn" type="button" onClick={()=>{setEditingProductId("");setProductName("");setProductPrice("");setProductStock("");setProductDescription("");}}>Cancelar</button>}</form></section>
+        <section className="surface-card"><h2>Produtos cadastrados</h2><p>Produtos ativos e arquivados da empresa.</p><div className="table-wrap"><table><thead><tr><th>Produto</th><th>Descrição</th><th>Preço</th><th>Estoque</th><th>Status</th><th>Ações</th></tr></thead><tbody>{filteredProducts.map(p => <tr key={p.id}><td><b>{p.name}</b></td><td>{p.description || "—"}</td><td>{Number(p.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td><td>{p.stock_quantity == null ? "Não informado" : p.stock_quantity}</td><td>{p.active ? "Ativo" : "Arquivado"}</td><td><div className="notice-demo-actions"><button type="button" className="outline-btn" disabled={! ["owner","admin"].includes(memberRole)} onClick={()=>editProduct(p)}>Editar</button><button type="button" className="outline-btn" disabled={! ["owner","admin"].includes(memberRole)} onClick={()=>void toggleProduct(p)}>{p.active ? "Arquivar" : "Ativar"}</button></div></td></tr>)}{filteredProducts.length === 0 && <tr><td colSpan={6} className="empty-state">Nenhum produto cadastrado encontrado.</td></tr>}</tbody></table></div></section>
         <section className="surface-card"><h2>Respostas comerciais sugeridas</h2><p>Modelos para revisão humana. Não são enviados automaticamente.</p><div className="response-examples"><div><b>Saudação</b><p>Olá! Como podemos ajudar você hoje?</p></div><div><b>Preço e disponibilidade</b><p>Vou confirmar o preço e a disponibilidade com nossa equipe.</p></div><div><b>Atendimento humano</b><p>Claro! Vou encaminhar sua solicitação para um atendente.</p></div></div></section>
         <p className="dashboard-disclaimer">A IA segue desativada e não responde automaticamente. Os produtos cadastrados são salvos no espaço de trabalho atual.</p>
       </div>}
