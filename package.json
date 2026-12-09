@@ -12,7 +12,8 @@
     "test:intelligence": "node --test tests/intelligence-core.test.mjs tests/intelligence-postgres.test.mjs",
     "test:commercial": "node scripts/test-commercial-routes.mjs",
     "test:all": "npm run test:asaas && npm run test:operational && npm run test:intelligence",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test": "npm run test:all && npm run test:commercial"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
