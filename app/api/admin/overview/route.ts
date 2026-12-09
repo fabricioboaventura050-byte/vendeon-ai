@@ -35,7 +35,7 @@ export async function GET(request: Request) {
     if (table === "whatsapp_usage_events") query = query.order("occurred_at", { ascending: false });
     else if (table !== "admin_notification_reads") query = query.order("created_at", { ascending: false });
     const { data, error } = await query.limit(5000);
-    return error ? { data: [] as DataRow[], available: false, reason: "Tabela ou migração ainda indisponível" } : { data: (data ?? []) as DataRow[], available: true };
+    return error ? { data: [] as DataRow[], available: false, reason: "Tabela ou migração ainda indisponível" } : { data: (data ?? []) as unknown as DataRow[], available: true };
   };
   const names = Object.keys(selectColumns);
   const entries = await Promise.all(names.map(async (name) => [name, await read(name)] as const));
@@ -44,7 +44,7 @@ export async function GET(request: Request) {
   const organizations = rows("organizations");
   const controls = new Map(rows("admin_company_controls").map((row) => [row.organization_id, row]));
   datasets.organizations.data = organizations.map((row) => ({ ...row, admin_status: controls.get(row.id)?.status ?? "active", status_reason: controls.get(row.id)?.reason ?? "" }));
-  const subscriptions = [
+  const subscriptions: DataRow[] = [
     ...rows("billing_contracts").map((item) => ({ ...item, billing_mode: "Asaas Sandbox" })),
     ...rows("simulated_subscriptions").map((item) => ({ ...item, amount: item.monthly_price, billing_mode: "Simulação" })),
   ];
@@ -67,7 +67,7 @@ export async function GET(request: Request) {
   const ai = rows("intelligence_usage_events");
   const wa = rows("whatsapp_accounts");
   const waUsage = rows("whatsapp_usage_events");
-  const readIds = new Set(rows("admin_notification_reads").filter((row) => row.admin_user_id === userId).map((row) => row.notification_id));
+  const readIds = new Set<unknown>(rows("admin_notification_reads").filter((row) => row.admin_user_id === userId).map((row) => row.notification_id));
   datasets.admin_notifications.data = rows("admin_notifications").map((row) => ({ ...row, read: readIds.has(row.id) }));
   return NextResponse.json({
     generatedAt: now.toISOString(),
