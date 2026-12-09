@@ -139,6 +139,6 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:3000/comercial > /dev/null
-          node scripts/launch-local-capacity.mjs http://127.0.0.1:3000
+          node ../scripts/launch-local-capacity.mjs http://127.0.0.1:3000
       - run: npm run test:e2e
         working-directory: integration-under-audit
