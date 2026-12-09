@@ -2,7 +2,9 @@ name: WhatsApp validation
 on:
   workflow_dispatch:
   push:
-    branches: [feature/whatsapp-integracao-validada]
+    branches:
+      - feature/whatsapp-integracao-validada
+      - feature/whatsapp-integracao-final
 permissions:
   contents: read
 jobs:
