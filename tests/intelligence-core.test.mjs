@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { buildOpenAIResponsesPayload, canSimulateRole, createMockResponse, estimateTokens, filterByOrganization, getOpenAIExecutionConfig, runGuardedOpenAIRequest, TEST_PLAN_TOKEN_LIMITS, validateAgentConfiguration, verifyAuthorizedProviderResponse, withinMonthlyLimit } from "../lib/intelligence/core.mjs";
 import { detectKnowledgeDocumentType, isUntrustedInstruction, MAX_KNOWLEDGE_FILE_BYTES, sanitizeDocumentName } from "../lib/intelligence/documents.mjs";
 import { buildConstrainedMessages, IMMUTABLE_AGENT_GUARDRAILS } from "../lib/intelligence/prompt-contract.mjs";
-import { createProviderUsageCallbacks, prepareWhatsAppIntelligenceInput, toAdminUsageProjection, toCrmQualificationEvent } from "../lib/intelligence/integrations.mjs";
+import { createProviderUsageCallbacks, loadAuthorizedProviderFacts, prepareWhatsAppIntelligenceInput, toAdminUsageProjection, toCrmQualificationEvent } from "../lib/intelligence/integrations.mjs";
 
 test("official specialties are safely handled by the simulation", () => {
   const result = createMockResponse({
@@ -196,6 +196,33 @@ test("provider quota RPC adapter maps reservation and finalization and fails clo
   await callbacks.finalizeUsage({ organizationId: enabledAgent.organization_id, actorId: providerActorId, reservationId: "r-1", status: "completed", inputTokens: 8, outputTokens: 4 });
   assert.equal(calls[1].name, "finalize_intelligence_provider_usage");
   await assert.rejects(createProviderUsageCallbacks({ rpc: async () => ({ data: null, error: { message: "offline" } }) }).reserveUsage({}), /reservation failed/i);
+});
+
+test("provider fact loader scopes every query and discards cross-tenant or inactive records", async () => {
+  const org = enabledAgent.organization_id;
+  const calls = [];
+  const tables = {
+    intelligence_knowledge_entries: [
+      { id: "k1", organization_id: org, title: "Troca", content: "Troca em sete dias.", entry_type: "policy" },
+      { id: "k2", organization_id: "20000000-0000-4000-8000-000000000002", title: "Privado", content: "Informação de outra empresa." },
+    ],
+    products: [
+      { id: "p1", organization_id: org, name: "Camisa", description: "Algodão", price: 40, stock_quantity: 3, active: true },
+      { id: "p2", organization_id: org, name: "Inativo", price: 5, stock_quantity: 99, active: false },
+      { id: "p3", organization_id: "20000000-0000-4000-8000-000000000002", name: "Outro", price: 1, stock_quantity: 1, active: true },
+    ],
+  };
+  const client = { from(table) {
+    const query = { select(columns) { calls.push({ table, columns }); return this; }, eq(column, value) { calls.push({ table, column, value }); return this; }, async limit(count) { calls.push({ table, count }); return { data: tables[table], error: null }; } };
+    return query;
+  } };
+  const facts = await loadAuthorizedProviderFacts(client, org);
+  assert.equal(facts.length, 2);
+  assert.ok(facts.every((fact) => fact.organization_id === org && fact.authorized));
+  assert.match(facts.find((fact) => fact.source === "product").content, /R\$\s?40,00/);
+  assert.match(facts.find((fact) => fact.source === "product").content, /Estoque: 3 unidades/);
+  assert.ok(calls.filter((call) => call.column === "organization_id").every((call) => call.value === org));
+  await assert.rejects(loadAuthorizedProviderFacts(client, "not-a-uuid"), /authorized Supabase session/i);
 });
 
 const enabledOpenAIEnv = { VENDEON_OPENAI_ENABLED: "true", OPENAI_API_KEY: "sk-test-key-with-no-network-usage", OPENAI_MODEL: "gpt-4.1-mini" };
