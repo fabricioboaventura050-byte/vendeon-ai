@@ -72,7 +72,7 @@ export default function AdminPanel() {
     const response = await fetch("/api/admin/actions", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ action, ...body }) });
     const result = await response.json().catch(() => ({}));
     setBusy(false); setMessage(response.ok ? "Alteração registrada." : result.error ?? "Não foi possível concluir a alteração.");
-    if (response.ok) { await load(); setForm({ description: "", category: "Operação", amount: "", date: "", name: "", email: "", title: "", detail: "", monthly_price: "", commission_percent: "10", affiliate_id: "", organization_id: "", period_start: "" }); }
+    if (response.ok) { await load(); setForm({ description: "", category: "Operação", amount: "", date: "", name: "", email: "", title: "", detail: "", monthly_price: "", plan_code: "Inicial", plan_active: "true", commission_percent: "10", affiliate_id: "", organization_id: "", period_start: "", payment_id: "", channel: "email", admin_role: "support" }); }
   };
 
   const metrics = payload?.metrics ?? {};
