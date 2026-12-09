@@ -347,7 +347,7 @@ grant execute on function public.admin_write_audited_action(uuid,text,jsonb) to 
 
 -- Calculate from confirmed financial rows. payment_id uniqueness and payment-row locking make retries idempotent.
 create or replace function public.admin_calculate_commission(p_payment_id uuid,p_actor_id uuid)
-returns jsonb language plpgsql security definer set search_path = '' as $
+returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_payment public.billing_payments%rowtype;
   v_affiliate public.admin_affiliates%rowtype;
@@ -381,12 +381,12 @@ begin
     'commission_id',v_id,'payment_id',p_payment_id,'payment_amount',v_payment.amount,
     'commission_percent',v_affiliate.commission_percent,'amount',v_amount,'status','pending'));
   return pg_catalog.jsonb_build_object('commission_id',v_id,'duplicate',false,'status','pending','amount',v_amount);
-end $;
+end $$;
 revoke all on function public.admin_calculate_commission(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.admin_calculate_commission(uuid,uuid) to service_role;
 
 create or replace function public.admin_approve_commission(p_commission_id uuid,p_actor_id uuid)
-returns jsonb language plpgsql security definer set search_path = '' as $
+returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_commission public.admin_commissions%rowtype;
 begin
   if p_commission_id is null or p_actor_id is null then raise exception 'Invalid commission approval'; end if;
@@ -401,7 +401,7 @@ begin
   values(p_actor_id,'commission.approved',pg_catalog.jsonb_build_object(
     'commission_id',p_commission_id,'payment_id',v_commission.payment_id,'amount',v_commission.amount));
   return pg_catalog.jsonb_build_object('commission_id',p_commission_id,'duplicate',false,'status','approved');
-end $;
+end $$;
 revoke all on function public.admin_approve_commission(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.admin_approve_commission(uuid,uuid) to service_role;
 
