@@ -195,3 +195,92 @@ begin
     execute format('grant all on public.%I to service_role',t);
   end loop;
 end $$;
+
+
+-- All non-company admin mutations are executed and audited in one database transaction.
+-- An audit insert failure raises an error and PostgreSQL rolls back the business mutation.
+create or replace function public.admin_write_audited_action(
+  p_actor_id uuid,
+  p_action text,
+  p_payload jsonb
+) returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id text;
+  v_payload jsonb := coalesce(p_payload, '{}'::jsonb);
+begin
+  if p_actor_id is null or p_action is null or pg_catalog.jsonb_typeof(v_payload) <> 'object' then
+    raise exception 'Invalid administrative action';
+  end if;
+
+  case p_action
+    when 'expense.create' then
+      insert into public.admin_expenses(description,category,amount,expense_date,created_by)
+      values (v_payload->>'description',v_payload->>'category',(v_payload->>'amount')::numeric,
+        coalesce((v_payload->>'expense_date')::date,current_date),p_actor_id)
+      returning id::text into v_id;
+    when 'plan.save' then
+      insert into public.admin_plans(id,name,monthly_price,active,description,updated_by)
+      values (v_payload->>'id',v_payload->>'name',(v_payload->>'monthly_price')::numeric,
+        coalesce((v_payload->>'active')::boolean,true),coalesce(v_payload->>'description',''),p_actor_id)
+      on conflict(id) do update set name=excluded.name,monthly_price=excluded.monthly_price,
+        active=excluded.active,description=excluded.description,updated_by=p_actor_id,updated_at=pg_catalog.now()
+      returning id into v_id;
+    when 'ticket.update' then
+      update public.admin_support_tickets
+      set status=v_payload->>'status',admin_reply=coalesce(v_payload->>'admin_reply',''),
+        updated_by=p_actor_id,updated_at=pg_catalog.now()
+      where id=(v_payload->>'id')::uuid
+      returning id::text into v_id;
+    when 'ticket.create' then
+      insert into public.admin_support_tickets(email,subject,message,organization_id,status)
+      values(v_payload->>'email',v_payload->>'subject',v_payload->>'message',
+        nullif(v_payload->>'organization_id','')::uuid,'open')
+      returning id::text into v_id;
+    when 'notification.create' then
+      insert into public.admin_notifications(title,message,audience,created_by)
+      values(v_payload->>'title',v_payload->>'message',coalesce(v_payload->>'audience','admin'),p_actor_id)
+      returning id::text into v_id;
+    when 'notification.read' then
+      insert into public.admin_notification_reads(notification_id,admin_user_id,read_at)
+      values((v_payload->>'notification_id')::uuid,p_actor_id,pg_catalog.now())
+      on conflict(notification_id,admin_user_id) do update set read_at=excluded.read_at
+      returning notification_id::text into v_id;
+    when 'commission.create' then
+      insert into public.admin_commissions(affiliate_id,organization_id,amount,period_start,status)
+      values((v_payload->>'affiliate_id')::uuid,nullif(v_payload->>'organization_id','')::uuid,
+        (v_payload->>'amount')::numeric,(v_payload->>'period_start')::date,'pending')
+      returning id::text into v_id;
+    when 'affiliate.create' then
+      insert into public.admin_affiliates(name,email,commission_percent,status,created_by)
+      values(v_payload->>'name',v_payload->>'email',(v_payload->>'commission_percent')::numeric,'active',p_actor_id)
+      returning id::text into v_id;
+    when 'settings.save' then
+      insert into public.admin_platform_settings(key,value,updated_by,updated_at)
+      values(v_payload->>'key',v_payload->'value',p_actor_id,pg_catalog.now())
+      on conflict(key) do update set value=excluded.value,updated_by=p_actor_id,updated_at=pg_catalog.now()
+      returning key into v_id;
+    when 'admin.request' then
+      insert into public.admin_users(email,role,status,created_by)
+      values(v_payload->>'email','platform_admin','pending_allowlist',p_actor_id)
+      on conflict(email) do update set role='platform_admin',status='pending_allowlist',created_by=p_actor_id
+      returning id::text into v_id;
+    else
+      raise exception 'Unsupported audited administrative action';
+  end case;
+
+  if v_id is null then
+    raise exception 'Administrative target was not found';
+  end if;
+
+  insert into public.admin_audit_logs(actor_id,action,details)
+  values(p_actor_id,p_action,pg_catalog.jsonb_build_object('record_id',v_id));
+
+  return pg_catalog.jsonb_build_object('record_id',v_id);
+end
+$$;
+revoke all on function public.admin_write_audited_action(uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.admin_write_audited_action(uuid,text,jsonb) to service_role;

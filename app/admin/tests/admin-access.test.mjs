@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const auth = await readFile(new URL("../../api/admin/_auth.ts", import.meta.url), "utf8");
 const overview = await readFile(new URL("../../api/admin/overview/route.ts", import.meta.url), "utf8");
 const actions = await readFile(new URL("../../api/admin/actions/route.ts", import.meta.url), "utf8");
-const migration = await readFile(new URL("../migrations/20261209_vendeon_admin.sql", import.meta.url), "utf8");
+const migration = await readFile(new URL("../../../migrations/20261209_test_vendeon_admin.sql", import.meta.url), "utf8");
 
 test("admin server authorization uses a server-side user ID allowlist", () => {
   assert.match(auth, /VENDEON_ADMIN_USER_IDS/);
@@ -78,3 +78,30 @@ test("legacy WhatsApp webhook rejects suspended companies before saving messages
   assert.match(webhook, /Controle administrativo indisponível[\s\S]*?status: 503/);
 });
 
+
+
+test("writeAudit rejects PostgREST failures and unexpected transport failures", async () => {
+  const { writeAudit } = await import("../../api/admin/audit.mjs");
+  const postgrestFailure = { from: () => ({ insert: async () => ({ error: { code: "23514" } }) }) };
+  const transportFailure = { from: () => ({ insert: async () => { throw new Error("transport"); } }) };
+  await assert.rejects(writeAudit(postgrestFailure, "actor", "admin.test"), /ADMIN_AUDIT_WRITE_FAILED/);
+  await assert.rejects(writeAudit(transportFailure, "actor", "admin.test"), /ADMIN_AUDIT_WRITE_FAILED/);
+});
+
+test("all non-company admin mutations use the audited atomic RPC", () => {
+  assert.ok(actions.includes('db.rpc("admin_write_audited_action"'));
+  assert.ok(actions.includes("if (result.error)"));
+  assert.ok(actions.includes("catch {"));
+  assert.ok(actions.includes("status: 503"));
+  assert.ok(!actions.includes("await writeAudit("));
+  assert.ok(migration.includes("admin_write_audited_action"));
+  assert.ok(migration.includes("insert into public.admin_audit_logs(actor_id,action,details)"));
+});
+
+test("company suspension and reactivation have explicit atomic audit paths", () => {
+  assert.ok(actions.includes("admin_set_company_status"));
+  assert.ok(migration.includes("company.suspended"));
+  assert.ok(migration.includes("company.reactivated"));
+  assert.ok(migration.includes("create or replace function public.admin_write_audited_action"));
+  assert.ok(migration.includes("revoke all on function public.admin_write_audited_action(uuid,text,jsonb)"));
+});

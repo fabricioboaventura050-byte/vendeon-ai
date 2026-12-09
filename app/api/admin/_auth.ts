@@ -1,5 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { writeAudit } from "./audit.mjs";
+export { writeAudit };
 
 export type AdminContext = { db: SupabaseClient; userId: string };
 const denied = (message: string, status: number) => NextResponse.json(

@@ -73,7 +73,8 @@ jobs:
           git fetch --no-tags origin feature/vendeon-intelligence
           git show FETCH_HEAD:migrations/20261209_test_vendeon_intelligence.sql > "$RUNNER_TEMP/work5-intelligence.sql"
           psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/work5-intelligence.sql"
-          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f app/admin/migrations/20261209_vendeon_admin.sql
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261209_test_vendeon_admin.sql
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261209_test_vendeon_admin.sql
       - name: Verify suspension, audit atomicity, tenant isolation, and private tables
         env:
           PGPASSWORD: postgres
@@ -88,6 +89,49 @@ jobs:
           insert into public.organization_members(organization_id,user_id,role) values
             ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','owner'),
             ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','owner');
+          do $$ begin
+            if pg_catalog.to_regprocedure('public.admin_write_audited_action(uuid,text,jsonb)') is null then raise exception 'audited action RPC is missing'; end if;
+            if pg_catalog.to_regprocedure('public.admin_set_company_status(uuid,text,text,uuid)') is null then raise exception 'company status RPC is missing'; end if;
+          end $$;
+          create or replace function public.reject_admin_audit() returns trigger
+          language plpgsql as $$
+          begin
+            raise exception 'simulated audit storage failure';
+          end $$;
+          create trigger reject_admin_audit_before_insert before insert on public.admin_audit_logs
+            for each row execute function public.reject_admin_audit();
+          set role service_role;
+          do $$ begin
+            begin
+              perform public.admin_write_audited_action(
+                '10000000-0000-4000-8000-000000000001','expense.create',
+                '{"description":"must rollback","category":"test","amount":1,"expense_date":"2026-12-09"}'::jsonb
+              );
+              raise exception 'expected audit failure did not occur';
+            exception when others then
+              if sqlerrm='expected audit failure did not occur' then raise; end if;
+            end;
+            if exists(select 1 from public.admin_expenses where description='must rollback') then
+              raise exception 'mutation survived failed audit';
+            end if;
+          end $$;
+          do $$ begin
+            begin
+              perform public.admin_set_company_status(
+                '20000000-0000-4000-8000-000000000001','suspended','must rollback',
+                '10000000-0000-4000-8000-000000000001'
+              );
+              raise exception 'expected company audit failure did not occur';
+            exception when others then
+              if sqlerrm='expected company audit failure did not occur' then raise; end if;
+            end;
+            if exists(select 1 from public.admin_company_controls where organization_id='20000000-0000-4000-8000-000000000001') then
+              raise exception 'company suspension survived failed audit';
+            end if;
+          end $$;
+          reset role;
+          drop trigger reject_admin_audit_before_insert on public.admin_audit_logs;
+          drop function public.reject_admin_audit();
           select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
           do $$ begin
             if not vendeon_private.user_has_org_role('20000000-0000-4000-8000-000000000001',array['owner']) then raise exception 'active owner access denied'; end if;

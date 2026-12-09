@@ -6,7 +6,7 @@ The `/admin` module reads platform data through server routes. Every route verif
 
 Set `VENDEON_ADMIN_USER_IDS` to the platform owner's Supabase Auth user UUID, and make `SUPABASE_SERVICE_ROLE_KEY` available to the `feature/vendeon-admin` Preview environment. Keep both out of browser bundles and chat. Existing Supabase URL and publishable key are used only to validate the session. Do not copy a secret from another branch in code.
 
-Administrative tables and reversible company controls are in `migrations/20261209_vendeon_admin.sql`. The migration has not been applied to the shared test database. The status change and audit record are atomic. Apply it only after a restorable backup is verified and the owner approves that exact database operation.
+Administrative tables and reversible company controls are in the repository-root `migrations/20261209_test_vendeon_admin.sql`, matching the module migration layout used by the integration branches. The Work 2 commercial branch has no database migration to order against this change; its files and branch are untouched. The migration has not been applied to the shared test database. The status change and audit record are atomic. Apply it only after a restorable backup is verified and the owner approves that exact database operation.
 
 ## Data boundaries
 
@@ -18,3 +18,6 @@ Administrative tables and reversible company controls are in `migrations/2026120
 - Admin requests are stored as pending only. Adding an email to the request list cannot grant access; the server allowlist remains the authority.
 - Asaas remains Sandbox-only behind its existing disabled-by-default flag. This module does not initiate charges, real messages, or AI runs.
 - `.github/workflows/vendeon-admin-validation.yml` runs app checks and applies the financial, security, Work 4, Work 5, and admin migrations to a temporary PostgreSQL service. It never connects to the shared Supabase project.
+
+
+All administrative writes other than the company-control RPC go through `admin_write_audited_action`. The write and its audit row run in a single PostgreSQL transaction; an audit insert error rolls back the business change. Do not split a critical mutation and its audit into separate Supabase requests. The standalone `writeAudit` helper rejects both PostgREST errors and thrown transport errors.
