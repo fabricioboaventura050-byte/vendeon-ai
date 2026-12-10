@@ -47,7 +47,7 @@ normalized_schema="${RUNNER_TEMP:-/tmp}/vendeon-launch-schema-normalized.sql"
 schema_duplicate_count="$(python3 - "$schema_original" "$normalized_schema" <<'PY'
 import collections, re, sys
 source = open(sys.argv[1], encoding="utf-8").read()
-pattern = re.compile(r"(?im)^create policy\\s+([a-z0-9_]+)\\s+on\\s+([a-z0-9_.]+)")
+pattern = re.compile(r"(?im)^create policy\s+([a-z0-9_]+)\s+on\s+([a-z0-9_.]+)")
 found = [(m.group(1), m.group(2)) for m in pattern.finditer(source)]
 counts = collections.Counter(found)
 duplicates = sum(count - 1 for count in counts.values())
@@ -56,7 +56,7 @@ for (name, table), count in sorted(counts.items()):
         print(f"SCHEMA_DUPLICATE_POLICY: {table}.{name} appears {count} times", file=sys.stderr)
 # The disposable copy adds DROP POLICY before each CREATE POLICY so the run can
 # continue far enough to exercise isolated migration/security tests. The source is never changed.
-normalized = pattern.sub(lambda m: f"drop policy if exists {m.group(1)} on {m.group(2)};\\ncreate policy {m.group(1)} on {m.group(2)}", source)
+normalized = pattern.sub(lambda m: f"drop policy if exists {m.group(1)} on {m.group(2)};\ncreate policy {m.group(1)} on {m.group(2)}", source)
 open(sys.argv[2], "w", encoding="utf-8").write(normalized)
 print(duplicates)
 PY
