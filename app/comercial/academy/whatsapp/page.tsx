@@ -49,7 +49,7 @@ export default function WhatsAppGuidePage() {
       </ul><p>O código OAuth do Embedded Signup é de curta duração e deve ser trocado no servidor; nunca o copie para suporte. Tokens de acesso precisam ficar criptografados em repouso e acessíveis apenas ao servidor. Nenhum segredo, service-role ou chave de criptografia pode ter prefixo <code>NEXT_PUBLIC_</code>. Não copie valores para este guia nem para o chat. Após configurar, gere novo Preview e confira o ambiente antes de testar.</p></article>
       <article className="content-card"><h3>Conectar uma empresa e número</h3><ol>
         <li>No painel, selecione explicitamente a empresa ativa e confirme o nome.</li>
-        <li>Abra <Link href="/empresa/whatsapp" style={{ color: "#16803b", fontWeight: 800 }}>Configurações → WhatsApp</Link> e toque em <strong>Conectar pela Meta</strong>.</li>
+        <li>Na versão do painel que inclui a integração, abra <strong>Configurações → WhatsApp</strong> (rota da aplicação: <code>/empresa/whatsapp</code>) e toque em <strong>Conectar pela Meta</strong>.</li>
         <li>Entre na Meta, escolha o portfólio e a conta WhatsApp certos e selecione o número que a empresa já controla.</li>
         <li>Leia a alternativa exibida: coexistência (se elegível) ou migração. Cancele se a opção afetar a operação atual ou não estiver clara.</li>
         <li>Após o retorno autorizado, confirme a empresa/número no painel. Se solicitado, digite no próprio painel o PIN de seis dígitos definido pela empresa. O fluxo envia o PIN à Meta sem colocá-lo neste material.</li>
