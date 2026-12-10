@@ -67,9 +67,20 @@ if [[ "$schema_duplicate_count" -gt 0 ]]; then
 fi
 schema_file="$normalized_schema"
 psql -v ON_ERROR_STOP=1 -d "$db" -f "$schema_file"
-# The unified schema is a current snapshot, not a pristine migration baseline.
-# Remove only policies in this disposable database so the delivered migration sequence can recreate them.
-psql -At -d "$db" -c "select format('drop policy if exists %I on %I.%I;', policyname, schemaname, tablename) from pg_policies where schemaname not in ('pg_catalog','information_schema')" | psql -v ON_ERROR_STOP=1 -d "$db"
+# The unified schema is a current snapshot. Reset only policies that the collected migrations recreate,
+# preserving baseline read policies that are not owned by those migrations.
+policy_reset_file="${RUNNER_TEMP:-/tmp}/vendeon-launch-policy-reset.sql"
+python3 - "$migration_list" > "$policy_reset_file" <<'PY'
+import re, sys
+for migration in open(sys.argv[1], encoding="utf-8"):
+    path = migration.strip()
+    if not path:
+        continue
+    source = open(path, encoding="utf-8", errors="surrogateescape").read()
+    for name, table in re.findall(r"(?im)^\\s*create\\s+policy\\s+([a-z0-9_]+)\\s+on\\s+([a-z0-9_.]+)", source):
+        print(f"drop policy if exists {name} on {table};")
+PY
+psql -v ON_ERROR_STOP=1 -d "$db" -f "$policy_reset_file"
 echo "DISPOSABLE_BASELINE: cleared existing policies before applying module migrations"
 while IFS= read -r migration; do
   printf 'APPLY %s\n' "$migration"
