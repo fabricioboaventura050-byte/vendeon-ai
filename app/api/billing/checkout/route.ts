@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminClient, asaasRequest, authorizeManager, isUuid, planCatalog, sandboxReady, type BillingPlan } from "../_shared";
+import { recordMonitoringEvent } from "../../../../lib/monitoring/telemetry.mjs";
 
 export const runtime = "nodejs";
 
@@ -69,7 +70,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ contractId, checkoutUrl, status: "pending_payment", sandbox: true });
   } catch (error) {
     const uncertain = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    recordMonitoringEvent({ event: "system.failure", status: uncertain ? 504 : 502, code: "BILLING_CHECKOUT_FAILED" });
     await adminClient().from("billing_contracts").update({ status: uncertain ? "unknown" : "failed", updated_at: new Date().toISOString() }).eq("id", contractId);
-    return NextResponse.json({ error: uncertain ? "Resultado inconclusivo. O sistema não repetirá a criação para evitar cobrança duplicada." : error instanceof Error ? error.message : "Falha ao iniciar cobrança sandbox." }, { status: uncertain ? 504 : 502 });
+    return NextResponse.json({ error: uncertain ? "Resultado inconclusivo. O sistema não repetirá a criação para evitar cobrança duplicada." : "Falha ao iniciar a solicitação no ambiente de testes." }, { status: uncertain ? 504 : 502, headers: { "cache-control": "no-store" } });
   }
 }
