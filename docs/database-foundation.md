@@ -2,6 +2,21 @@
 
 Esta branch foi criada a partir do commit integrado mais recente observado do Work 2: `6439298287259c0ebbdb4678b0812d63741fa5f7`. Ela não altera a branch de integração.
 
+## Commits consultados
+
+| Escopo | Branch/commit consultado |
+|---|---|
+| Work 1 — financeiro Sandbox e contratos Asaas | `feature/asaas-financeiro-sandbox` — `f451104e3a8b191d31490e803f85049fde69e261` |
+| Work 2 — integração atual usada como base | `feature/vendeon-integracao-homologacao` — `6439298287259c0ebbdb4678b0812d63741fa5f7` |
+| Work 3 — VENDEON ADMIN e planos | `feature/vendeon-admin` — `d854d9ea2000fd9c91dd5001c915b0bf0a58ec54` |
+| Work 4 — WhatsApp | `feature/whatsapp-integracao-final` — `a435487cdafb01691a598c4c8a060c6a47b493fd` |
+| Work 5 — VENDEON INTELLIGENCE | `feature/vendeon-intelligence` — `6247210c598bc5410618320d82f2fb0d7031ac43` |
+| Work 6 — VENDEON LAUNCH (auditoria) | `feature/vendeon-launch` — `6c9aa54a46ad2c7689a977639222f07fbe420db1` |
+
+No HEAD integrado consultado, os arquivos financeiros, administrativos, WhatsApp e Intelligence correspondem aos conteúdos das migrations definitivas dos Works; a migration de WhatsApp usa o nome padronizado `20261209_02_...`, Admin `_03_`, Intelligence `_04_`. A migração de hardening integrada contém o `DROP POLICY customers_admin_delete` adicional que torna a recriação de policy segura; o coletor do Work 2 reconhece e verifica essa diferença específica.
+
+O relatório atual do Work 6 ainda documenta o erro de bootstrap e a ausência dos módulos com base no commit integrado antigo `74238eb949e5793245823cb35822a82c5d4f96cc`. O HEAD posterior do Work 2 (`643929...`) já não tem o aviso literal no topo do `schema.sql` e contém uma definição PL/pgSQL completa de `_claim_organization_invitation`. Isso é uma inspeção estática; a correção só será confirmada quando o harness passar em PostgreSQL 17 e o Work 6 repetir a auditoria nesse SHA.
+
 ## Ordem versionada do replay
 
 | Ordem | Arquivo | Fonte |
