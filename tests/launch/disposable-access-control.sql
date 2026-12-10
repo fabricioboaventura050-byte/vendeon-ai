@@ -3,7 +3,8 @@ insert into auth.users(id,email,raw_user_meta_data) values
  ('10000000-0000-4000-8000-000000000001','owner-a@example.test','{"company_name":"Launch Org A"}'),
  ('10000000-0000-4000-8000-000000000002','agent-a@example.test','{"company_name":"Launch Agent"}'),
  ('10000000-0000-4000-8000-000000000003','owner-b@example.test','{"company_name":"Launch Org B"}'),
- ('10000000-0000-4000-8000-000000000004','multi@example.test','{"company_name":"Launch Multi"}')
+ ('10000000-0000-4000-8000-000000000004','multi@example.test','{"company_name":"Launch Multi"}'),
+ ('10000000-0000-4000-8000-000000000005','admin-a@example.test','{"company_name":"Launch Admin A"}')
 on conflict(id) do nothing;
 
 insert into public.organizations(id,name) values
@@ -14,6 +15,7 @@ on conflict(id) do nothing;
 insert into public.organization_members(organization_id,user_id,role) values
  ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','owner'),
  ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','agent'),
+ ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000005','admin'),
  ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','owner'),
  ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000004','analyst'),
  ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000004','agent')
@@ -155,6 +157,26 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004'
 do $launch$
 begin
   if (select count(*) from public.customers) <> 2 then raise exception 'multi-org user does not see exactly its two memberships'; end if;
+end $launch$;
+reset role;
+
+-- The multi-company user is an agent in Org A and an analyst in Org B.
+-- Neither role may read financial contracts in either organization.
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',false);
+do $launch$
+begin
+  if (select count(*) from public.billing_contracts) <> 0 then raise exception 'agent/analyst can see financial contracts'; end if;
+end $launch$;
+reset role;
+
+-- An organization admin may see only its organization's financial contracts.
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',false);
+do $launch$
+begin
+  if (select count(*) from public.billing_contracts) <> 1 then raise exception 'organization admin cannot read own financial contract'; end if;
+  if exists(select 1 from public.billing_contracts where organization_id='20000000-0000-4000-8000-000000000002') then raise exception 'organization admin sees another tenant financial contract'; end if;
 end $launch$;
 reset role;
 
