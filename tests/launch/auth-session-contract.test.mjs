@@ -15,7 +15,7 @@ test("admin authorization resolves the live Supabase session and rejects invalid
   assert.match(source, /cache-control": "no-store"/);
 });
 
-test("intelligence endpoints fail closed for missing, expired, revoked, and invalid bearer sessions", async () => {
+test("intelligence endpoints fail closed for missing, expired, revoked, and invalid bearer sessions", { skip: !root }, async () => {
   const source = await read("app/api/intelligence/_auth.ts");
   assert.match(source, /authorization\.match\(\/\^Bearer/);
   assert.match(source, /if \(!token \|\| !url \|\| !anonKey\) return null/);
@@ -24,7 +24,7 @@ test("intelligence endpoints fail closed for missing, expired, revoked, and inva
   assert.doesNotMatch(source, /SUPABASE_SERVICE_ROLE_KEY/);
 });
 
-test("WhatsApp webhook enforces request-size bounds and signed delivery before persistence", async () => {
+test("WhatsApp webhook enforces request-size bounds and signed delivery before persistence", { skip: !root }, async () => {
   const source = await read("app/api/whatsapp/route.ts");
   assert.match(source, /body\.length > 1_000_000/);
   assert.match(source, /verifyMetaSignature\(body, signature, secret\)/);
