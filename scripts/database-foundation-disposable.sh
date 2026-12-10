@@ -102,10 +102,10 @@ migrations=(
   20261204211032_organization_whatsapp_settings_policy_test.sql
   20261204212845_products_created_at_for_crm_test.sql
   20261204_test_commercial_features.sql
-  20261205_test_asaas_billing.sql
+  20261205_test_security_hardening.sql
   20261205_test_fresh_schema_policy_cleanup.sql
   20261205_test_invitation_digest_fix.sql
-  20261205_test_security_hardening.sql
+  20261205_test_asaas_billing.sql
   20261209_01_asaas_financial_read_restriction.sql
   20261209_02_whatsapp_cloud_api.sql
   20261209_03_test_vendeon_admin.sql
@@ -127,9 +127,9 @@ node --test "$repo_root/tests/admin-billing-plan.test.mjs"
 # are original one-shot migrations, commercial_features has bare CREATE POLICY statements,
 # and Asaas billing would replace the tightened owner/admin policy with its older policy.
 replay_safe=(
+  20261205_test_security_hardening.sql
   20261205_test_fresh_schema_policy_cleanup.sql
   20261205_test_invitation_digest_fix.sql
-  20261205_test_security_hardening.sql
   20261209_01_asaas_financial_read_restriction.sql
   20261209_02_whatsapp_cloud_api.sql
   20261209_03_test_vendeon_admin.sql
