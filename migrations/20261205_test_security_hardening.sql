@@ -18,6 +18,7 @@ grant execute on function vendeon_private.user_has_org_role(uuid,text[]) to auth
 
 drop policy if exists organization_members_manager_read on public.organization_members;
 drop policy if exists own_membership on public.organization_members;
+drop policy if exists organization_members_visible_read on public.organization_members;
 create policy organization_members_visible_read on public.organization_members
 for select to authenticated
 using (

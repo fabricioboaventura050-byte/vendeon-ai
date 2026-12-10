@@ -35,12 +35,12 @@ for root in "$integration_root" "$@"; do
             -e '/^drop policy if exists customers_editor_(insert|update) on public\.customers;$/d' \
             "$tmp/files/$name" | sha256sum | cut -d ' ' -f1)" == "$digest" ]]; then
           printf 'MIGRATION_COMPATIBILITY_PATCH: %s (bootstrap replay policy guards)\n' "$name" >&2
-        elif
-        # The integrated security migration adds one idempotency guard absent in its source.
-        # Verify that removing exactly this line restores byte-identical source content.
-          [[ "$name" == "20261205_test_security_hardening.sql" ]] &&
-          [[ "$(sed '/^drop policy if exists customers_admin_delete on public.customers;$/d' "$tmp/files/$name" | sha256sum | cut -d ' ' -f1)" == "$digest" ]]; then
-          printf 'MIGRATION_COMPATIBILITY_PATCH: %s (idempotent policy replace)\n' "$name" >&2
+        elif [[ "$name" == "20261205_test_security_hardening.sql" ]] &&
+          [[ "$(sed \
+            -e '/^drop policy if exists customers_admin_delete on public\.customers;$/d' \
+            -e '/^drop policy if exists organization_members_visible_read on public\.organization_members;$/d' \
+            "$tmp/files/$name" | sha256sum | cut -d ' ' -f1)" == "$digest" ]]; then
+          printf 'MIGRATION_COMPATIBILITY_PATCH: %s (idempotent policy replacements)\n' "$name" >&2
         else
           printf 'MIGRATION_CONFLICT: %s differs between integration and source snapshots (%s)\n' "$name" "$file" >&2
           exit 20
