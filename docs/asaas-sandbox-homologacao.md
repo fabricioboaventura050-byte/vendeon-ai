@@ -132,3 +132,19 @@ Este roteiro é preparação, não habilita serviços nem representa homologaç�
 ### Correção de permissão financeira preparada — 2026-12-09
 
 A leitura de contratos e pagamentos na migração originalmente aplicada concedia acesso a `owner`, `admin`, `agent` e `analyst`. Para reduzir a exposição de dados financeiros, foi preparada `migrations/20261209_asaas_financial_read_restriction.sql`, que limita essas leituras a `owner` e `admin`. A correção está coberta pelo contrato automatizado. **Ela não foi aplicada ao Supabase**, conforme a restrição de não executar novas migrações sem autorização; o banco continua com as políticas anteriores até a aprovação de aplicação, após backup restaurável.
+
+
+## Sequência final de homologação e pendências do proprietário — 10/12/2026
+
+Estado confirmado na última revisão registrada: API Sandbox e Account ID foram conferidos sem expor a chave; oito variáveis estavam no Preview da branch financeira; `ASAAS_SANDBOX_ENABLED=false`; o webhook aponta para Preview, continua desativado e usa `SEQUENTIALLY`. O valor secreto do token do Asaas não pode ser lido de volta para comparação. Portanto, **alinhamento do token e teste ponta a ponta continuam pendentes**.
+
+### Configurações protegidas no Android
+
+1. Abra [Asaas Sandbox](https://sandbox.asaas.com/), entre na conta Sandbox e localize **Integrações → Webhooks**. Abra o webhook do Preview. Compare manualmente o token configurado aqui com `ASAAS_SANDBOX_WEBHOOK_TOKEN` no Vercel, sem copiar o valor para chat, issue ou log. Se não puder confirmar igualdade, gere/altere o segredo nos dois lados por canal protegido e confirme-o, mantendo o webhook desativado durante a troca.
+2. Em [Vercel — variáveis do projeto](https://vercel.com/vendeon-ai/vendeon-ai/settings/environment-variables), selecione somente **Preview** e a branch `feature/asaas-financeiro-sandbox`. Confirme que `ASAAS_SANDBOX_ENABLED` permanece `false`, a URL de retorno é a do Preview, o Account ID é Sandbox e os segredos Supabase são do projeto de testes. Não altere escopo Production.
+3. No Asaas, confirme a URL do webhook para o endpoint do Preview, eventos de checkout/assinatura/pagamento necessários e `sendType=SEQUENTIALLY`. O modo sequencial preserva a ordem de entrega; só depois da comparação do token habilite o webhook Sandbox e faça um teste de entrega autenticado, ainda com as rotas financeiras fechadas.
+4. Somente após HTTP 200 no evento autenticado, status da aplicação consistente e autorização específica para a rodada, habilite a flag **apenas no Preview** e confira `GET /api/billing/status` com `ready:true`. A base oficial de API deve continuar `https://api-sandbox.asaas.com/v3`.
+5. Execute em empresa de teste e dados fictícios, nesta ordem: Pix pendente → confirmação Sandbox → duplicação do webhook; boleto pendente → confirmação → duplicação; checkout/cartão recorrente → confirmação → geração da renovação; vencimento/inadimplência; cancelamento; estorno e simulação de sucesso/falha; solicitação repetida/concorrente e tentativa de acesso entre empresas. Registre IDs técnicos e estados, nunca dados pessoais ou segredos. Use os 16 contratos simulados/automatizados já existentes como pré-checagem, sem tratá-los como prova de integração real.
+6. Ao terminar, desligue primeiro `ASAAS_SANDBOX_ENABLED` no Preview; confirme `ready:false`/bloqueio das rotas; desative o webhook no Sandbox. Preserve registros para auditoria e mantenha Produção intocada.
+
+A documentação oficial confirma que o Sandbox usa conta e chave separadas da Produção e a base `https://api-sandbox.asaas.com/v3`; os pagamentos podem ser confirmados por endpoints exclusivos do Sandbox. Os endpoints de confirmar/falhar estorno estão disponíveis apenas nesse ambiente. Nenhuma dessas chamadas foi feita nesta etapa.
