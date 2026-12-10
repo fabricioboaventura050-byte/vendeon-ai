@@ -43,30 +43,34 @@ if head -n 1 "$schema_file" | grep -q '^Warning: truncated output'; then
   schema_file="${RUNNER_TEMP:-/tmp}/vendeon-launch-schema.sql"
   schema_warning=1
 fi
-schema_original="$schema_file"
-normalized_schema="${RUNNER_TEMP:-/tmp}/vendeon-launch-schema-normalized.sql"
-schema_duplicate_count="$(python3 - "$schema_original" "$normalized_schema" <<'PY'
-import collections, re, sys
+# Duplicate policy names are safe only when every later CREATE has an explicit
+# DROP POLICY IF EXISTS for that same policy/table in between. Validate the
+# original schema; never rewrite the SQL under test.
+python3 - "$schema_file" <<'PY'
+import re, sys
 source = open(sys.argv[1], encoding="utf-8", errors="surrogateescape").read()
-pattern = re.compile(r"(?im)^create policy\s+([a-z0-9_]+)\s+on\s+([a-z0-9_.]+)")
-found = [(m.group(1), m.group(2)) for m in pattern.finditer(source)]
-counts = collections.Counter(found)
-duplicates = sum(count - 1 for count in counts.values())
-for (name, table), count in sorted(counts.items()):
-    if count > 1:
-        print(f"SCHEMA_DUPLICATE_POLICY: {table}.{name} appears {count} times", file=sys.stderr)
-# The disposable copy adds DROP POLICY before each CREATE POLICY so the run can
-# continue far enough to exercise isolated migration/security tests. The source is never changed.
-normalized = pattern.sub(lambda m: f"drop policy if exists {m.group(1)} on {m.group(2)};\ncreate policy {m.group(1)} on {m.group(2)}", source)
-open(sys.argv[2], "w", encoding="utf-8", errors="surrogateescape").write(normalized)
-print(duplicates)
+create = re.compile(r"(?im)^\\s*create\\s+policy\\s+([a-z0-9_]+)\\s+on\\s+([a-z0-9_.]+)")
+seen = {}
+safe_duplicates = 0
+for match in create.finditer(source):
+    key = (match.group(1).lower(), match.group(2).lower())
+    if key in seen:
+        prior = seen[key]
+        segment = source[prior.end():match.start()]
+        drop = re.compile(
+            r"(?im)^\\s*drop\\s+policy\\s+if\\s+exists\\s+"
+            + re.escape(key[0])
+            + r"\\s+on\\s+"
+            + re.escape(key[1])
+            + r"\\s*;"
+        )
+        if not drop.search(segment):
+            print(f"UNSAFE_DUPLICATE_POLICY: {key[1]}.{key[0]} lacks DROP POLICY IF EXISTS", file=sys.stderr)
+            sys.exit(1)
+        safe_duplicates += 1
+    seen[key] = match
+print(f"PASS: {safe_duplicates} repeated policy definitions have explicit DROP guards")
 PY
-)"
-if [[ "$schema_duplicate_count" -gt 0 ]]; then
-  echo "::warning::Disposable fixture normalized $schema_duplicate_count repeated policy declarations in a temporary copy only; the original integration schema remains blocked."
-  schema_warning=1
-fi
-schema_file="$normalized_schema"
 psql -v ON_ERROR_STOP=1 -d "$db" -f "$schema_file"
 # The unified schema is a current snapshot. Reset only policies that the collected migrations recreate,
 # preserving baseline read policies that are not owned by those migrations.
