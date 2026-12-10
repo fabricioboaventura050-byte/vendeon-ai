@@ -23,9 +23,22 @@ for root in "$integration_root" "$@"; do
     if [[ -f "$tmp/files/$name" ]]; then
       prior="$(sha256sum "$tmp/files/$name" | cut -d ' ' -f1)"
       if [[ "$prior" != "$digest" ]]; then
+        # The integrated commercial migration adds DROP guards only for policies
+        # recreated by schema.sql before migration replay. Strip this explicit
+        # allowlist to require byte-identical module source otherwise.
+        if [[ "$name" == "20261204_test_commercial_features.sql" ]] &&
+          [[ "$(sed -E \
+            -e '/^drop policy if exists invitations_manager_read on public\.organization_invitations;$/d' \
+            -e '/^drop policy if exists notifications_owner_(read|update) on public\.notifications;$/d' \
+            -e '/^drop policy if exists agent_settings_(member_read|manager_insert|manager_update) on public\.agent_settings;$/d' \
+            -e '/^drop policy if exists simulated_subscriptions_(member_read|manager_insert|manager_update) on public\.simulated_subscriptions;$/d' \
+            -e '/^drop policy if exists customers_editor_(insert|update) on public\.customers;$/d' \
+            "$tmp/files/$name" | sha256sum | cut -d ' ' -f1)" == "$digest" ]]; then
+          printf 'MIGRATION_COMPATIBILITY_PATCH: %s (bootstrap replay policy guards)\n' "$name" >&2
+        elif
         # The integrated security migration adds one idempotency guard absent in its source.
         # Verify that removing exactly this line restores byte-identical source content.
-        if [[ "$name" == "20261205_test_security_hardening.sql" ]] &&
+          [[ "$name" == "20261205_test_security_hardening.sql" ]] &&
           [[ "$(sed '/^drop policy if exists customers_admin_delete on public.customers;$/d' "$tmp/files/$name" | sha256sum | cut -d ' ' -f1)" == "$digest" ]]; then
           printf 'MIGRATION_COMPATIBILITY_PATCH: %s (idempotent policy replace)\n' "$name" >&2
         else

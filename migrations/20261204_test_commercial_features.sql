@@ -97,12 +97,15 @@ create policy organization_members_manager_read on public.organization_members
 for select to authenticated
 using (public.user_has_org_role(organization_id, array['owner','admin']));
 
+drop policy if exists invitations_manager_read on public.organization_invitations;
 create policy invitations_manager_read on public.organization_invitations
 for select to authenticated
 using (public.user_has_org_role(organization_id, array['owner','admin']));
 
+drop policy if exists notifications_owner_read on public.notifications;
 create policy notifications_owner_read on public.notifications
 for select to authenticated using (user_id = (select auth.uid()));
+drop policy if exists notifications_owner_update on public.notifications;
 create policy notifications_owner_update on public.notifications
 for update to authenticated
 using (user_id = (select auth.uid()))
@@ -111,23 +114,29 @@ with check (
   and public.user_has_org_role(organization_id, array['owner','admin','agent','analyst'])
 );
 
+drop policy if exists agent_settings_member_read on public.agent_settings;
 create policy agent_settings_member_read on public.agent_settings
 for select to authenticated
 using (public.user_has_org_role(organization_id, array['owner','admin','agent','analyst']));
+drop policy if exists agent_settings_manager_insert on public.agent_settings;
 create policy agent_settings_manager_insert on public.agent_settings
 for insert to authenticated
 with check (public.user_has_org_role(organization_id, array['owner','admin']));
+drop policy if exists agent_settings_manager_update on public.agent_settings;
 create policy agent_settings_manager_update on public.agent_settings
 for update to authenticated
 using (public.user_has_org_role(organization_id, array['owner','admin']))
 with check (public.user_has_org_role(organization_id, array['owner','admin']));
 
+drop policy if exists simulated_subscriptions_member_read on public.simulated_subscriptions;
 create policy simulated_subscriptions_member_read on public.simulated_subscriptions
 for select to authenticated
 using (public.user_has_org_role(organization_id, array['owner','admin','agent','analyst']));
+drop policy if exists simulated_subscriptions_manager_insert on public.simulated_subscriptions;
 create policy simulated_subscriptions_manager_insert on public.simulated_subscriptions
 for insert to authenticated
 with check (public.user_has_org_role(organization_id, array['owner','admin']));
+drop policy if exists simulated_subscriptions_manager_update on public.simulated_subscriptions;
 create policy simulated_subscriptions_manager_update on public.simulated_subscriptions
 for update to authenticated
 using (public.user_has_org_role(organization_id, array['owner','admin']))
@@ -135,11 +144,13 @@ with check (public.user_has_org_role(organization_id, array['owner','admin']));
 
 -- Employees can maintain CRM records; analysts can read only.
 drop policy if exists customers_member_insert on public.customers;
+drop policy if exists customers_editor_insert on public.customers;
 create policy customers_editor_insert on public.customers
 for insert to authenticated with check (
   public.user_has_org_role(organization_id, array['owner','admin','agent'])
 );
 drop policy if exists customers_member_update on public.customers;
+drop policy if exists customers_editor_update on public.customers;
 create policy customers_editor_update on public.customers
 for update to authenticated
 using (public.user_has_org_role(organization_id, array['owner','admin','agent']))
