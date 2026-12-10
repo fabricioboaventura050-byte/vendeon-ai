@@ -14,7 +14,9 @@ repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 suffix="$$"
 snapshot_db="vendeon_snapshot_$suffix"
 migration_db="vendeon_migrations_$suffix"
+restore_db=""
 cleanup() {
+  [[ -z "$restore_db" ]] || dropdb --if-exists "$restore_db" >/dev/null 2>&1 || true
   dropdb --if-exists "$migration_db" >/dev/null 2>&1 || true
   dropdb --if-exists "$snapshot_db" >/dev/null 2>&1 || true
 }
@@ -130,13 +132,8 @@ dump_file="${TMPDIR:-/tmp}/vendeon-foundation-$suffix.dump"
 trap 'rm -f "$dump_file"; cleanup' EXIT INT TERM
 pg_dump --format=custom --no-owner --no-acl --file="$dump_file" "$migration_db"
 pg_restore --list "$dump_file" >/dev/null
-createdb "vendeon_restore_$suffix"
 restore_db="vendeon_restore_$suffix"
-cleanup() {
-  dropdb --if-exists "$restore_db" >/dev/null 2>&1 || true
-  dropdb --if-exists "$migration_db" >/dev/null 2>&1 || true
-  dropdb --if-exists "$snapshot_db" >/dev/null 2>&1 || true
-}
+createdb "$restore_db"
 source_counts="$(psql -X -At -d "$migration_db" -c "select (select count(*) from public.organizations)||':'||(select count(*) from public.customers)||':'||(select count(*) from public.billing_contracts)||':'||(select count(*) from public.intelligence_agents)")"
 pg_restore --exit-on-error --no-owner --no-acl --dbname="$restore_db" "$dump_file"
 restored_counts="$(psql -X -At -d "$restore_db" -c "select (select count(*) from public.organizations)||':'||(select count(*) from public.customers)||':'||(select count(*) from public.billing_contracts)||':'||(select count(*) from public.intelligence_agents)")"
