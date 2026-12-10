@@ -64,7 +64,7 @@ for integrated in "${!migration_pairs[@]}"; do
     printf 'MIGRATION_DRIFT: integration=%s source=%s integration_sha=%s source_sha=%s\n' >&2 \
       "$integrated" "$source" "$(sha256sum "$integrated_path" | cut -d ' ' -f1)" "$(sha256sum "$source_path" | cut -d ' ' -f1)"
   else
-    printf 'MIGRATION_PARITY: %s == %s\n' "$integrated" "$source"
+    printf 'MIGRATION_PARITY: %s == %s\n' "$integrated" "$source" >&2
   fi
 done
 cp "$tmp/files/"*.sql "$output_dir/"
