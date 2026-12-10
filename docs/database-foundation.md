@@ -28,17 +28,17 @@ Atualização consultada antes deste handoff: o ticket #6 do Work 6 solicita aud
 | 5 | `20261204211032_organization_whatsapp_settings_policy_test.sql` | SQL original de `schema_migrations.statements` |
 | 6 | `20261204212845_products_created_at_for_crm_test.sql` | SQL original de `schema_migrations.statements` |
 | 7 | `20261204_test_commercial_features.sql` | Work 1 operacional |
-| 8 | `20261205_test_asaas_billing.sql` | Work 1 financeiro |
+| 8 | `20261205_test_security_hardening.sql` | Work 1 / segurança |
 | 9 | `20261205_test_fresh_schema_policy_cleanup.sql` | Work 1 / schema |
 | 10 | `20261205_test_invitation_digest_fix.sql` | Work 1 / convite |
-| 11 | `20261205_test_security_hardening.sql` | Work 1 / segurança |
+| 11 | `20261205_test_asaas_billing.sql` | Work 1 financeiro |
 | 12 | `20261209_01_asaas_financial_read_restriction.sql` | Work 1 financeiro |
 | 13 | `20261209_02_whatsapp_cloud_api.sql` | Work 4 |
 | 14 | `20261209_03_test_vendeon_admin.sql` | Work 3 |
 | 15 | `20261209_04_test_vendeon_intelligence.sql` | Work 5 |
 | 16 | `20261210_01_asaas_created_by_index.sql` | Correção preparada do advisory |
 
-Os seis primeiros SQLs vieram da coluna `statements` do Supabase de testes em ordem de versão; a comparação dos arquivos foi byte a byte. Os arquivos recuperados permanecem iguais à fonte. Os valores de `rollback` estavam nulos. A migração do índice é uma preparação nova, explícita e idempotente; não foi aplicada ao banco.
+A leitura mais recente de `supabase_migrations.schema_migrations` em `vuwbvibolcmuoecdpuqx` confirma as seis fundacionais, seguidas por `test_commercial_features` (20261205001610), `test_security_hardening` (20261205002336), `test_fresh_schema_policy_cleanup` (20261205004232), `test_invitation_digest_fix` (20261205004414) e `test_asaas_billing` (20261206035112). Os seis SQLs fundacionais foram comparados byte a byte com `statements`: 6/6 idênticos; `rollback` está NULL para todas. `list_migrations` não mostra ainda os módulos posteriores nem o índice. A migração do índice é uma preparação nova, explícita e idempotente; não foi aplicada.
 
 ## Bootstrap e erro de claim
 
@@ -58,7 +58,7 @@ O snapshot `schema.sql` é testado isoladamente. A cadeia de migrations é insta
 ## Conflitos e política de replay
 
 - A migration comercial de 04/12 cria policies que a migration de hardening de 05/12 remove/substitui. A ordem inicial é obrigatória. O Work 2 preparou guardas de bootstrap/replay validadas por hash; esta branch mantém os SQLs fontes recuperados sem editar o histórico.
-- As funções de convite/bootstrap são substituídas gradualmente com `CREATE OR REPLACE`; a versão hardening é a final.
+- O histórico remoto coloca `test_security_hardening` antes de `test_fresh_schema_policy_cleanup`, depois `test_invitation_digest_fix` e `test_asaas_billing`. A ordem do harness foi alinhada ao registro observado, sem reaplicar nada no projeto.
 - A migration Asaas inicial cria policies para membros; a migration `20261209_01` as restringe a owner/admin e precisa continuar por último em relação àquela migration.
 - As seis migrations fundacionais são SQL históricos exatos e não são todas seguras para reaplicar diretamente. A migration comercial também contém `CREATE POLICY` sem `DROP POLICY` prévio. O replay harness não altera esses arquivos históricos: aplica cada versão uma vez e só repete as migrations com replay seguro listado no script. Em operação, a tabela de histórico do Supabase impede reexecução da mesma versão.
 - A migration `20261210_01` adiciona índice à FK `billing_contracts.created_by`; não remove índices existentes.
@@ -75,3 +75,20 @@ VENDEON_DISPOSABLE=YES PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres bash scripts
 ```
 
 Não passe URL Supabase, chave de serviço ou credencial remota. Esse teste faz um backup sintético local e restaura em outro banco descartável. Nenhum workflow do GitHub foi disparado nesta etapa.
+
+## Validação, sequência remota e reversão controlada
+
+Leitura somente de histórico do projeto de testes em 10/12/2026: as versões 20261204012609, 20261204205128, 20261204210704, 20261204210740, 20261204211032, 20261204212845, 20261205001610, 20261205002336, 20261205004232, 20261205004414 e 20261206035112 já constam aplicadas. Não tente reaplicar esses arquivos nem marcar versões como revertidas.
+
+A sequência candidata após o último registro é: `20261209_01_asaas_financial_read_restriction.sql`; `20261209_02_whatsapp_cloud_api.sql`; `20261209_03_test_vendeon_admin.sql`; `20261209_04_test_vendeon_intelligence.sql`; por último `20261210_01_asaas_created_by_index.sql`. Antes de qualquer homologação futura, compare no Dashboard/CLI o histórico remoto completo e as fontes dos Works por hash; esta lista é preparação, não autorização de aplicação.
+
+**Validação somente após autorização futura:** (1) confirmar no Dashboard o ref `vuwbvibolcmuoecdpuqx` e ambiente de teste; (2) obter backup criptografado e comprovar uma restauração offline em PostgreSQL descartável; (3) comparar `supabase migration list --remote` com os onze registros acima e revisar todos os pendentes; (4) rodar primeiro a cadeia inteira em banco PostgreSQL descartável compatível, incluindo RLS, papéis sintéticos, isolamento por tenant, contratos financeiros, índice FK e plano/checkout; (5) salvar SHA dos arquivos, logs sem segredo e contagens de objetos; (6) só com autorização específica aplicar ao projeto de testes um migration por vez pelo fluxo versionado, confirmando o histórico após cada etapa. Não usar SQL Editor para alterar objetos nem executar `migration repair` como substituto de SQL.
+
+**Reversão:** as seis versões históricas não têm rollback armazenado, e remover registros de `schema_migrations` não desfaz SQL. Se uma validação local falhar, descartar somente o banco local criado pelo harness. Se uma alteração futura já tiver sido aplicada ao Supabase de testes, interromper a fila, preservar logs e registrar a versão; corrigir por migration forward revisada. Backup serve primeiro para restauração offline descartável. Não restaurar sobre o projeto compartilhado, não usar `migration down` remoto e não apagar/reparar registros sem autorização e plano validados.
+
+## Configurações que dependem do proprietário
+
+- GitHub: confirmar a franquia e ativar `Stop usage when budget limit is reached` para Actions. O proprietário informou 747 minutos usados, aproximadamente 1.253 restantes, orçamento de US$ 0,00 e nenhuma cobrança registrada; a trava ainda não está confirmada. Nenhum workflow foi executado nesta etapa.
+- Repositório `vendeon-ai-backup`: cadastrar os secrets `TEST_SUPABASE_DB_URL` e `TEST_BACKUP_ENCRYPTION_KEY` depois de revisar o escopo e a trava. Não compartilhar os valores em chat, issue ou log.
+- Supabase Auth: a proteção contra senha vazada continua desligada. O aviso `rls_enabled_no_policy` nas tabelas internas financeiras é informativo e intencional; manter as tabelas inacessíveis a usuários comuns.
+- A documentação atual informa que a proteção contra senha vazada exige plano Pro; não contratar plano pago para estes testes.
