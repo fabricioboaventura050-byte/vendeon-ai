@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - feature/site-comercial-vendeon-ai
+      - feature/vendeon-academy-support
   pull_request:
     branches:
       - feature/integracao-final-vendeon-ai
+      - feature/site-comercial-vendeon-ai
 
 concurrency:
   group: commercial-validation-${{ github.ref }}

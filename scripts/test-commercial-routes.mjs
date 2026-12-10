@@ -5,6 +5,9 @@ const root = process.cwd();
 const routes = [
   ["/comercial", "app/comercial/page.tsx"],
   ["/comercial/academy", "app/comercial/academy/page.tsx"],
+  ["/comercial/academy/primeiros-passos", "app/comercial/academy/primeiros-passos/page.tsx"],
+  ["/comercial/academy/operacao", "app/comercial/academy/operacao/page.tsx"],
+  ["/comercial/academy/whatsapp", "app/comercial/academy/whatsapp/page.tsx"],
   ["/comercial/agentes", "app/comercial/agentes/page.tsx"],
   ["/comercial/ajuda", "app/comercial/ajuda/page.tsx"],
   ["/comercial/faq", "app/comercial/faq/page.tsx"],
@@ -66,6 +69,20 @@ for (const price of ["59,90", "129,90", "249,90"]) {
 }
 check(/não há contratação|não está disponível para compra/i.test(plans), "Planos: aviso de indisponibilidade ausente");
 
+const academy = read("app/comercial/academy/page.tsx");
+for (const guideRoute of ["/comercial/academy/primeiros-passos", "/comercial/academy/operacao", "/comercial/academy/whatsapp"]) {
+  check(academy.includes(guideRoute), "Academy: link para guia ausente (" + guideRoute + ")");
+}
+const whatsappGuide = read("app/comercial/academy/whatsapp/page.tsx");
+for (const phrase of ["Não precisa comprar outra linha", "v4", "v27.0", "account_update", "messages", "consentimento", "24 horas", "WHATSAPP_SEND_ENABLED", "/api/whatsapp", "número empresarial que já controla"]) {
+  check(whatsappGuide.toLowerCase().includes(phrase.toLowerCase()), "Guia WhatsApp: orientação ausente (" + phrase + ")");
+}
+check(/coexistência não é garantida|coexistência não estiver/i.test(whatsappGuide), "Guia WhatsApp: elegibilidade de coexistência não está condicionada");
+check(/não oferece um botão de desconexão|não oferece.*desconexão/i.test(whatsappGuide), "Guia WhatsApp: limite atual de desconexão não está documentado");
+const operationGuide = read("app/comercial/academy/operacao/page.tsx");
+check(/VICK AI, ALFA AI e NEXUS AI/.test(operationGuide) && /permanecem sem execução automática/.test(operationGuide), "Academy: estado dos agentes de IA não está explícito");
+check(/estimativa comercial, não receita recebida/.test(operationGuide), "Academy: limite de valor de CRM não está explícito");
+
 const waitlist = read("app/comercial/pre-lancamento/page.tsx");
 check(/<fieldset\s+disabled/.test(waitlist), "Pré-lançamento: formulário demonstrativo não está desativado");
 check(/não coleta dados pessoais|não aceita nem envia informações/i.test(waitlist), "Pré-lançamento: aviso de não coleta ausente");
@@ -78,5 +95,5 @@ if (failures.length) {
   for (const failure of failures) console.error("- " + failure);
   process.exitCode = 1;
 } else {
-  console.log("Sucesso: 14 rotas, SEO básico, navegação, responsividade, acessibilidade e estados sem cobrança/IA validados.");
+  console.log("Sucesso: " + routes.length + " rotas, SEO básico, tutoriais da Academy, orientações Meta, navegação, responsividade, acessibilidade e estados sem envio/IA validados.");
 }
