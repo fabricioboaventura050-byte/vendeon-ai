@@ -77,11 +77,11 @@ for migration in open(sys.argv[1], encoding="utf-8"):
     if not path:
         continue
     source = open(path, encoding="utf-8", errors="surrogateescape").read()
-    for name, table in re.findall(r"(?im)^\\s*create\\s+policy\\s+([a-z0-9_]+)\\s+on\\s+([a-z0-9_.]+)", source):
+    for name, table in re.findall(r"(?im)^\s*create\s+policy\s+([a-z0-9_]+)\s+on\s+([a-z0-9_.]+)", source):
         print(f"drop policy if exists {name} on {table};")
 PY
 psql -v ON_ERROR_STOP=1 -d "$db" -f "$policy_reset_file"
-echo "DISPOSABLE_BASELINE: cleared existing policies before applying module migrations"
+echo "DISPOSABLE_BASELINE: reset migration-owned policies and preserved baseline reads"
 while IFS= read -r migration; do
   printf 'APPLY %s\n' "$migration"
   psql -v ON_ERROR_STOP=1 -d "$db" -f "$migration"
