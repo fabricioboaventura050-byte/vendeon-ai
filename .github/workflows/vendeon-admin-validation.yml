@@ -63,13 +63,10 @@ jobs:
           PGPASSWORD: postgres
         run: |
           set -euo pipefail
-          git show HEAD:schema.sql > "$RUNNER_TEMP/supabase-base.sql"
-          git show HEAD:migrations/20261209_02_whatsapp_cloud_api.sql > "$RUNNER_TEMP/work4-whatsapp.sql"
-          awk '/^[[:space:]]*create policy / {name=$0; sub(/.*create policy[[:space:]]+/,"",name); sub(/[[:space:]].*/,"",name); table=$0; sub(/.* on /,"",table); sub(/[[:space:]].*/,"",table); print "drop policy if exists " name " on " table ";"} {print}' "$RUNNER_TEMP/supabase-base.sql" > "$RUNNER_TEMP/supabase-base-idempotent.sql"
-          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/supabase-base-idempotent.sql"
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f schema.sql
           psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261205_test_asaas_billing.sql
           psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261209_01_asaas_financial_read_restriction.sql
-          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/work4-whatsapp.sql"
+          psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261209_02_whatsapp_cloud_api.sql
           psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261209_03_test_vendeon_admin.sql
           psql -h localhost -U postgres -d vendeon_admin_test -v ON_ERROR_STOP=1 -f migrations/20261209_03_test_vendeon_admin.sql
       - name: Verify suspension, audit atomicity, tenant isolation, and private tables
