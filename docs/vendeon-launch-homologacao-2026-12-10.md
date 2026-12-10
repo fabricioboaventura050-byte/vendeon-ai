@@ -21,8 +21,8 @@ A auditoria foi independente e somente leitura nas branches Work 1–5. Nenhum m
 
 ## Evidências automatizadas
 
-- [Suíte independente LAUNCH — run 48638077491](https://github.com/fabricioboaventura050-byte/vendeon-ai/actions/runs/48637015728): 3/3 jobs concluídos com sucesso no commit Launch `6c87e12`. Executa contra o checkout do Work 2 no SHA `af279960`.
-- [Quality gate LAUNCH — run 48638077411](https://github.com/fabricioboaventura050-byte/vendeon-ai/actions/runs/48637015803): sucesso no mesmo commit Launch.
+- [Suíte independente LAUNCH — run 48638077491](https://github.com/fabricioboaventura050-byte/vendeon-ai/actions/runs/48638077491): 3/3 jobs concluídos com sucesso no commit Launch `6c87e12`. Executa contra o checkout do Work 2 no SHA `af279960`.
+- [Quality gate LAUNCH — run 48638077411](https://github.com/fabricioboaventura050-byte/vendeon-ai/actions/runs/48638077411): sucesso no mesmo commit Launch.
 - [Homologação independente do Work 2 — run 48635795563](https://github.com/fabricioboaventura050-byte/vendeon-ai/actions/runs/48635795563): sucesso no SHA integrado `af279960`.
 - [Preview Vercel do Work 2](https://vendeon-akyotpd3z-vendeon-ai.vercel.app): estado `READY`, vinculado ao SHA `af279960`. READY do Vercel não equivale a aprovação de segurança nem autorização de lançamento.
 
@@ -86,7 +86,7 @@ Projeto `vuwbvibolcmuoecdpuqx`; nenhuma escrita foi executada.
 ## Impedimentos críticos para comercialização
 
 1. **Backup cifrado sem restauração íntegra comprovada — Work 1.** Critério: workflow isolado conclui restore e checksums/contagens documentados sem conflito de objetos. O backup sintético não substitui essa prova.
-2. **Menor privilégio financeiro não aplicado no projeto de testes compartilhado — Work 1.** Hoje agent/analyst podem ler contratos/pagamentos da própria organização. Critério: migration correctiva revisada, backup validado, autorização para aplicar ao ambiente e teste negativo pós-aplicação; nunca aplicar sem autorização.
+2. **Menor privilégio financeiro não aplicado no projeto de testes compartilhado — Work 1.** Hoje agent/analyst podem ler contratos/pagamentos da própria organização. Critério: migração corretiva revisada, backup validado, autorização para aplicar ao ambiente e teste negativo pós-aplicação; nunca aplicar sem autorização.
 3. **Proteção contra senha comprometida desativada — operador Supabase/Work 1.** Critério: ativada e validada no ambiente que receberá clientes.
 4. **Autenticação/abuso sem teste real — Work 2 e responsáveis dos módulos.** Critério: validar fluxo e revogação real, limites de tentativas/rate limit e bloqueio de abuso com usuários descartáveis, sem SSO Vercel.
 5. **Alertas operacionais sem destino e limiares — Work 2/3/5 + operação.** Critério: alerta sintético de erro, indisponibilidade e consumo excessivo chega ao responsável e o procedimento de resposta é ensaiado.
