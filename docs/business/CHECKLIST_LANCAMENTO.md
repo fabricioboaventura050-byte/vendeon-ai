@@ -25,10 +25,18 @@ A caixa marcada indica evidência; as caixas abertas são decisões ou gates pen
 ## Operação e confiança
 
 - [ ] Jurídico revisar termos, privacidade, contrato beta/comercial, cookies, propriedade intelectual, retenção e subprocessadores.
-- [ ] Definir controlador/operadores, encarregado/canal LGPD, base legal, RIPD quando aplicável, direitos, incidentes e prazos.
+- [ ] Definir quem atua como controlador e operador em cada fluxo, finalidade/base legal por dado, minimização, canal de direitos, responsável/encarregado quando aplicável e retenção por categoria.
+- [ ] Revisar compartilhamento/suboperadores, transferências internacionais, backups, exclusão/portabilidade, dados em conversas, segurança e registro de operações.
+- [ ] Definir resposta e comunicação de incidente conforme LGPD e Resolução ANPD 15/2024; confirmar com jurídico os critérios e prazo aplicáveis ao agente.
+- [ ] Nos termos, descrever entidade contratante, escopo disponível, limitações de WhatsApp/IA, preço, tributos, renovação, cancelamento, reembolso, SLA, propriedade intelectual, segurança, responsabilidade e foro.
+- [ ] Revisar se o CDC e o direito de arrependimento em contratação remota se aplicam ao modelo concreto; não presumir que a regra seja igual para todas as relações B2B.
+- [ ] Confirmar versão final em português simples e acessível, data de vigência, mecanismo de aceite e histórico de versão.
+- [ ] Fontes oficiais para análise jurídica: [LGPD (Lei 13.709/2018)](https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm), [guia ANPD sobre agentes](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-orientativo-para-definicoes-dos-agentes-de-tratamento-de-dados-pessoais-e-do-encarregado), [comunicação de incidentes ANPD](https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis), [CDC](https://planalto.gov.br/ccivil_03/leis/l8078compilado.htm). Revisão profissional continua necessária.
 - [ ] Nomear suporte, canal, horário, SLA, severidades e escalonamento.
 - [ ] Aprovar políticas de cancelamento, estorno, atraso, bloqueio, exportação e eliminação.
 - [ ] Aprovar regra afiliada: taxa, evento de atribuição, duração, estorno, pagamento, documento fiscal, fraude, LGPD e conflitos.
+- [ ] Confirmar se comissão incide sobre valor efetivamente recebido ou bruto; definir atribuição, janela, divisão, estorno/chargeback, inadimplência, cancelamento, fraude, fiscalidade e calendário de prestação de contas.
+- [ ] Confirmar que a administração registra cálculo idempotente e aprovação auditada; o módulo não movimenta dinheiro e não há pagamento de comissão implementado.
 - [ ] Confirmar backup/restauração, disponibilidade, monitoramento e resposta a incidente.
 - [ ] Manter envio externo, cobrança real, marketing afiliado e IA desligados até validações e autorização próprias.
 
