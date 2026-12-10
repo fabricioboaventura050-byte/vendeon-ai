@@ -21,6 +21,7 @@ As migrações específicas integradas foram comparadas por SHA-256 com os arqui
 - O SHA auditado pelo Work 6 (`73d45d3`) e o relatório apontavam uma fotografia anterior da branch integrada. A versão atual da branch tinha corrigido `schema.sql` no commit `1cdf10081ac09e9cf45a38793f9a3e35adf123ba`, substituindo o artefato que continha a linha textual de truncamento e a definição inválida de `claim_organization_invitation` por um snapshot SQL canônico da branch WhatsApp. Nenhuma migração fundacional foi inventada ou reconstruída.
 - `schema.sql` começa com SQL válido e não contém o aviso textual. O replay e o teste de acesso independente foram preparados para rodar contra essa versão.
 - O script independente original continha dois blocos `DO` encerrados com delimitador `$` inválido. A cópia integrada usa `$$` e mantém os mesmos controles e dados sintéticos.
+- O primeiro replay da suíte identificou a política `customers_admin_delete` sendo criada duas vezes: o bootstrap já a declara e a migração de segurança tentava recriá-la sem `DROP`. A migração existente foi corrigida apenas na cópia integrada com `DROP POLICY IF EXISTS`; removendo essa única linha, a cópia volta a ser byte a byte igual à origem. O coletor confere isso explicitamente. A mesma guarda está no trecho correspondente do bootstrap.
 - O verificador independente foi adaptado para reconhecer os nomes ordenados das migrações e para validar as implementações efetivamente integradas (por exemplo, HMAC no helper oficial e autenticação centralizada por `organizationAccess`).
 
 ## Conteúdo integrado
