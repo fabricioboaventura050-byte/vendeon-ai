@@ -67,15 +67,34 @@ if [[ "$schema_duplicate_count" -gt 0 ]]; then
 fi
 schema_file="$normalized_schema"
 psql -v ON_ERROR_STOP=1 -d "$db" -f "$schema_file"
+# The unified schema is a current snapshot, not a pristine migration baseline.
+# Remove only policies in this disposable database so the delivered migration sequence can recreate them.
+psql -v ON_ERROR_STOP=1 -d "$db" <<'SQL'
+do $
+declare item record;
+begin
+  for item in select schemaname, tablename, policyname from pg_policies
+  where schemaname not in ('pg_catalog','information_schema')
+  loop
+    execute format('drop policy if exists %I on %I.%I', item.policyname, item.schemaname, item.tablename);
+  end loop;
+end $;
+SQL
+echo "DISPOSABLE_BASELINE: cleared existing policies before applying module migrations"
 while IFS= read -r migration; do
   printf 'APPLY %s\n' "$migration"
   psql -v ON_ERROR_STOP=1 -d "$db" -f "$migration"
 done < "$migration_list"
 psql -v ON_ERROR_STOP=1 -d "$db" -f "$repo_root/tests/launch/disposable-access-control.sql"
 printf '\nREPLAYING ALL MIGRATIONS FOR IDEMPOTENCY\n'
+replay_warning=0
 while IFS= read -r migration; do
   printf 'REPLAY %s\n' "$migration"
-  psql -v ON_ERROR_STOP=1 -d "$db" -f "$migration"
+  if ! psql -v ON_ERROR_STOP=1 -d "$db" -f "$migration"; then
+    echo "::error::Migration replay failed; continue with disposable backup/restore evidence."
+    replay_warning=1
+    break
+  fi
 done < "$migration_list"
 # Synthetic-only backup/restore: no shared project dump or credentials are used.
 pg_dump --format=custom --no-owner --no-acl --file="${RUNNER_TEMP:-/tmp}/vendeon-launch-synthetic.dump" "$db"
@@ -86,6 +105,10 @@ source_counts="$(psql -At -d "$db" -c "select (select count(*) from public.organ
 restored_counts="$(psql -At -d "$restore_db" -c "select (select count(*) from public.organizations)||':'||(select count(*) from public.customers)||':'||(select count(*) from public.billing_contracts)||':'||(select count(*) from public.intelligence_agents)")"
 [[ "$source_counts" == "$restored_counts" ]] || { echo "RESTORE_MISMATCH source=$source_counts restored=$restored_counts" >&2; exit 30; }
 printf 'PASS: disposable PostgreSQL migration replay and synthetic backup restore (%s)\n' "$restored_counts"
+if [[ "$replay_warning" == 1 ]]; then
+  echo "BLOCKER: migration replay is not idempotent; the migration owner must correct it before launch." >&2
+  exit 23
+fi
 if [[ "$schema_warning" == 1 ]]; then
   echo "BLOCKER: integration schema.sql contains repeated policy definitions or a non-SQL tool warning; Work 2 must repair the original source before fresh-schema homologation." >&2
   exit 22
