@@ -50,8 +50,23 @@ begin
   if has_table_privilege('authenticated','public.whatsapp_signup_states','select') then raise exception 'authenticated can SELECT whatsapp_signup_states'; end if;
   if has_table_privilege('authenticated','public.admin_audit_logs','select') then raise exception 'authenticated can SELECT admin_audit_logs'; end if;
   if has_table_privilege('authenticated','public.admin_company_controls','select') then raise exception 'authenticated can SELECT admin_company_controls'; end if;
+  if has_function_privilege('authenticated','public.admin_set_company_status(uuid,text,text,uuid)','execute') then raise exception 'authenticated can execute admin_set_company_status'; end if;
+  if has_function_privilege('authenticated','public.admin_write_audited_action(uuid,text,jsonb)','execute') then raise exception 'authenticated can execute admin_write_audited_action'; end if;
   if exists(select 1 from public.intelligence_agents where execution_enabled) then raise exception 'AI execution enabled by default'; end if;
 end $launch$;
+
+create or replace function public.launch_test_reject_expense_audit()
+returns trigger language plpgsql as $audit$
+begin
+  if new.action = 'expense.create' then
+    raise exception 'Synthetic audit sink failure';
+  end if;
+  return new;
+end
+$audit$;
+create trigger launch_test_reject_expense_audit
+before insert on public.admin_audit_logs
+for each row execute function public.launch_test_reject_expense_audit();
 
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
@@ -72,6 +87,49 @@ begin
   if (select status from public.billing_contracts where id='40000000-0000-4000-8000-000000000001') <> 'active' then raise exception 'payment confirmation did not activate contract'; end if;
 end $launch$;
 reset role;
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+do $launch$
+declare
+  action_failed boolean := false;
+begin
+  perform public.admin_set_company_status(
+    '20000000-0000-4000-8000-000000000001','suspended','Synthetic Launch audit test',
+    '10000000-0000-4000-8000-000000000001'
+  );
+  if (select status from public.admin_company_controls where organization_id='20000000-0000-4000-8000-000000000001') <> 'suspended' then
+    raise exception 'company suspend did not persist';
+  end if;
+  if (select count(*) from public.admin_audit_logs where action='company.suspended') <> 1 then
+    raise exception 'suspension audit missing';
+  end if;
+  perform public.admin_set_company_status(
+    '20000000-0000-4000-8000-000000000001','active','Synthetic Launch restore test',
+    '10000000-0000-4000-8000-000000000001'
+  );
+  if (select count(*) from public.admin_audit_logs where action='company.reactivated') <> 1 then
+    raise exception 'reactivation audit missing';
+  end if;
+  begin
+    perform public.admin_write_audited_action(
+      '10000000-0000-4000-8000-000000000001','expense.create',
+      '{"description":"synthetic atomicity test","category":"test","amount":"1.00","expense_date":"2026-12-10"}'::jsonb
+    );
+  exception when others then
+    action_failed := true;
+  end;
+  if not action_failed then raise exception 'audit sink failure did not reject administrative action'; end if;
+  if exists(select 1 from public.admin_expenses where description='synthetic atomicity test') then
+    raise exception 'business mutation survived audit failure';
+  end if;
+  if exists(select 1 from public.admin_audit_logs where action='expense.create') then
+    raise exception 'failed audit was persisted';
+  end if;
+end $launch$;
+reset role;
+drop trigger launch_test_reject_expense_audit on public.admin_audit_logs;
+drop function public.launch_test_reject_expense_audit();
+select 'PASS: administrative audit, suspension, reactivation, and rollback checks' as launch_admin_audit_result;
 do $launch$
 begin
   if has_function_privilege('authenticated','public.process_asaas_webhook(jsonb)','execute') then raise exception 'authenticated can execute finance webhook'; end if;
