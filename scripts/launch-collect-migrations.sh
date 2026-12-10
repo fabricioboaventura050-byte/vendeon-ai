@@ -61,7 +61,7 @@ for integrated in "${!migration_pairs[@]}"; do
   done
   [[ -n "$source_path" ]] || { printf 'MISSING_SOURCE_MIGRATION: %s\n' "$source" >&2; exit 22; }
   if ! cmp -s "$integrated_path" "$source_path"; then
-    printf 'MIGRATION_DRIFT: integration=%s source=%s integration_sha=%s source_sha=%s\n' \
+    printf 'MIGRATION_DRIFT: integration=%s source=%s integration_sha=%s source_sha=%s\n' >&2 \
       "$integrated" "$source" "$(sha256sum "$integrated_path" | cut -d ' ' -f1)" "$(sha256sum "$source_path" | cut -d ' ' -f1)"
   else
     printf 'MIGRATION_PARITY: %s == %s\n' "$integrated" "$source"
