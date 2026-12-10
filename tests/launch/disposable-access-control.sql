@@ -40,7 +40,7 @@ insert into public.intelligence_agents(organization_id,slug,name,agent_type)
 values ('20000000-0000-4000-8000-000000000001','vick-ai','VICK AI','official')
 on conflict(organization_id,slug) do nothing;
 
-do $$
+do $launch$
 begin
   if not (select relrowsecurity from pg_class where oid='public.billing_contracts'::regclass) then raise exception 'billing_contracts RLS disabled'; end if;
   if not (select relrowsecurity from pg_class where oid='public.asaas_billing_customers'::regclass) then raise exception 'asaas_billing_customers RLS disabled'; end if;
@@ -51,11 +51,11 @@ begin
   if has_table_privilege('authenticated','public.admin_audit_logs','select') then raise exception 'authenticated can SELECT admin_audit_logs'; end if;
   if has_table_privilege('authenticated','public.admin_company_controls','select') then raise exception 'authenticated can SELECT admin_company_controls'; end if;
   if exists(select 1 from public.intelligence_agents where execution_enabled) then raise exception 'AI execution enabled by default'; end if;
-end $$;
+end $launch$;
 
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
-do $
+do $launch$
 declare
   first_result jsonb;
   replay_result jsonb;
@@ -70,16 +70,16 @@ begin
   if replay_result->>'duplicate' <> 'true' or replay_result->>'processed' <> 'false' then raise exception 'duplicate webhook not idempotent'; end if;
   if (select count(*) from public.billing_payments where asaas_payment_id='synthetic-payment-1') <> 1 then raise exception 'duplicate created multiple payments'; end if;
   if (select status from public.billing_contracts where id='40000000-0000-4000-8000-000000000001') <> 'active' then raise exception 'payment confirmation did not activate contract'; end if;
-end $;
+end $launch$;
 reset role;
-do $
+do $launch$
 begin
   if has_function_privilege('authenticated','public.process_asaas_webhook(jsonb)','execute') then raise exception 'authenticated can execute finance webhook'; end if;
-end $;
+end $launch$;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
-do $$
+do $launch$
 begin
   if (select count(*) from public.customers) <> 1 then raise exception 'agent sees rows outside own org or misses own tenant'; end if;
   if exists(select 1 from public.customers where organization_id='20000000-0000-4000-8000-000000000002') then raise exception 'cross-tenant row visible to agent'; end if;
@@ -89,23 +89,23 @@ begin
     raise exception 'cross-tenant insert unexpectedly succeeded';
   exception when insufficient_privilege then null;
   end;
-end $$;
+end $launch$;
 reset role;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',false);
-do $$
+do $launch$
 begin
   if (select count(*) from public.customers) <> 2 then raise exception 'multi-org user does not see exactly its two memberships'; end if;
-end $$;
+end $launch$;
 reset role;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
-do $$
+do $launch$
 begin
   if (select count(*) from public.billing_contracts) <> 1 then raise exception 'owner financial visibility is not tenant-scoped'; end if;
-end $$;
+end $launch$;
 reset role;
 
 select 'PASS: synthetic tenant, role, finance, internal-table, and disabled-AI checks' as launch_access_result;
