@@ -69,17 +69,7 @@ schema_file="$normalized_schema"
 psql -v ON_ERROR_STOP=1 -d "$db" -f "$schema_file"
 # The unified schema is a current snapshot, not a pristine migration baseline.
 # Remove only policies in this disposable database so the delivered migration sequence can recreate them.
-psql -v ON_ERROR_STOP=1 -d "$db" <<'SQL'
-do $
-declare item record;
-begin
-  for item in select schemaname, tablename, policyname from pg_policies
-  where schemaname not in ('pg_catalog','information_schema')
-  loop
-    execute format('drop policy if exists %I on %I.%I', item.policyname, item.schemaname, item.tablename);
-  end loop;
-end $;
-SQL
+psql -At -d "$db" -c "select format('drop policy if exists %I on %I.%I;', policyname, schemaname, tablename) from pg_policies where schemaname not in ('pg_catalog','information_schema')" | psql -v ON_ERROR_STOP=1 -d "$db"
 echo "DISPOSABLE_BASELINE: cleared existing policies before applying module migrations"
 while IFS= read -r migration; do
   printf 'APPLY %s\n' "$migration"
