@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${PGHOST:=127.0.0.1}" "${PGPORT:=5432}" "${PGUSER:=postgres}" "${PGPASSWORD:=postgres}"
+: "${POSTGRES_CLIENT_IMAGE:=postgres:17}"
 export PGHOST PGPORT PGUSER PGPASSWORD
 integration_root="${1:?integration checkout required}"
 migration_list="${2:?migration list required}"
@@ -54,10 +55,21 @@ while IFS= read -r migration; do
   psql -v ON_ERROR_STOP=1 -d "$db" -f "$migration"
 done < "$migration_list"
 # Synthetic-only backup/restore: no shared project dump or credentials are used.
-pg_dump --format=custom --no-owner --no-acl --file="${RUNNER_TEMP:-/tmp}/vendeon-launch-synthetic.dump" "$db"
-pg_restore --list "${RUNNER_TEMP:-/tmp}/vendeon-launch-synthetic.dump" >/dev/null
+dump_file="${RUNNER_TEMP:-/tmp}/vendeon-launch-synthetic.dump"
+docker run --rm --network host \
+  -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD \
+  -v "${RUNNER_TEMP:-/tmp}:${RUNNER_TEMP:-/tmp}" \
+  "$POSTGRES_CLIENT_IMAGE" \
+  pg_dump --format=custom --no-owner --no-acl --file="$dump_file" "$db"
+docker run --rm --network host \
+  -v "${RUNNER_TEMP:-/tmp}:${RUNNER_TEMP:-/tmp}" \
+  "$POSTGRES_CLIENT_IMAGE" pg_restore --list "$dump_file" >/dev/null
 createdb "$restore_db"
-pg_restore --exit-on-error --no-owner --no-acl --dbname="$restore_db" "${RUNNER_TEMP:-/tmp}/vendeon-launch-synthetic.dump"
+docker run --rm --network host \
+  -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD \
+  -v "${RUNNER_TEMP:-/tmp}:${RUNNER_TEMP:-/tmp}" \
+  "$POSTGRES_CLIENT_IMAGE" \
+  pg_restore --exit-on-error --no-owner --no-acl --dbname="$restore_db" "$dump_file"
 source_counts="$(psql -At -d "$db" -c "select (select count(*) from public.organizations)||':'||(select count(*) from public.customers)||':'||(select count(*) from public.billing_contracts)||':'||(select count(*) from public.intelligence_agents)")"
 restored_counts="$(psql -At -d "$restore_db" -c "select (select count(*) from public.organizations)||':'||(select count(*) from public.customers)||':'||(select count(*) from public.billing_contracts)||':'||(select count(*) from public.intelligence_agents)")"
 [[ "$source_counts" == "$restored_counts" ]] || { echo "RESTORE_MISMATCH source=$source_counts restored=$restored_counts" >&2; exit 30; }
