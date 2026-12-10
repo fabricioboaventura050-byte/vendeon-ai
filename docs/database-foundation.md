@@ -15,7 +15,7 @@ Esta branch foi criada a partir do commit integrado mais recente observado do Wo
 
 No HEAD integrado consultado, os arquivos financeiros, administrativos, WhatsApp e Intelligence correspondem aos conteúdos das migrations definitivas dos Works; a migration de WhatsApp usa o nome padronizado `20261209_02_...`, Admin `_03_`, Intelligence `_04_`. A migração de hardening integrada contém o `DROP POLICY customers_admin_delete` adicional que torna a recriação de policy segura; o coletor do Work 2 reconhece e verifica essa diferença específica.
 
-O relatório atual do Work 6 ainda documenta o erro de bootstrap e a ausência dos módulos com base no commit integrado antigo `74238eb949e5793245823cb35822a82c5d4f96cc`. O HEAD posterior do Work 2 (`643929...`) já não tem o aviso literal no topo do `schema.sql` e contém uma definição PL/pgSQL completa de `_claim_organization_invitation`. Isso é uma inspeção estática; a correção só será confirmada quando o harness passar em PostgreSQL 17 e o Work 6 repetir a auditoria nesse SHA.
+Atualização consultada antes deste handoff: o ticket #6 do Work 6 solicita auditoria do commit integrado `af279960c103f830a7aed0ab7680301844e42182`. O Work 2 registra que o `schema.sql` veio do snapshot canônico do WhatsApp e que o harness de PostgreSQL 17, replay e backup/restauração sintéticos passou nesse SHA. A auditoria independente completa do Work 6 ainda está solicitada no ticket. Esta branch de fundação, por sua vez, deriva de `6439298287259c0ebbdb4678b0812d63741fa5f7` e prepara a cadeia alternativa que começa nas seis migrações históricas recuperadas; não altera nem substitui o caminho atual do Work 2.
 
 ## Ordem versionada do replay
 
@@ -42,7 +42,7 @@ Os seis primeiros SQLs vieram da coluna `statements` do Supabase de testes em or
 
 ## Bootstrap e erro de claim
 
-O relatório do Work 6 encontrou o texto de aviso de truncamento e falha de sintaxe ao criar `claim_organization_invitation` no commit antigo da integração. No HEAD atual do Work 2 (observado em 10/12/2026), `schema.sql` já não começa com o aviso e a função foi reorganizada como `public._claim_organization_invitation(text,uuid,text)`, com bloco PL/pgSQL `DECLARE ... BEGIN` completo, mais `public.accept_organization_invitation(text)`. Não alterei essa função sem reprodução do erro: o ambiente local desta execução não tem `psql` nem Docker para PostgreSQL. O script independente abaixo executa o snapshot em PostgreSQL 17 quando esse runtime estiver disponível.
+O relatório antigo do Work 6 encontrou o texto de aviso de truncamento e falha de sintaxe em `claim_organization_invitation`. A versão integrada solicitada para reauditoria, `af279960c103f830a7aed0ab7680301844e42182`, remove o aviso e usa o snapshot canônico do WhatsApp, com a função `public._claim_organization_invitation(text,uuid,text)` e a interface `public.accept_organization_invitation(text)`. O Work 2 informa que a instalação/replay e o backup sintético passaram em PostgreSQL 17 nesse SHA; o Work 6 ainda deve confirmar independentemente. O harness desta branch não foi executado aqui: não há `psql`/Docker neste executor.
 
 O snapshot `schema.sql` é testado isoladamente. A cadeia de migrations é instalada em outro banco limpo com apenas papéis/schemas/funções mínimos de compatibilidade Supabase; o harness não aplica o snapshot antes das migrations, evitando duplicação de tabelas/policies.
 
@@ -51,13 +51,13 @@ O snapshot `schema.sql` é testado isoladamente. A cadeia de migrations é insta
 - A migration `20261204012609` cria `public.whatsapp_messages`; a seguinte associa cada registro a uma organização. A migration final do Work 4 introduz o modelo de contas/conversas e aplica suas próprias políticas. A ordem fundacional precede a do Work 4.
 - As seis migrations recuperadas criam a base de `organizations`, `organization_members`, `customers` e `products`. Os módulos posteriores estendem essas tabelas, por exemplo o Intelligence acrescenta estoque a `products`; o harness começa de base vazia e executa a ordem inteira uma vez.
 - `bootstrap_vendeon_user` é definido no bootstrap CRM e redefinido pelas migrations comerciais/de hardening. A definição mais recente implementa o fluxo de convite, e o acesso de execução é revogado a papéis comuns. O helper de convite é substituído pelo digest SHA-256; `accept_organization_invitation` é a interface autenticada.
-- Policies de convites, notificações, configurações de agentes, assinaturas simuladas e clientes são removidas e recriadas pelo hardening. O coletor do Work 2 também acrescenta o `DROP POLICY customers_admin_delete` necessário ao replay da policy criada dentro da própria migration de hardening.
+- Policies de convites, notificações, configurações de agentes, assinaturas simuladas e clientes são removidas e recriadas pelo hardening. O coletor do Work 2 reconhece guardas `DROP POLICY IF EXISTS` verificadas por allowlist: cinco grupos na migration comercial e as policies `customers_admin_delete` e `organization_members_visible_read` na migration de hardening.
 - A policy original de leitura financeira permitia membros da empresa; a migration `20261209_01` a substitui por owner/admin. A validação executável verifica que agente/analista não leem contratos e que tabelas internas de pagamento continuam sem grants de SELECT.
 - `schema.sql` representa outro caminho de bootstrap. Aplicá-lo antes da cadeia migratória duplica objetos e distorce o teste; o harness valida o snapshot num banco e as migrations noutro.
 
 ## Conflitos e política de replay
 
-- A migration comercial de 04/12 cria policies que a migration de hardening de 05/12 remove/substitui. A ordem inicial é obrigatória.
+- A migration comercial de 04/12 cria policies que a migration de hardening de 05/12 remove/substitui. A ordem inicial é obrigatória. O Work 2 preparou guardas de bootstrap/replay validadas por hash; esta branch mantém os SQLs fontes recuperados sem editar o histórico.
 - As funções de convite/bootstrap são substituídas gradualmente com `CREATE OR REPLACE`; a versão hardening é a final.
 - A migration Asaas inicial cria policies para membros; a migration `20261209_01` as restringe a owner/admin e precisa continuar por último em relação àquela migration.
 - As seis migrations fundacionais são SQL históricos exatos e não são todas seguras para reaplicar diretamente. A migration comercial também contém `CREATE POLICY` sem `DROP POLICY` prévio. O replay harness não altera esses arquivos históricos: aplica cada versão uma vez e só repete as migrations com replay seguro listado no script. Em operação, a tabela de histórico do Supabase impede reexecução da mesma versão.
