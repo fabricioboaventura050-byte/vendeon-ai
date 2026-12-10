@@ -33,7 +33,7 @@ required=(
   20261209_02_whatsapp_cloud_api.sql
   20261209_03_test_vendeon_admin.sql
   20261209_04_test_vendeon_intelligence.sql
-  20261209_test_asaas_financial_read_restriction.sql
+  20261209_asaas_financial_read_restriction.sql
   20261209_test_vendeon_admin.sql
   20261209_whatsapp_cloud_api.sql
   20261209_test_vendeon_intelligence.sql
@@ -47,6 +47,7 @@ done
 
 # Compare integration migrations with the definitive module deliveries; report drift, never overwrite.
 declare -A migration_pairs=(
+  [20261209_01_asaas_financial_read_restriction.sql]=20261209_asaas_financial_read_restriction.sql
   [20261209_03_test_vendeon_admin.sql]=20261209_test_vendeon_admin.sql
   [20261209_02_whatsapp_cloud_api.sql]=20261209_whatsapp_cloud_api.sql
   [20261209_04_test_vendeon_intelligence.sql]=20261209_test_vendeon_intelligence.sql

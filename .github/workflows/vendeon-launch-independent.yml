@@ -96,7 +96,7 @@ jobs:
           node --test work2/tests/admin-billing-plan.test.mjs work3/app/admin/tests/admin-access.test.mjs
           node --test work4/tests/whatsapp-policy.test.mjs work4/tests/whatsapp-meta.test.mjs work4/tests/organization-boundaries.test.mjs work4/tests/organization-selection.test.mjs
           node --test work5/tests/intelligence-core.test.mjs work5/tests/intelligence-postgres.test.mjs work5/tests/intelligence-organization-selection.test.mjs
-          node --test launch/tests/launch/auth-session-contract.test.mjs
+          node --test tests/launch/auth-session-contract.test.mjs
 
   unified-build-and-browser:
     runs-on: ubuntu-24.04
