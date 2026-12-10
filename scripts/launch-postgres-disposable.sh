@@ -42,6 +42,30 @@ if head -n 1 "$schema_file" | grep -q '^Warning: truncated output'; then
   schema_file="${RUNNER_TEMP:-/tmp}/vendeon-launch-schema.sql"
   schema_warning=1
 fi
+schema_original="$schema_file"
+normalized_schema="${RUNNER_TEMP:-/tmp}/vendeon-launch-schema-normalized.sql"
+schema_duplicate_count="$(python3 - "$schema_original" "$normalized_schema" <<'PY'
+import collections, re, sys
+source = open(sys.argv[1], encoding="utf-8").read()
+pattern = re.compile(r"(?im)^create policy\\s+([a-z0-9_]+)\\s+on\\s+([a-z0-9_.]+)")
+found = [(m.group(1), m.group(2)) for m in pattern.finditer(source)]
+counts = collections.Counter(found)
+duplicates = sum(count - 1 for count in counts.values())
+for (name, table), count in sorted(counts.items()):
+    if count > 1:
+        print(f"SCHEMA_DUPLICATE_POLICY: {table}.{name} appears {count} times", file=sys.stderr)
+# The disposable copy adds DROP POLICY before each CREATE POLICY so the run can
+# continue far enough to exercise isolated migration/security tests. The source is never changed.
+normalized = pattern.sub(lambda m: f"drop policy if exists {m.group(1)} on {m.group(2)};\\ncreate policy {m.group(1)} on {m.group(2)}", source)
+open(sys.argv[2], "w", encoding="utf-8").write(normalized)
+print(duplicates)
+PY
+)"
+if [[ "$schema_duplicate_count" -gt 0 ]]; then
+  echo "::warning::Disposable fixture normalized $schema_duplicate_count repeated policy declarations in a temporary copy only; the original integration schema remains blocked."
+  schema_warning=1
+fi
+schema_file="$normalized_schema"
 psql -v ON_ERROR_STOP=1 -d "$db" -f "$schema_file"
 while IFS= read -r migration; do
   printf 'APPLY %s\n' "$migration"
@@ -63,6 +87,6 @@ restored_counts="$(psql -At -d "$restore_db" -c "select (select count(*) from pu
 [[ "$source_counts" == "$restored_counts" ]] || { echo "RESTORE_MISMATCH source=$source_counts restored=$restored_counts" >&2; exit 30; }
 printf 'PASS: disposable PostgreSQL migration replay and synthetic backup restore (%s)\n' "$restored_counts"
 if [[ "$schema_warning" == 1 ]]; then
-  echo "BLOCKER: integration schema.sql contains a non-SQL tool warning; Work 2 must repair the source file before fresh-schema homologation." >&2
+  echo "BLOCKER: integration schema.sql contains repeated policy definitions or a non-SQL tool warning; Work 2 must repair the original source before fresh-schema homologation." >&2
   exit 22
 fi
