@@ -4,21 +4,32 @@ set -euo pipefail
 # SAFETY: this harness accepts only a local PostgreSQL endpoint and unique disposable databases.
 : "${VENDEON_DISPOSABLE:?Set VENDEON_DISPOSABLE=YES for disposable PostgreSQL only}"
 [[ "$VENDEON_DISPOSABLE" == "YES" ]] || { echo "Refusing: VENDEON_DISPOSABLE must equal YES"; exit 64; }
+# Ignore libpq service/host-address overrides and force TCP to loopback.
+unset PGSERVICE PGSERVICEFILE PGHOSTADDR
 : "${PGHOST:=127.0.0.1}"
 : "${PGPORT:=5432}"
 : "${PGUSER:=postgres}"
-case "$PGHOST" in localhost|127.0.0.1|::1) ;; *) echo "Refusing non-local PostgreSQL host"; exit 64 ;; esac
+case "$PGHOST" in
+  localhost|127.0.0.1) export PGHOSTADDR=127.0.0.1 ;;
+  ::1) export PGHOSTADDR=::1 ;;
+  *) echo "Refusing non-local PostgreSQL host"; exit 64 ;;
+esac
 export PGHOST PGPORT PGUSER
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-suffix="$$"
+suffix="$"
 snapshot_db="vendeon_snapshot_$suffix"
 migration_db="vendeon_migrations_$suffix"
 restore_db=""
+snapshot_created=0
+migration_created=0
+restore_created=0
+dump_file=""
 cleanup() {
-  [[ -z "$restore_db" ]] || dropdb --if-exists "$restore_db" >/dev/null 2>&1 || true
-  dropdb --if-exists "$migration_db" >/dev/null 2>&1 || true
-  dropdb --if-exists "$snapshot_db" >/dev/null 2>&1 || true
+  [[ -z "$dump_file" ]] || rm -f "$dump_file"
+  [[ "$restore_created" == 0 ]] || dropdb --if-exists "$restore_db" >/dev/null 2>&1 || true
+  [[ "$migration_created" == 0 ]] || dropdb --if-exists "$migration_db" >/dev/null 2>&1 || true
+  [[ "$snapshot_created" == 0 ]] || dropdb --if-exists "$snapshot_db" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT INT TERM
 
@@ -27,6 +38,10 @@ psql -X -v ON_ERROR_STOP=1 -d postgres -Atc "SELECT current_database() = 'postgr
 prepare_empty_db() {
   local db="$1"
   createdb "$db"
+  case "$db" in
+    "$snapshot_db") snapshot_created=1 ;;
+    "$migration_db") migration_created=1 ;;
+  esac
   psql -X -v ON_ERROR_STOP=1 -d "$db" <<'SQL'
 DO $roles$
 BEGIN
@@ -129,11 +144,11 @@ psql -X -v ON_ERROR_STOP=1 -d "$migration_db" -f "$repo_root/tests/launch/databa
 
 # Synthetic-only pg_dump/pg_restore roundtrip; no Supabase credentials or remote endpoint.
 dump_file="${TMPDIR:-/tmp}/vendeon-foundation-$suffix.dump"
-trap 'rm -f "$dump_file"; cleanup' EXIT INT TERM
 pg_dump --format=custom --no-owner --no-acl --file="$dump_file" "$migration_db"
 pg_restore --list "$dump_file" >/dev/null
 restore_db="vendeon_restore_$suffix"
 createdb "$restore_db"
+restore_created=1
 source_counts="$(psql -X -At -d "$migration_db" -c "select (select count(*) from public.organizations)||':'||(select count(*) from public.customers)||':'||(select count(*) from public.billing_contracts)||':'||(select count(*) from public.intelligence_agents)")"
 pg_restore --exit-on-error --no-owner --no-acl --dbname="$restore_db" "$dump_file"
 restored_counts="$(psql -X -At -d "$restore_db" -c "select (select count(*) from public.organizations)||':'||(select count(*) from public.customers)||':'||(select count(*) from public.billing_contracts)||':'||(select count(*) from public.intelligence_agents)")"
