@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
+import { readFile, writeFile, rm } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
 const root = process.env.VENDEON_INTEGRATION_ROOT;
@@ -11,6 +12,13 @@ const ownerId = "11111111-1111-4111-8111-111111111111";
 const userId = "22222222-2222-4222-8222-222222222222";
 process.env.VENDEON_ADMIN_USER_IDS = ownerId;
 const importWork2 = path => import(pathToFileURL(resolve(root, path)).href);
+async function importAdminAuth() {
+  const target = resolve(root, "app/api/admin/_auth.launch-test.ts");
+  const original = await readFile(resolve(root, "app/api/admin/_auth.ts"), "utf8");
+  await writeFile(target, original.replace('from "next/server"', 'from "next/server.js"'));
+  try { return await import(pathToFileURL(target).href + `?run=${Date.now()}`); }
+  finally { await rm(target, { force: true }); }
+}
 
 async function withAuthResponse(status, body, callback) {
   const originalFetch = globalThis.fetch;
@@ -36,7 +44,7 @@ test("expired and revoked provider session responses fail closed in intelligence
 });
 
 test("admin auth denies expired/revoked and ordinary users, and permits only configured owner", { skip: !root }, async () => {
-  const { requirePlatformAdmin, isDenied } = await importWork2("app/api/admin/_auth.ts");
+  const { requirePlatformAdmin, isDenied } = await importAdminAuth();
   await withAuthResponse(401, { code: "bad_jwt", msg: "Invalid JWT" }, async getCount => {
     const denied = await requirePlatformAdmin(new Request("https://local.test/api/admin", { headers: { authorization: "Bearer expired-token" } }));
     assert.ok(isDenied(denied));
