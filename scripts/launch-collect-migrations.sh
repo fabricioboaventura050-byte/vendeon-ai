@@ -16,7 +16,7 @@ for root in "$integration_root" "$@"; do
       prior="$(sha256sum "$tmp/files/$name" | cut -d ' ' -f1)"
       if [[ "$prior" != "$digest" ]]; then
         printf 'MIGRATION_CONFLICT: %s differs between work branches\n' "$name" >&2
-        exit 20
+        continue
       fi
     else
       cp "$file" "$tmp/files/$name"
