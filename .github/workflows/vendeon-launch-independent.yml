@@ -88,6 +88,8 @@ jobs:
           node-version: 22
       - name: Install Work 5 isolated dependencies for disposable PostgreSQL tests
         run: npm ci --prefix work5 --no-audit --no-fund
+      - name: Install Work 2 dependencies for mocked session tests
+        run: npm ci --prefix work2 --no-audit --no-fund
       - name: Run current module simulation and authorization contracts
         env:
           VENDEON_INTEGRATION_ROOT: ${{ github.workspace }}/work2
@@ -97,6 +99,7 @@ jobs:
           node --test work4/tests/whatsapp-policy.test.mjs work4/tests/whatsapp-meta.test.mjs work4/tests/organization-boundaries.test.mjs work4/tests/organization-selection.test.mjs
           node --test work5/tests/intelligence-core.test.mjs work5/tests/intelligence-postgres.test.mjs work5/tests/intelligence-organization-selection.test.mjs
           node --test tests/launch/auth-session-contract.test.mjs
+          node --experimental-strip-types --test tests/launch/auth-session-dynamic.test.mjs
 
   unified-build-and-browser:
     runs-on: ubuntu-24.04
