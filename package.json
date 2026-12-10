@@ -11,9 +11,11 @@
     "test:operational": "node --test tests/platform-security-contract.test.mjs",
     "test:intelligence": "node --test tests/intelligence-core.test.mjs tests/intelligence-postgres.test.mjs",
     "test:commercial": "node scripts/test-commercial-routes.mjs",
-    "test:all": "npm run test:asaas && npm run test:operational && npm run test:intelligence",
+    "test:all": "npm run test:asaas && npm run test:operational && npm run test:intelligence && npm run test:admin && npm run test:whatsapp",
     "test:e2e": "playwright test",
-    "test": "npm run test:all && npm run test:commercial"
+    "test": "npm run test:all && npm run test:commercial",
+    "test:admin": "node --test app/admin/tests/admin-access.test.mjs tests/admin-billing-plan.test.mjs",
+    "test:whatsapp": "node --test tests/organization-boundaries.test.mjs tests/organization-selection.test.mjs tests/send-message-isolation.test.mjs tests/whatsapp-meta.test.mjs tests/whatsapp-policy.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",

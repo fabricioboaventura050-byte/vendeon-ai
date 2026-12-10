@@ -1,89 +1,73 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect,useState } from "react";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "../lib/supabase-browser";
+import { useActiveOrganization } from "@/app/lib/active-organization";
 
-type Plan = "Inicial" | "Profissional" | "Empresarial";
-type BillingType = "PIX" | "BOLETO" | "CREDIT_CARD";
-type Contract = { id:string; plan:Plan; status:string; amount:number|string; billing_type:BillingType; asaas_checkout_id:string|null; created_at:string };
-type Payment = { id:string; contract_id:string; status:string; amount:number|string; due_date:string|null; paid_at:string|null; invoice_url:string|null; bank_slip_url:string|null };
-const prices:Record<Plan,string>={Inicial:"R$ 59,90",Profissional:"R$ 129,90",Empresarial:"R$ 249,90"};
-const statusLabel:Record<string,string>={processing:"Processando",checkout_pending:"Aguardando checkout",pending_payment:"Aguardando pagamento",active:"Ativa · pagamento confirmado",past_due:"Em atraso · tolerância de 7 dias",suspended:"Suspensa",cancel_requested:"Cancelamento solicitado",canceled:"Cancelada",expired:"Expirada",unknown:"Resultado inconclusivo",failed:"Falhou"};
-
+type Plan="Inicial"|"Profissional"|"Empresarial";
+type Subscription={plan:Plan;status:"simulated"|"cancelled_simulation";monthly_price:number|string;period_months:number};
+const defaults:Record<Plan,string>={Inicial:"59,90",Profissional:"129,90",Empresarial:"249,90"};
+const plans:{name:Plan;summary:string;features:string[]}[]=[
+  {name:"Inicial",summary:"Para começar",features:["Painel CRM","Caixa de entrada","Cadastro de clientes e produtos"]},
+  {name:"Profissional",summary:"Para equipes em crescimento",features:["Recursos do Inicial","Gestão de equipe","Relatórios do CRM"]},
+  {name:"Empresarial",summary:"Para operações maiores",features:["Recursos do Profissional","Mais opções de gestão","Indicadores de atendimento"]}
+];
 export default function PlansPage(){
   const supabase=getSupabaseBrowserClient();
-  const [organizationId,setOrganizationId]=useState("");
-  const [role,setRole]=useState("");
+  const { organizationId, role } = useActiveOrganization();
+  const [loadedOrganizationId,setLoadedOrganizationId]=useState("");
+  const [userId,setUserId]=useState("");
   const [plan,setPlan]=useState<Plan>("Inicial");
-  const [billingType,setBillingType]=useState<BillingType>("PIX");
-  const [name,setName]=useState(""); const [email,setEmail]=useState(""); const [cpfCnpj,setCpfCnpj]=useState(""); const [phone,setPhone]=useState("");
-  const [contracts,setContracts]=useState<Contract[]>([]); const [payments,setPayments]=useState<Payment[]>([]);
-  const [loading,setLoading]=useState(true); const [busy,setBusy]=useState(false); const [message,setMessage]=useState(""); const [sandboxReady,setSandboxReady]=useState<boolean|null>(null);
-  const load=useCallback(async(org:string)=>{
-    if(!supabase||!org)return;
-    const [c,p]=await Promise.all([
-      supabase.from("billing_contracts").select("id,plan,status,amount,billing_type,asaas_checkout_id,created_at").eq("organization_id",org).order("created_at",{ascending:false}).limit(30),
-      supabase.from("billing_payments").select("id,contract_id,status,amount,due_date,paid_at,invoice_url,bank_slip_url").eq("organization_id",org).order("created_at",{ascending:false}).limit(50)
-    ]);
-    if(c.error||p.error){setMessage("O módulo de cobranças ainda não está pronto no banco de testes.");return;}
-    setContracts((c.data??[]) as Contract[]);setPayments((p.data??[]) as Payment[]);
-  },[supabase]);
+  const [price,setPrice]=useState(defaults.Inicial);
+  const [period,setPeriod]=useState(1);
+  const [subscription,setSubscription]=useState<Subscription|null>(null);
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState("");
   useEffect(()=>{
-    if(!supabase){void Promise.resolve().then(()=>{setLoading(false);setMessage("Configure o Supabase de testes para usar o financeiro.");});return;}
+    if(!supabase){void Promise.resolve().then(()=>setLoading(false));return;}
     let alive=true;
     void Promise.resolve().then(async()=>{
+      setSubscription(null);setLoadedOrganizationId("");setPlan("Inicial");setPrice(defaults.Inicial);setPeriod(1);setLoading(true);
       const {data:{user}}=await supabase.auth.getUser();
-      if(!user){if(alive){setMessage("Entre no painel para consultar o financeiro.");setLoading(false);}return;}
-      const {data:m,error}=await supabase.from("organization_members").select("organization_id,role").eq("user_id",user.id).limit(1).maybeSingle();
-      if(error||!m){if(alive){setMessage("Não foi possível identificar a empresa ativa.");setLoading(false);}return;}
-      if(alive){setOrganizationId(m.organization_id);setRole(m.role);await load(m.organization_id);setLoading(false);}
+      if(!alive)return;
+      if(!user){setUserId("");setMessage("Entre no painel para consultar a simulação.");setLoading(false);return;}
+      setUserId(user.id);
+      if(!organizationId){setMessage("Selecione a empresa ativa no topo para consultar a assinatura simulada.");setLoading(false);return;}
+      const {data:s,error:e}=await supabase.from("simulated_subscriptions")
+        .select("plan,status,monthly_price,period_months").eq("organization_id",organizationId).maybeSingle();
+      if(!alive)return;
+      if(e)setMessage("Não foi possível carregar a simulação desta empresa.");
+      else if(s){const value=s as Subscription;setSubscription(value);setPlan(value.plan);setPrice(String(value.monthly_price).replace(".",","));setPeriod(value.period_months);setMessage("");}
+      else setMessage("");
+      setLoadedOrganizationId(organizationId);
+      setLoading(false);
     });
-    void fetch("/api/billing/status").then(r=>r.json()).then(v=>setSandboxReady(Boolean(v.ready))).catch(()=>setSandboxReady(false));
     return()=>{alive=false;};
-  },[supabase,load]);
-  async function createCheckout(){
-    if(!supabase||!organizationId)return;
+  },[organizationId,supabase]);
+  async function save(status:"simulated"|"cancelled_simulation"="simulated"){
+    if(!supabase||!organizationId||!["owner","admin"].includes(role))return;
+    const parsed=Number(price.replace(",","."));
+    if(!Number.isFinite(parsed)||parsed<0){setMessage("Informe um preço de simulação válido.");return;}
     setBusy(true);setMessage("");
-    const {data:{session}}=await supabase.auth.getSession();
-    if(!session){setBusy(false);setMessage("Sua sessão expirou. Entre novamente.");return;}
-    const requestId=crypto.randomUUID();
-    try{
-      const response=await fetch("/api/billing/checkout",{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${session.access_token}`},body:JSON.stringify({organizationId,requestId,plan,billingType,name,email,cpfCnpj,phone})});
-      const result=await response.json();
-      if(!response.ok)throw new Error(result.error||"Não foi possível iniciar a cobrança de teste.");
-      setMessage("Cobrança criada no sandbox. A assinatura só será ativada após confirmação do webhook do servidor.");
-      await load(organizationId);
-      if(result.checkoutUrl)window.location.assign(result.checkoutUrl);
-    }catch(error){setMessage(error instanceof Error?error.message:"Falha de comunicação.");}
-    finally{setBusy(false);}
+    const payload={organization_id:organizationId,plan,status,monthly_price:parsed,period_months:period,updated_at:new Date().toISOString()};
+    const {data,error}=await supabase.from("simulated_subscriptions").upsert(payload,{onConflict:"organization_id"}).select("plan,status,monthly_price,period_months").single();
+    if(error)setMessage("Não foi possível salvar. Apenas proprietário ou administrador pode alterar a simulação.");
+    else{setSubscription(data as Subscription);setMessage(status==="simulated"?"Simulação salva. Nenhuma cobrança foi feita.":"Simulação cancelada. Nenhuma cobrança ou cancelamento financeiro foi enviado.");}
+    setBusy(false);
   }
-  async function cancel(contractId:string){
-    if(!supabase||!organizationId)return;
-    setBusy(true);setMessage("");
-    try{
-      const {data:{session}}=await supabase.auth.getSession();if(!session)throw new Error("Sua sessão expirou.");
-      const response=await fetch("/api/billing/cancel",{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${session.access_token}`},body:JSON.stringify({organizationId,contractId})});
-      const result=await response.json();if(!response.ok)throw new Error(result.error||"Cancelamento não concluído.");
-      setMessage(result.message||"Solicitação enviada ao sandbox; aguardando confirmação.");await load(organizationId);
-    }catch(error){setMessage(error instanceof Error?error.message:"Falha de comunicação.");}
-    finally{setBusy(false);}
-  }
+  if(!organizationId)return <main className="standard-page"><h1>Selecione a empresa ativa</h1><p>Use o seletor no topo para consultar ou alterar a simulação desta empresa.</p></main>;
+  if(loadedOrganizationId!==organizationId)return <main className="standard-page" role="status"><h1>Carregando empresa ativa…</h1><p>Os dados anteriores estão ocultos durante a troca.</p></main>;
   return <main className="standard-page" style={{maxWidth:1100,margin:"0 auto",padding:"28px 20px"}}>
-    <div className="page-heading"><div><div className="eyebrow">ASAAS · AMBIENTE DE TESTES</div><h1>Planos e pagamentos</h1><p>Assinaturas mensais com Pix, boleto ou cartão recorrente hospedado pelo Asaas.</p></div><Link className="outline-btn" href="/">Voltar ao painel</Link></div>
-    <div className="info-box">Modo sandbox: nenhuma cobrança real. O CPF/CNPJ é enviado ao Asaas para cadastro do pagador e não é armazenado pela VENDEON. Dados do cartão são inseridos somente na página hospedada do Asaas; a VENDEON não recebe nem guarda número ou código de segurança.</div>
+    <div className="page-heading"><div><div className="eyebrow">SIMULAÇÃO SEM PAGAMENTO</div><h1>Planos e assinaturas</h1><p>Salve uma seleção de plano no banco de testes. Não existe checkout nem cobrança.</p></div><Link className="outline-btn" href="/">Voltar ao painel</Link></div>
+    <div className="info-box">Os valores são ilustrativos. O banco aceita somente status de simulação e a plataforma não envia cobranças.</div>
     {message&&<p className="form-message" role="status">{message}</p>}
-    {sandboxReady===false&&<div className="info-box">O sandbox está fechado até as variáveis próprias de teste serem configuradas no Preview. Não cole chaves no chat.</div>}
-    <section className="surface-card"><h2>Escolha seu plano de teste</h2><div className="agent-fields">
-      <label>Plano<select value={plan} onChange={e=>setPlan(e.target.value as Plan)}>{Object.keys(prices).map(k=><option key={k} value={k}>{k} — {prices[k as Plan]}/mês</option>)}</select></label>
-      <label>Forma de pagamento<select value={billingType} onChange={e=>setBillingType(e.target.value as BillingType)}><option value="PIX">Pix mensal</option><option value="BOLETO">Boleto mensal</option><option value="CREDIT_CARD">Cartão recorrente</option></select></label>
-      <label>Nome do pagador<input autoComplete="name" maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>
-      <label>E-mail do pagador<input type="email" autoComplete="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
-      <label>CPF ou CNPJ do pagador<input inputMode="numeric" autoComplete="off" maxLength={18} value={cpfCnpj} onChange={e=>setCpfCnpj(e.target.value.replace(/[^0-9./-]/g,"").slice(0,18))}/></label>
-      <label>Telefone (opcional)<input inputMode="tel" autoComplete="tel" maxLength={20} value={phone} onChange={e=>setPhone(e.target.value)}/></label>
-    </div><div className="agent-actions"><button className="connect-btn" disabled={busy||loading||!organizationId||!(["owner","admin"].includes(role))||sandboxReady!==true} onClick={()=>void createCheckout()}>{busy?"Aguarde…":"Continuar no sandbox"}</button><button className="outline-btn" disabled={busy} onClick={()=>organizationId&&void load(organizationId)}>Atualizar status</button></div><p className="muted">Redirecionamento de retorno não libera acesso. Somente o webhook autenticado do Asaas pode confirmar e ativar a assinatura.</p></section>
-    <section className="surface-card"><h2>Assinaturas</h2>{loading?<p>Carregando…</p>:contracts.length===0?<p>Nenhuma assinatura registrada neste ambiente.</p>:<div className="staff-demo-list">{contracts.map(c=><article className="staff-demo-item" key={c.id}><div><strong>{c.plan} · R$ {Number(c.amount).toLocaleString("pt-BR",{minimumFractionDigits:2})}/mês</strong><p>{c.billing_type} · {statusLabel[c.status]??c.status} · {new Date(c.created_at).toLocaleDateString("pt-BR")}</p>{c.asaas_checkout_id&&<a href={`https://sandbox.asaas.com/checkoutSession/show?id=${encodeURIComponent(c.asaas_checkout_id)}`} rel="noreferrer">Abrir checkout sandbox</a>}</div>{["active","pending_payment","past_due","cancel_requested","checkout_pending"].includes(c.status)&&["owner","admin"].includes(role)&&<button className="outline-btn" disabled={busy||c.status==="cancel_requested"} onClick={()=>void cancel(c.id)}>Cancelar</button>}</article>)}</div>}</section>
-    <section className="surface-card"><h2>Histórico de cobranças</h2>{payments.length===0?<p>Nenhuma cobrança recebida pelo webhook ainda.</p>:<div className="staff-demo-list">{payments.map(p=><article className="staff-demo-item" key={p.id}><div><strong>R$ {Number(p.amount).toLocaleString("pt-BR",{minimumFractionDigits:2})} · {p.status}</strong><p>Vencimento: {p.due_date?new Date(`${p.due_date}T12:00:00`).toLocaleDateString("pt-BR"):"—"}{p.paid_at?` · Pago em ${new Date(p.paid_at).toLocaleDateString("pt-BR")}`:""}</p>{(p.invoice_url||p.bank_slip_url)&&<a href={p.invoice_url||p.bank_slip_url||"#"} target="_blank" rel="noreferrer">Ver cobrança sandbox</a>}</div></article>)}</div>}</section>
-    {!loading&&organizationId&&!(["owner","admin"].includes(role))&&<p className="muted">Sua função pode consultar pagamentos; somente proprietário ou administrador pode contratar ou cancelar.</p>}
+    <div className="plans-grid">{plans.map(item=><section className={plan===item.name?"surface-card plan-card plan-selected":"surface-card plan-card"} key={item.name}><span className="eyebrow">PLANO DE TESTE</span><h2>{item.name}</h2><p>{item.summary}</p><ul>{item.features.map(feature=><li key={feature}>{feature}</li>)}</ul><button type="button" className={plan===item.name?"connect-btn":"outline-btn"} onClick={()=>{setPlan(item.name);setPrice(defaults[item.name]);}}>{plan===item.name?"Selecionado":"Selecionar"}</button></section>)}</div>
+    <section className="surface-card"><h2>Dados da simulação</h2><div className="agent-fields"><label>Plano<select value={plan} onChange={e=>setPlan(e.target.value as Plan)}>{plans.map(item=><option key={item.name}>{item.name}</option>)}</select></label><label>Preço mensal ilustrativo (R$)<input inputMode="decimal" value={price} onChange={e=>setPrice(e.target.value.replace(/[^0-9,.]/g,""))}/></label><label>Período<select value={period} onChange={e=>setPeriod(Number(e.target.value))}><option value={1}>Mensal</option><option value={3}>Trimestral</option><option value={12}>Anual</option></select></label></div>
+      <div className="agent-actions"><button type="button" className="connect-btn" disabled={loading||busy||!userId||!["owner","admin"].includes(role)} onClick={()=>void save()}>Salvar simulação</button>{subscription?.status==="simulated"&&<button type="button" className="outline-btn" disabled={busy} onClick={()=>void save("cancelled_simulation")}>Cancelar simulação</button>}</div>
+      {subscription&&<p>Status: <b>{subscription.status==="simulated"?"Simulação ativa":"Simulação cancelada"}</b> · {subscription.plan} · R$ {Number(subscription.monthly_price).toLocaleString("pt-BR",{minimumFractionDigits:2})}/mês.</p>}
+      {!["owner","admin"].includes(role)&&userId&&<p>Sua função pode consultar, mas não alterar a simulação.</p>}
+    </section>
   </main>;
 }

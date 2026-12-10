@@ -16,16 +16,11 @@ export function sandboxReady() {
   try {
     const url = new URL(returnUrl ?? "");
     validReturn = url.protocol === "https:" && url.hostname.endsWith(".vercel.app") && url.hostname !== "vendeon-ai.vercel.app";
-  } catch {
-    validReturn = false;
-  }
-  return process.env.ASAAS_SANDBOX_ENABLED === "true" &&
-    Boolean(process.env.ASAAS_SANDBOX_API_KEY) &&
+  } catch { validReturn = false; }
+  return process.env.ASAAS_SANDBOX_ENABLED === "true" && Boolean(process.env.ASAAS_SANDBOX_API_KEY) &&
     typeof webhookToken === "string" && webhookToken.length >= 32 && webhookToken.length <= 255 && !/\s/.test(webhookToken) &&
-    Boolean(process.env.ASAAS_SANDBOX_ACCOUNT_ID) && validReturn &&
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) &&
-    Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+    Boolean(process.env.ASAAS_SANDBOX_ACCOUNT_ID) && validReturn && Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
 export function adminClient(): SupabaseClient {
@@ -47,7 +42,11 @@ export async function authorizeManager(request: Request, organizationId: string)
   const { data: membership, error } = await db.from("organization_members")
     .select("role").eq("organization_id", organizationId).eq("user_id", auth.user.id).maybeSingle();
   if (error || !membership) return { error: NextResponse.json({ error: "Empresa não encontrada para esta conta." }, { status: 403 }) };
-  if (!(["owner", "admin"] as string[]).includes(membership.role)) {
+  const { data: control, error: controlError } = await db.from("admin_company_controls")
+    .select("status").eq("organization_id", organizationId).maybeSingle();
+  if (controlError) return { error: NextResponse.json({ error: "Controle de acesso da empresa indisponível." }, { status: 503 }) };
+  if (control?.status === "suspended") return { error: NextResponse.json({ error: "Esta empresa está suspensa. Fale com o suporte da plataforma." }, { status: 403 }) };
+  if (!( ["owner", "admin"] as string[]).includes(membership.role)) {
     return { error: NextResponse.json({ error: "Apenas proprietário ou administrador pode gerenciar assinaturas." }, { status: 403 }) };
   }
   return { db, userId: auth.user.id };
@@ -59,8 +58,7 @@ export async function asaasRequest<T>(path: string, init: RequestInit): Promise<
   const response = await fetch(`${asaasBase}${path}`, {
     ...init,
     headers: { accept: "application/json", "content-type": "application/json", access_token: key, ...(init.headers ?? {}) },
-    cache: "no-store",
-    signal: AbortSignal.timeout(15000),
+    cache: "no-store", signal: AbortSignal.timeout(15000),
   });
   const data: unknown = await response.json().catch(() => ({}));
   if (!response.ok) {

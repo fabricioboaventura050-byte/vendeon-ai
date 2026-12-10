@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
+import { useActiveOrganization } from "./lib/active-organization";
 
 type Lead = { id: string; name: string; email: string | null; phone: string | null; stage: string; interest: string | null; value: number };
 type Customer = { id: string; name: string; email: string | null; phone: string | null };
 type Product = { id: string; name: string; description: string | null; price: number; active: boolean };
-type ChatMessage = { id: string; from: "client" | "agent"; text: string; time: string };
+type ChatMessage = { id: string; from: "client" | "agent"; text: string; time: string; status?: string };
 type Conversation = { id: string; name: string; phone: string; preview: string; time: string; unread: number; messages: ChatMessage[] };
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -34,6 +35,8 @@ const navItems = [
 
 export default function Home() {
   const router = useRouter();
+  const { organizationId, role: memberRole, organizations, loading: organizationsLoading } = useActiveOrganization();
+  const activeOrganization = organizations.find(item => item.id === organizationId);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(Boolean(supabase));
   const [mode, setMode] = useState<"login" | "signup">("signup");
@@ -46,8 +49,10 @@ export default function Home() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [organizationId, setOrganizationId] = useState("");
-  const [memberRole, setMemberRole] = useState<"owner" | "admin" | "agent" | "analyst" | "">("");
+  const [dataOrganizationId, setDataOrganizationId] = useState("");
+  const crmGeneration = useRef(0);
+  const activeOrganizationRef = useRef(organizationId);
+  useEffect(() => { activeOrganizationRef.current = organizationId; }, [organizationId]);
   const [whatsappPhoneId, setWhatsappPhoneId] = useState("");
   const [whatsappPhoneIdDraft, setWhatsappPhoneIdDraft] = useState("");
   const [leadName, setLeadName] = useState("");
@@ -65,6 +70,7 @@ export default function Home() {
   const [activeChat, setActiveChat] = useState("");
   const inboxGeneration = useRef(0);
   const sendingRef = useRef(false);
+  const idempotencyRef = useRef(new Map<string, string>());
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
@@ -118,55 +124,58 @@ export default function Home() {
     return () => subscription.unsubscribe();
   }, []);
 
-  async function loadData(userId: string) {
-    if (!supabase) return;
-    const { data: membership, error: membershipError } = await supabase
-      .from("organization_members")
-      .select("organization_id, role")
-      .eq("user_id", userId)
-      .limit(1)
-      .maybeSingle();
-    if (membershipError || !membership) {
-      setOrganizationId("");
-      setMemberRole("");
-      setLeads([]);
-      setCustomers([]);
-      setProducts([]);
-      setMessage("Sua conta ainda não está vinculada a uma empresa. Verifique a configuração do espaço de trabalho.");
-      return;
-    }
-    setOrganizationId(membership.organization_id);
-    setMemberRole(membership.role);
-    const [l, c, p, org] = await Promise.all([
-      supabase.from("leads").select("*").order("created_at", { ascending: false }),
-      supabase.from("customers").select("id, name, email, phone").order("created_at", { ascending: false }),
-      supabase.from("products").select("*").order("created_at", { ascending: false }),
-      supabase.from("organizations").select("whatsapp_phone_number_id").eq("id", membership.organization_id).maybeSingle()
+  async function loadData(orgId: string) {
+    if (!supabase || !orgId) return;
+    const generation = ++crmGeneration.current;
+    setDataOrganizationId("");
+    setLeads([]); setCustomers([]); setProducts([]);
+    setWhatsappPhoneId(""); setWhatsappPhoneIdDraft("");
+    const [l, c, productsResult, org] = await Promise.all([
+      supabase.from("leads").select("*").eq("organization_id", orgId).order("created_at", { ascending: false }),
+      supabase.from("customers").select("id, name, email, phone").eq("organization_id", orgId).order("created_at", { ascending: false }),
+      supabase.from("products").select("*").eq("organization_id", orgId).order("created_at", { ascending: false }),
+      supabase.from("organizations").select("whatsapp_phone_number_id").eq("id", orgId).maybeSingle()
     ]);
+    if (generation !== crmGeneration.current) return;
     const configuredPhoneId = org.data?.whatsapp_phone_number_id || "";
     setWhatsappPhoneId(configuredPhoneId);
     setWhatsappPhoneIdDraft(configuredPhoneId);
-    if (l.error) setMessage("Não foi possível carregar os clientes desta empresa.");
-    else setLeads((l.data || []) as Lead[]);
-    if (c.error) setMessage("Não foi possível carregar a lista de clientes desta empresa.");
-    else setCustomers((c.data || []) as Customer[]);
-    if (p.error) setMessage("Não foi possível carregar os produtos desta empresa.");
-    else setProducts((p.data || []) as Product[]);
+    if (l.error || c.error || productsResult.error || org.error) {
+      setMessage("Não foi possível carregar os dados da empresa ativa.");
+      setDataOrganizationId(orgId);
+      return;
+    }
+    setLeads((l.data || []) as Lead[]);
+    setCustomers((c.data || []) as Customer[]);
+    setProducts((productsResult.data || []) as Product[]);
+    setDataOrganizationId(orgId);
   }
-
   useEffect(() => {
-    if (!user) return;
-    void Promise.resolve().then(() => loadData(user.id));
+    let stopped = false;
+    void Promise.resolve().then(() => {
+      if (stopped) return;
+      if (!user) {
+        setLeads([]); setCustomers([]); setProducts([]); setConversations([]); setActiveChat("");
+        setDataOrganizationId(""); return;
+      }
+      setConversations([]); setActiveChat(""); setDraft(""); idempotencyRef.current.clear();
+      setSearch(""); setContactSearch(""); setEditingCustomerId(""); setEditingProductId("");
+      if (!organizationId) {
+        setLeads([]); setCustomers([]); setProducts([]); setDataOrganizationId(""); return;
+      }
+      void loadData(organizationId);
+    });
+    if (!user || !organizationId) return () => { stopped = true; };
+
     const generation = ++inboxGeneration.current;
     let running = false;
-    let stopped = false;
     async function refresh() {
-      if (!supabase || stopped || running || sendingRef.current) return;
+      if (!supabase || !organizationId || stopped || running || sendingRef.current) return;
       running = true;
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session || stopped) return;
-        const response = await fetch("/api/messages", { cache: "no-store", headers: { Authorization: `Bearer ${session.access_token}` } });
+        const response = await fetch(`/api/messages?organization_id=${encodeURIComponent(organizationId)}`, { cache: "no-store", headers: { Authorization: `Bearer ${session.access_token}` } });
         if (!response.ok) {
           if (!stopped && (response.status === 401 || response.status === 403)) { setConversations([]); setActiveChat(""); }
           return;
@@ -186,7 +195,7 @@ export default function Home() {
             groups.set(phone, chat);
           }
           if (chat.name === phone && msg.contact_name) chat.name = msg.contact_name;
-          chat.messages.unshift({ id: msg.message_id, from: msg.direction === "outgoing" ? "agent" : "client", text: msg.message_text || "", time });
+          chat.messages.unshift({ id: msg.message_id, from: msg.direction === "outgoing" ? "agent" : "client", text: msg.message_text || "", time, status: msg.status });
         }
         const chats = Array.from(groups.values());
         setConversations(chats);
@@ -201,7 +210,7 @@ export default function Home() {
     });
     const timer = setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 5000);
     return () => { stopped = true; clearInterval(timer); };
-  }, [user]);
+  }, [user, organizationId]);
 
   async function authenticate(e: React.FormEvent) {
     e.preventDefault();
@@ -230,7 +239,8 @@ export default function Home() {
 
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault();
-    if (!draft.trim() || !activeConversation || sendingRef.current || !supabase) return;
+    const orgAtStart = organizationId;
+    if (!draft.trim() || !activeConversation || sendingRef.current || !supabase || !orgAtStart) return;
     const phone = activeConversation.phone.replace(/\D/g, "");
     const text = draft.trim();
     const chatId = activeConversation.id;
@@ -242,12 +252,20 @@ export default function Home() {
         setMessage("Faça login novamente para enviar mensagens.");
         return;
       }
+      const idempotencyScope = `${organizationId}:${chatId}:${text}`;
+      let idempotencyKey = idempotencyRef.current.get(idempotencyScope);
+      if (!idempotencyKey) { idempotencyKey = crypto.randomUUID().replace(/-/g, ""); idempotencyRef.current.set(idempotencyScope, idempotencyKey); }
+      if (activeOrganizationRef.current !== orgAtStart) {
+        setMessage("A empresa ativa mudou. Selecione novamente a conversa antes de enviar.");
+        return;
+      }
       const response = await fetch("/api/send-message", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ to: phone, text }),
+        body: JSON.stringify({ organization_id: orgAtStart, to: phone, text, idempotency_key: idempotencyKey }),
       });
       const result = await response.json().catch(() => null);
+      if (activeOrganizationRef.current !== orgAtStart) return;
       if (result?.deliveryUnknown || !result || (response.ok && result.success !== true)) {
         setMessage("Envio não confirmado. Confira a conversa antes de reenviar.");
         alert("Envio não confirmado. Confira a conversa antes de reenviar.");
@@ -257,10 +275,11 @@ export default function Home() {
         setMessage(typeof result.error === "string" ? result.error : "Não foi possível enviar a mensagem.");
         return;
       }
+      idempotencyRef.current.delete(idempotencyScope);
       const now = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
       setConversations(current => current.map(c => c.id === chatId ? {
         ...c, preview: text, time: now,
-        messages: [...c.messages, { id: result.messageId, from: "agent", text, time: now }]
+        messages: [...c.messages, { id: result.messageId, from: "agent", text, time: now, status: "sent" }]
       } : c));
       setDraft(current => current.trim() === text ? "" : current);
       if (result.historySaved !== true) {
@@ -423,14 +442,14 @@ export default function Home() {
 
   async function changeLeadStage(leadId: string, stage: string) {
     if (!supabase) return;
-    const { error } = await supabase.from("leads").update({ stage }).eq("id", leadId);
+    const { error } = await supabase.from("leads").update({ stage }).eq("id", leadId).eq("organization_id", organizationId);
     if (error) { setMessage("Não foi possível atualizar a etapa deste cliente."); return; }
     setLeads(current => current.map(lead => lead.id === leadId ? { ...lead, stage } : lead));
   }
 
   async function deleteLead(leadId: string) {
     if (!supabase || !window.confirm("Excluir este cliente e oportunidade?")) return;
-    const { error } = await supabase.from("leads").delete().eq("id", leadId);
+    const { error } = await supabase.from("leads").delete().eq("id", leadId).eq("organization_id", organizationId);
     if (error) { setMessage("Não foi possível excluir este registro. Apenas administradores podem excluí-lo."); return; }
     setLeads(current => current.filter(lead => lead.id !== leadId));
     setMessage("Registro excluído.");
@@ -465,6 +484,10 @@ export default function Home() {
     {message && <p className="form-message">{message}</p>}
   </section></main>;
 
+  if (organizationsLoading) return <main className="auth-screen"><section className="auth-card" role="status"><h1>Carregando suas empresas…</h1><p>Seus dados ficam ocultos até a empresa ativa ser validada.</p></section></main>;
+  if (!organizationId) return <main className="auth-screen"><section className="auth-card"><h1>Selecione a empresa ativa</h1><p>Use o seletor no topo para escolher uma empresa antes de abrir conversas, contatos ou produtos.</p></section></main>;
+  if (organizationId && dataOrganizationId !== organizationId) return <main className="auth-screen"><section className="auth-card" role="status"><h1>Carregando empresa ativa…</h1><p>Os dados da empresa anterior foram ocultados durante a troca.</p></section></main>;
+
   const title = navItems.find(n => n.id === tab)?.label ?? "Visão geral";
   const totalMessages = conversations.reduce((sum, conversation) => sum + conversation.messages.length, 0);
   const filteredLeads = leads.filter(lead => `${lead.name} ${lead.email || ""} ${lead.phone || ""} ${lead.stage}`.toLowerCase().includes(contactSearch.trim().toLowerCase()));
@@ -473,7 +496,7 @@ export default function Home() {
   return <main className="app-shell">
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark">V</span><b>VENDEON<span> AI</span></b></div>
-      <div className="workspace"><span className="workspace-dot" /><div><small>ESPAÇO DE TRABALHO</small><strong>{user.user_metadata.company_name || "Minha empresa"}</strong></div><span className="chevron">⌄</span></div>
+      <div className="workspace"><span className="workspace-dot" /><div><small>ESPAÇO DE TRABALHO</small><strong>{activeOrganization?.name || "Selecione uma empresa"}</strong></div><span className="chevron">⌄</span></div>
       <div className="nav-caption">MENU PRINCIPAL</div>
       <nav>{navItems.map(item => <button key={item.id} className={`nav-item ${tab === item.id ? "active" : ""}`} onClick={() => {
         const routes: Record<string, string> = { "company-preview": "/empresa", automation: "/agente", plans: "/planos", "subscriptions-demo": "/planos", "reports-demo": "/relatorios", "team-demo": "/equipe", "notifications-demo": "/notificacoes" };
@@ -521,8 +544,8 @@ export default function Home() {
           <section className="chat-panel">
             {activeConversation ? <>
               <div className="chat-header"><button type="button" className="mobile-back" onClick={() => setMobileChatOpen(false)} aria-label="Voltar às conversas">←</button><span className="contact-avatar">{activeConversation.name.split(" ").map(x => x[0]).slice(0,2).join("")}</span><div><b>{activeConversation.name}</b><small>{activeConversation.phone} · atendimento</small></div><button className="subtle-icon chat-menu">•••</button></div>
-              <div className="chat-body"><div className="date-chip">Hoje</div>{activeConversation.messages.map(m => <div key={m.id} className={`message-row ${m.from === "agent" ? "outgoing" : "incoming"}`}><div className="chat-bubble">{m.text}<small>{m.time} {m.from === "agent" ? "✓✓" : ""}</small></div></div>)}</div>
-              <form className="composer" onSubmit={sendMessage}><input value={draft} onChange={e => setDraft(e.target.value)} placeholder="Envio desativado no ambiente de testes" disabled /><button className="send-btn" disabled aria-label="Envio desativado">➤</button></form>
+              <div className="chat-body"><div className="date-chip">Hoje</div>{activeConversation.messages.map(m => <div key={m.id} className={`message-row ${m.from === "agent" ? "outgoing" : "incoming"}`}><div className="chat-bubble">{m.text}<small>{m.time} {m.from === "agent" ? (m.status === "read" ? "Lida ✓✓" : m.status === "delivered" ? "Entregue ✓✓" : m.status === "failed" ? "Falhou" : m.status === "sent" ? "Enviada ✓" : "Enviando") : ""}</small></div></div>)}</div>
+              <form className="composer" onSubmit={sendMessage}><input value={draft} onChange={e => setDraft(e.target.value)} placeholder="Mensagem (janela de 24 horas)" disabled={!activeConversation} /><button className="send-btn" disabled={!draft.trim() || !activeConversation} aria-label="Enviar mensagem">➤</button></form>
               <div className="demo-warning">Envio real bloqueado nesta branch de testes. Nenhuma mensagem será enviada.</div>
             </> : <div className="empty-state">Selecione uma conversa.</div>}
           </section>
