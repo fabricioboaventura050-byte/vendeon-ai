@@ -54,7 +54,7 @@ test("simula margem com taxas arredondadas por cobrança e equilíbrio técnico"
   const contribution = (price) => Math.round((price - fee(price) - price * 0.10) * 100) / 100;
   const plans = [
     { price: 59.90, expected: 52.23, breakEven: 5 },
-    { price: 129.90, expected: 113.84, breakEven: 3 },
+    { price: 129.90, expected: 113.83, breakEven: 3 },
     { price: 249.90, expected: 219.45, breakEven: 2 },
   ];
   for (const plan of plans) {
@@ -66,6 +66,6 @@ test("simula margem com taxas arredondadas por cobrança e equilíbrio técnico"
   const mixCommissions = mixGross * 0.10;
   const remainder = Math.round((mixGross - mixFees - mixCommissions - fixedMonthly) * 100) / 100;
   assert.equal(mixGross, 1259);
-  assert.equal(mixFees, 29.95);
-  assert.equal(remainder, 843.98);
+  assert.equal(mixFees, 29.96);
+  assert.equal(remainder, 843.97);
 });

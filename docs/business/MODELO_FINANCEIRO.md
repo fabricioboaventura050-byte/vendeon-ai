@@ -20,14 +20,14 @@ Premissas: preços provisórios START R$59,90, PRO R$129,90 e BUSINESS R$249,90;
 | Plano provisório | Preço | Taxa de cartão modelada | Comissão hipotética (10%) | Contribuição pré-custo fixo |
 | --- | ---: | ---: | ---: | ---: |
 | START | R$ 59,90 | R$ 1,68 | R$ 5,99 | R$ 52,23 |
-| PRO | R$ 129,90 | R$ 3,08 | R$ 12,99 | R$ 113,84 |
+| PRO | R$ 129,90 | R$ 3,08 | R$ 12,99 | R$ 113,83 |
 | BUSINESS | R$ 249,90 | R$ 5,46 | R$ 24,99 | R$ 219,45 |
 
 Fórmula por pagamento confirmado: `preço − (R$0,49 + 1,99% × preço) − (10% × preço)`. O cálculo arredonda a taxa a centavos por cobrança. Sem afiliado, a contribuição cresce pelo valor da comissão hipotética; sem taxa de cartão, não use esta tabela — Pix/boleto têm tarifa por transação e condições próprias.
 
 ## Ponto de equilíbrio simplificado
 
-Cobrir apenas R$259,17 de infraestrutura estimada exigiria, isoladamente, **5 START**, **3 PRO** ou **2 BUSINESS** ativos pagando a cada mês. Mix ilustrativo de 4 START + 4 PRO + 2 BUSINESS: receita bruta R$1.259,00; taxas modeladas R$29,95; comissão hipotética R$125,90; contribuição após essas variáveis R$1.103,15; sobra de R$843,98 após o piso técnico.
+Cobrir apenas R$259,17 de infraestrutura estimada exigiria, isoladamente, **5 START**, **3 PRO** ou **2 BUSINESS** ativos pagando a cada mês. Mix ilustrativo de 4 START + 4 PRO + 2 BUSINESS: receita bruta R$1.259,00; taxas modeladas R$29,96; comissão hipotética R$125,90; contribuição após essas variáveis R$1.103,14; sobra de R$843,97 após o piso técnico.
 
 Isto **não é lucro líquido**. O cálculo de equilíbrio é otimista e incompleto, pois ignora tributos, contabilidade, atendimento, implantação, reembolsos, inadimplência, custo de aquisição, horas do proprietário, suporte/monitoramento, segurança, variação de câmbio e qualquer excesso dos fornecedores. Portanto, não permite concluir que o negócio é sustentável. Calcular novamente com notas/cotações e dados reais de utilização antes de fixar preço.
 

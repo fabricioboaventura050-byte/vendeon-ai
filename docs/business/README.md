@@ -8,7 +8,7 @@
 
 A preparação operacional está documentada e testável, mas a VENDEON AI **ainda não está pronta para venda ou para um beta com dados reais**. O site comercial disponível na branch `feature/site-comercial-vendeon-ai` chama os três valores de provisórios, não oferece contratação, e mantém o formulário de pré-lançamento sem coleta. A branch desta preparação não incorpora nem altera o site comercial, a integração ou as branches de outros Works.
 
-O checkout encontrado no código-base é estritamente Asaas Sandbox e permanece fechado por `ASAAS_SANDBOX_ENABLED=false); a API de status retorna `ready:false` sem os segredos necessários. WhatsApp real, IA, suporte comercial e afiliados continuam sem validação/ativação. O cadastro técnico existe, mas não equivale a onboarding comercial concluído.
+O checkout encontrado no código-base é estritamente Asaas Sandbox e permanece fechado pela configuração `ASAAS_SANDBOX_ENABLED=false`; a API de status retorna `ready:false` sem os segredos necessários. WhatsApp real, IA, suporte comercial e afiliados continuam sem validação/ativação. O cadastro técnico existe, mas não equivale a onboarding comercial concluído.
 
 ## Evidências consultadas
 
