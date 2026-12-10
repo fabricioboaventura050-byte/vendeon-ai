@@ -5,6 +5,16 @@ import { buildOpenAIResponsesPayload, canSimulateRole, createMockResponse, estim
 import { detectKnowledgeDocumentType, isUntrustedInstruction, MAX_KNOWLEDGE_FILE_BYTES, sanitizeDocumentName } from "../lib/intelligence/documents.mjs";
 import { buildConstrainedMessages, IMMUTABLE_AGENT_GUARDRAILS } from "../lib/intelligence/prompt-contract.mjs";
 import { createProviderUsageCallbacks, loadAuthorizedProviderFacts, prepareWhatsAppIntelligenceInput, toAdminUsageProjection, toCrmQualificationEvent } from "../lib/intelligence/integrations.mjs";
+import { resolveIntelligenceOrganization } from "../lib/intelligence/organization-selection.mjs";
+
+test("company selection requires an explicit choice for multiple memberships and preserves valid switching", () => {
+  const companies = [{ id: "org-a", name: "Empresa A", role: "owner" }, { id: "org-b", name: "Empresa B", role: "agent" }];
+  assert.equal(resolveIntelligenceOrganization(companies), "", "never picks the first company implicitly");
+  assert.equal(resolveIntelligenceOrganization(companies, "org-a"), "org-a");
+  assert.equal(resolveIntelligenceOrganization(companies, "org-b"), "org-b", "switches only to another authorized company");
+  assert.equal(resolveIntelligenceOrganization(companies, "org-outsider"), "", "rejects stale or unauthorized preference");
+  assert.equal(resolveIntelligenceOrganization([{ organization_id: "org-only" }]), "org-only", "single membership stays usable");
+});
 
 test("official specialties are safely handled by the simulation", () => {
   const result = createMockResponse({

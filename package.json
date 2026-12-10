@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test:asaas": "node --test tests/asaas-sandbox-contract.test.mjs",
-    "test:intelligence": "node --test tests/intelligence-core.test.mjs tests/intelligence-postgres.test.mjs"
+    "test:intelligence": "node --test tests/intelligence-core.test.mjs tests/intelligence-postgres.test.mjs tests/intelligence-organization-selection.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",

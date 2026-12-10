@@ -1,11 +1,12 @@
 "use client";
 
-import { ChangeEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import "./intelligence.css";
 import { getSupabaseBrowserClient } from "../lib/supabase-browser";
 import { OFFICIAL_AGENTS } from "../../lib/intelligence/agents";
 import { TEST_PLAN_TOKEN_LIMITS, validateAgentConfiguration } from "../../lib/intelligence/core.mjs";
+import { ACTIVE_INTELLIGENCE_ORGANIZATION_KEY, resolveIntelligenceOrganization } from "../../lib/intelligence/organization-selection.mjs";
 
 type Agent = {
   id: string; organization_id: string; slug: string; name: string; agent_type: "official" | "custom";
@@ -14,6 +15,7 @@ type Agent = {
   business_hours: { timezone: string; days: number[]; start: string; end: string }; behavior_rules: string[];
 };
 type Knowledge = { id: string; title: string; entry_type: string; content: string; source_name: string | null };
+type OrganizationChoice = { id: string; name: string; role: string };
 const WEEKDAYS = [{ id: 1, label: "Seg" }, { id: 2, label: "Ter" }, { id: 3, label: "Qua" }, { id: 4, label: "Qui" }, { id: 5, label: "Sex" }, { id: 6, label: "Sáb" }, { id: 0, label: "Dom" }];
 const emptyAgent = (organizationId: string): Agent => ({
   id: "", organization_id: organizationId, slug: "agente-personalizado", name: "Novo agente", agent_type: "custom",
@@ -25,6 +27,8 @@ const emptyAgent = (organizationId: string): Agent => ({
 
 export default function AgentsPage() {
   const supabase = getSupabaseBrowserClient();
+  const [organizations, setOrganizations] = useState<OrganizationChoice[]>([]);
+  const [userId, setUserId] = useState("");
   const [organizationId, setOrganizationId] = useState("");
   const [role, setRole] = useState("");
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -41,11 +45,16 @@ export default function AgentsPage() {
   const [usage, setUsage] = useState({ used: 0, limit: 10000, cost: 0, alertAt: 80, plan: "Inicial" });
   const [limitDraft, setLimitDraft] = useState("10000");
   const [simulationHistory, setSimulationHistory] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
+  const activeOrganization = useRef("");
+  const loadGeneration = useRef(0);
+  const membershipGeneration = useRef(0);
   const isManager = ["owner", "admin"].includes(role);
 
   const load = useCallback(async (orgId: string, canInitialize: boolean) => {
     if (!supabase || !orgId) return;
+    const generation = ++loadGeneration.current;
     const { data } = await supabase.from("intelligence_agents").select("*").eq("organization_id", orgId).order("created_at");
+    if (generation !== loadGeneration.current || activeOrganization.current !== orgId) return;
     let list = (data || []) as Agent[];
     if (canInitialize) {
       const present = new Set(list.map((agent) => agent.slug));
@@ -56,17 +65,19 @@ export default function AgentsPage() {
       });
       if (seed.length) {
         const { data: created } = await supabase.from("intelligence_agents").upsert(seed, { onConflict: "organization_id,slug" }).select("*");
+        if (generation !== loadGeneration.current || activeOrganization.current !== orgId) return;
         if (created) list = [...list, ...(created as Agent[])];
       }
     }
     setAgents(list);
-    setSelected((current) => current ? list.find((agent) => agent.id === current.id) || current : list[0] || null);
+    setSelected((current) => current?.organization_id === orgId ? list.find((agent) => agent.id === current.id) || list[0] || null : list[0] || null);
     const [k, limit, events, subscription] = await Promise.all([
       supabase.from("intelligence_knowledge_entries").select("id,title,entry_type,content,source_name").eq("organization_id", orgId).order("updated_at", { ascending: false }).limit(100),
       supabase.from("intelligence_usage_limits").select("monthly_token_limit,plan_code,alert_threshold_percent").eq("organization_id", orgId).maybeSingle(),
       supabase.from("intelligence_usage_events").select("input_tokens,output_tokens,estimated_cost_usd").eq("organization_id", orgId).gte("created_at", new Date(new Date().setUTCDate(1)).toISOString()).limit(10000),
       supabase.from("simulated_subscriptions").select("plan,status").eq("organization_id", orgId).maybeSingle(),
     ]);
+    if (generation !== loadGeneration.current || activeOrganization.current !== orgId) return;
     const plan = subscription.data?.status === "simulated" ? subscription.data.plan : "Inicial";
     const plannedLimit = TEST_PLAN_TOKEN_LIMITS[plan as keyof typeof TEST_PLAN_TOKEN_LIMITS] || 10000;
     if (canInitialize && (!limit.data || limit.data.plan_code !== "custom")) await supabase.from("intelligence_usage_limits").upsert({ organization_id: orgId, plan_code: plan, monthly_token_limit: plannedLimit }, { onConflict: "organization_id" });
@@ -81,17 +92,74 @@ export default function AgentsPage() {
   useEffect(() => {
     if (!supabase) return;
     let active = true;
-    void (async () => {
+    const resetWorkspace = () => {
+      activeOrganization.current = "";
+      loadGeneration.current += 1;
+      setOrganizations([]); setUserId(""); setOrganizationId(""); setRole("");
+      setAgents([]); setSelected(null); setKnowledge([]); setResponse(null); setSimulationHistory([]);
+      setEntryTitle(""); setEntryContent(""); setQuestion(""); setSaving(false);
+      setUsage({ used: 0, limit: 10000, cost: 0, alertAt: 80, plan: "Inicial" }); setLimitDraft("10000");
+    };
+    const refreshMemberships = async () => {
+      const generation = ++membershipGeneration.current;
+      setLoading(true);
+      resetWorkspace();
       const { data: { user } } = await supabase.auth.getUser();
+      if (!active || generation !== membershipGeneration.current) return;
       if (!user) { setNotice("Entre no painel VENDEON AI para continuar."); setLoading(false); return; }
-      const { data: membership } = await supabase.from("organization_members").select("organization_id,role").eq("user_id", user.id).limit(1).maybeSingle();
-      if (!membership) { setNotice("Não encontrei uma empresa vinculada à sua conta."); setLoading(false); return; }
+      const { data: memberships, error: membershipError } = await supabase.from("organization_members")
+        .select("organization_id,role").eq("user_id", user.id);
+      if (!active || generation !== membershipGeneration.current) return;
+      if (membershipError) { setNotice("Não foi possível validar as empresas vinculadas à sua conta."); setLoading(false); return; }
+      const rows = memberships || [];
+      const ids = Array.from(new Set(rows.map((item) => item.organization_id).filter((id): id is string => typeof id === "string")));
+      if (!ids.length) { setNotice("Não encontrei uma empresa vinculada à sua conta."); setLoading(false); return; }
+      const { data: names, error: namesError } = await supabase.from("organizations").select("id,name").in("id", ids);
+      if (!active || generation !== membershipGeneration.current) return;
+      if (namesError) { setNotice("Não foi possível carregar as empresas vinculadas."); setLoading(false); return; }
+      const nameById = new Map((names || []).map((item) => [item.id, item.name]));
+      const choices = rows.flatMap((item) => {
+        const name = nameById.get(item.organization_id);
+        return typeof name === "string" ? [{ id: item.organization_id, name, role: item.role }] : [];
+      });
+      const preferenceKey = `${ACTIVE_INTELLIGENCE_ORGANIZATION_KEY}:${user.id}`;
+      const saved = window.localStorage.getItem(preferenceKey) || "";
+      const selectedId = resolveIntelligenceOrganization(choices, saved);
+      const membership = choices.find((item) => item.id === selectedId);
+      activeOrganization.current = selectedId;
+      setOrganizations(choices); setUserId(user.id); setOrganizationId(selectedId); setRole(membership?.role || "");
+      if (selectedId) window.localStorage.setItem(preferenceKey, selectedId);
+      else { window.localStorage.removeItem(preferenceKey); setNotice("Selecione a empresa ativa para consultar agentes e dados autorizados."); setLoading(false); }
+    };
+    void Promise.resolve().then(refreshMemberships);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (!active) return;
-      setOrganizationId(membership.organization_id); setRole(membership.role);
-      await load(membership.organization_id, ["owner", "admin"].includes(membership.role));
-    })();
-    return () => { active = false; };
+      if (["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) void Promise.resolve().then(refreshMemberships);
+    });
+    return () => { active = false; membershipGeneration.current += 1; loadGeneration.current += 1; subscription.unsubscribe(); };
   }, [load, supabase]);
+
+  useEffect(() => {
+    const orgId = organizationId;
+    if (!orgId) return;
+    void Promise.resolve().then(() => {
+      if (activeOrganization.current !== orgId) return;
+      setLoading(true);
+      void load(orgId, ["owner", "admin"].includes(role));
+    });
+  }, [load, organizationId, role]);
+
+  const selectOrganization = (nextId: string) => {
+    const membership = organizations.find((item) => item.id === nextId);
+    if (!membership || !userId || membership.id === organizationId) return;
+    activeOrganization.current = membership.id;
+    window.localStorage.setItem(`${ACTIVE_INTELLIGENCE_ORGANIZATION_KEY}:${userId}`, membership.id);
+    loadGeneration.current += 1;
+    setOrganizationId(membership.id); setRole(membership.role); setLoading(true); setNotice("");
+    setAgents([]); setSelected(null); setKnowledge([]); setResponse(null); setSimulationHistory([]);
+    setEntryTitle(""); setEntryContent(""); setQuestion(""); setSaving(false);
+    setUsage({ used: 0, limit: 10000, cost: 0, alertAt: 80, plan: "Inicial" }); setLimitDraft("10000");
+  };
 
   const updateAgent = (patch: Partial<Agent>) => setSelected((current) => current ? { ...current, ...patch, execution_enabled: false } : current);
   const recordAudit = async (action: string, resourceType: string, resourceId: string | null, metadata: Record<string, unknown> = {}) => {
@@ -106,6 +174,8 @@ export default function AgentsPage() {
   };
   const saveAgent = async () => {
     if (!supabase || !selected || !isManager) return;
+    const orgId = organizationId;
+    const agentId = selected.id;
     const validationErrors = validateAgentConfiguration(selected);
     if (validationErrors.length) { setNotice(validationErrors.join(" ")); return; }
     setSaving(true); setNotice("");
@@ -113,47 +183,62 @@ export default function AgentsPage() {
     const payload = { ...agentFields, slug: selected.slug.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-"), execution_enabled: false, updated_at: new Date().toISOString() };
     const query = id ? supabase.from("intelligence_agents").update(payload).eq("id", id).eq("organization_id", organizationId) : supabase.from("intelligence_agents").insert(payload);
     const { data, error } = await query.select("*").single();
+    if (activeOrganization.current !== orgId) return;
     setSaving(false);
     if (error) { setNotice(error.code === "23505" ? "Já existe um agente com esse identificador nesta empresa." : "Não foi possível salvar. Verifique a migração e suas permissões."); return; }
-    const audited = await recordAudit(selected.id ? "agent.updated" : "agent.created", "agent", data.id);
-    setSelected(data as Agent); setNotice(audited ? "Configuração salva. Execução real permanece desativada." : "Configuração salva, mas a auditoria falhou. Revise a migração do ambiente de testes."); await load(organizationId, true);
+    const audited = await recordAudit(agentId ? "agent.updated" : "agent.created", "agent", data.id);
+    if (activeOrganization.current !== orgId) return;
+    setSelected(data as Agent); setNotice(audited ? "Configuração salva. Execução real permanece desativada." : "Configuração salva, mas a auditoria falhou. Revise a migração do ambiente de testes."); await load(orgId, true);
   };
   const addAgent = () => { const agent = emptyAgent(organizationId); setSelected(agent); setAgents((list) => [...list, agent]); };
   const deleteAgent = async () => {
     if (!supabase || !selected?.id || selected.agent_type === "official" || !isManager || !confirm(`Excluir ${selected.name}?`)) return;
-    const { error } = await supabase.from("intelligence_agents").delete().eq("id", selected.id).eq("organization_id", organizationId);
-    if (error) setNotice("Não foi possível excluir este agente."); else { const audited = await recordAudit("agent.deleted", "agent", selected.id); setNotice(audited ? "Agente excluído." : "Agente excluído, mas a auditoria falhou. Revise a migração de testes."); setSelected(null); await load(organizationId, true); }
+    const orgId = organizationId;
+    const agentId = selected.id;
+    const { error } = await supabase.from("intelligence_agents").delete().eq("id", agentId).eq("organization_id", orgId);
+    if (activeOrganization.current !== orgId) return;
+    if (error) setNotice("Não foi possível excluir este agente."); else { const audited = await recordAudit("agent.deleted", "agent", agentId); if (activeOrganization.current !== orgId) return; setNotice(audited ? "Agente excluído." : "Agente excluído, mas a auditoria falhou. Revise a migração de testes."); setSelected(null); await load(orgId, true); }
   };
   const saveKnowledge = async () => {
     if (!supabase || !entryTitle.trim() || !entryContent.trim() || !isManager) return;
+    const orgId = organizationId;
     const user = (await supabase.auth.getUser()).data.user;
-    const { data, error } = await supabase.from("intelligence_knowledge_entries").insert({ organization_id: organizationId, entry_type: entryType, title: entryTitle.trim(), content: entryContent.trim(), created_by: user?.id }).select("id").single();
+    if (activeOrganization.current !== orgId) return;
+    const { data, error } = await supabase.from("intelligence_knowledge_entries").insert({ organization_id: orgId, entry_type: entryType, title: entryTitle.trim(), content: entryContent.trim(), created_by: user?.id }).select("id").single();
+    if (activeOrganization.current !== orgId) return;
     if (error) setNotice("Não foi possível salvar. Confira se a migração de inteligência foi aplicada no ambiente de testes.");
-    else { const audited = await recordAudit("knowledge.created", "knowledge", data.id, { entryType }); setEntryTitle(""); setEntryContent(""); setNotice(audited ? "Informação adicionada à base autorizada da empresa." : "Informação salva, mas a auditoria falhou. Revise a migração de testes."); await load(organizationId, isManager); }
+    else { const audited = await recordAudit("knowledge.created", "knowledge", data.id, { entryType }); if (activeOrganization.current !== orgId) return; setEntryTitle(""); setEntryContent(""); setNotice(audited ? "Informação adicionada à base autorizada da empresa." : "Informação salva, mas a auditoria falhou. Revise a migração de testes."); await load(orgId, isManager); }
   };
   const importDocument = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]; event.target.value = "";
     if (!supabase || !file) return;
+    const orgId = organizationId;
     const { data: { session } } = await supabase.auth.getSession();
+    if (activeOrganization.current !== orgId) return;
     if (!session?.access_token) { setNotice("Sua sessão expirou. Entre novamente."); return; }
-    const form = new FormData(); form.append("file", file); form.append("organizationId", organizationId);
+    const form = new FormData(); form.append("file", file); form.append("organizationId", orgId);
     setSaving(true); const result = await fetch("/api/intelligence/knowledge/import", { method: "POST", headers: { Authorization: `Bearer ${session.access_token}` }, body: form });
-    const json = await result.json(); setSaving(false); setNotice(result.ok ? `Documento importado (${json.characterCount} caracteres).` : json.error || "Falha ao importar.");
-    if (result.ok) await load(organizationId, isManager);
+    const json = await result.json(); if (activeOrganization.current !== orgId) return; setSaving(false); setNotice(result.ok ? `Documento importado (${json.characterCount} caracteres).` : json.error || "Falha ao importar.");
+    if (result.ok) await load(orgId, isManager);
   };
   const deleteKnowledge = async (id: string) => {
     if (!supabase || !isManager) return;
-    const { error } = await supabase.from("intelligence_knowledge_entries").delete().eq("id", id).eq("organization_id", organizationId);
-    if (error) setNotice("Não foi possível excluir a informação."); else { const audited = await recordAudit("knowledge.deleted", "knowledge", id); setNotice(audited ? "Informação removida." : "Informação removida, mas a auditoria falhou. Revise a migração de testes."); setKnowledge((rows) => rows.filter((row) => row.id !== id)); }
+    const orgId = organizationId;
+    const { error } = await supabase.from("intelligence_knowledge_entries").delete().eq("id", id).eq("organization_id", orgId);
+    if (activeOrganization.current !== orgId) return;
+    if (error) setNotice("Não foi possível excluir a informação."); else { const audited = await recordAudit("knowledge.deleted", "knowledge", id); if (activeOrganization.current !== orgId) return; setNotice(audited ? "Informação removida." : "Informação removida, mas a auditoria falhou. Revise a migração de testes."); setKnowledge((rows) => rows.filter((row) => row.id !== id)); }
   };
   const simulate = async () => {
     if (!supabase || !selected?.id || !question.trim()) return;
+    const orgId = organizationId;
+    const agentId = selected.id;
     const { data: { session } } = await supabase.auth.getSession();
+    if (activeOrganization.current !== orgId) return;
     if (!session?.access_token) { setNotice("Sua sessão expirou. Entre novamente."); return; }
     setSaving(true); setResponse(null);
     const currentQuestion = question;
-    const result = await fetch("/api/intelligence/simulate", { method: "POST", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" }, body: JSON.stringify({ organizationId, agentId: selected.id, message: currentQuestion, history: simulationHistory }) });
-    const json = await result.json(); setSaving(false);
+    const result = await fetch("/api/intelligence/simulate", { method: "POST", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" }, body: JSON.stringify({ organizationId: orgId, agentId, message: currentQuestion, history: simulationHistory }) });
+    const json = await result.json(); if (activeOrganization.current !== orgId) return; setSaving(false);
     if (!result.ok) { setNotice(json.error || "Não foi possível simular."); return; }
     setResponse(json); setUsage((current) => ({ ...current, used: json.usage.usedTokens }));
     setSimulationHistory((current) => [...current, { role: "user" as const, content: currentQuestion }, { role: "assistant" as const, content: json.answer }].slice(-8));
@@ -161,15 +246,17 @@ export default function AgentsPage() {
   const saveUsageLimit = async () => {
     const value = Number(limitDraft);
     if (!supabase || !isManager || !Number.isInteger(value) || value < 1 || value > 100000000) { setNotice("Informe um limite inteiro entre 1 e 100.000.000 tokens."); return; }
-    const { error } = await supabase.from("intelligence_usage_limits").upsert({ organization_id: organizationId, plan_code: "custom", monthly_token_limit: value, updated_at: new Date().toISOString() }, { onConflict: "organization_id" });
+    const orgId = organizationId;
+    const { error } = await supabase.from("intelligence_usage_limits").upsert({ organization_id: orgId, plan_code: "custom", monthly_token_limit: value, updated_at: new Date().toISOString() }, { onConflict: "organization_id" });
+    if (activeOrganization.current !== orgId) return;
     if (error) setNotice("Não foi possível atualizar o limite. Confira a migração e suas permissões.");
-    else { const audited = await recordAudit("usage.limit_updated", "usage_limit", null, { planCode: "custom", monthlyTokenLimit: value }); setUsage((current) => ({ ...current, limit: value, plan: "Personalizado" })); setNotice(audited ? "Limite mensal atualizado para esta empresa." : "Limite salvo, mas a auditoria falhou. Revise a migração de testes."); }
+    else { const audited = await recordAudit("usage.limit_updated", "usage_limit", null, { planCode: "custom", monthlyTokenLimit: value }); if (activeOrganization.current !== orgId) return; setUsage((current) => ({ ...current, limit: value, plan: "Personalizado" })); setNotice(audited ? "Limite mensal atualizado para esta empresa." : "Limite salvo, mas a auditoria falhou. Revise a migração de testes."); }
   };
   const usagePercent = useMemo(() => Math.min(100, Math.round(usage.used / Math.max(1, usage.limit) * 100)), [usage]);
 
   if (loading) return <main className="intelligence-page"><p>Carregando inteligência da empresa…</p></main>;
   return <main className="intelligence-page">
-    <header className="intelligence-header"><div><Link href="/" className="intelligence-back">← Voltar ao painel</Link><p className="eyebrow">VENDEON INTELLIGENCE</p><h1>Agentes e conhecimento</h1><p>Configure seus atendentes, fontes autorizadas e limites de uso em um só lugar.</p></div><div className="intelligence-mode"><span className="status-dot offline"/> SIMULAÇÃO · IA REAL DESATIVADA</div></header>
+    <header className="intelligence-header"><div><Link href="/" className="intelligence-back">← Voltar ao painel</Link><p className="eyebrow">VENDEON INTELLIGENCE</p><h1>Agentes e conhecimento</h1><p>Configure seus atendentes, fontes autorizadas e limites de uso em um só lugar.</p></div><div><div className="intelligence-mode"><span className="status-dot offline"/> SIMULAÇÃO · IA REAL DESATIVADA</div><label className="intelligence-org-picker" htmlFor="intelligence-active-organization">Empresa ativa<select id="intelligence-active-organization" value={organizationId} disabled={organizations.length < 2} onChange={(event) => selectOrganization(event.target.value)}>{organizations.length > 1 && <option value="">Selecione uma empresa</option>}{organizations.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.role}</option>)}</select></label></div></header>
     {notice && <div className="intelligence-notice" role="status">{notice}</div>}
     {!organizationId ? <section className="intelligence-card"><h2>Acesso ao espaço de trabalho</h2><p>{notice || "Faça login no painel para continuar."}</p><Link href="/" className="intelligence-primary">Abrir painel</Link></section> : <>
       {usagePercent >= usage.alertAt && <div className="intelligence-notice" role="alert">A empresa atingiu {usagePercent}% do limite mensal de simulação. Novas simulações serão bloqueadas ao completar o limite.</div>}

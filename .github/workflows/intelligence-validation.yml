@@ -1,0 +1,25 @@
+name: VENDEON Intelligence validation
+
+on:
+  push:
+    branches: [feature/vendeon-intelligence]
+  pull_request:
+    branches: [feature/vendeon-intelligence]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulated-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run test:asaas
+      - run: npm run test:intelligence
