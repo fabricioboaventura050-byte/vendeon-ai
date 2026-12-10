@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 
-const migration = await readFile(new URL("../migrations/20261209_02_test_vendeon_intelligence.sql", import.meta.url), "utf8");
+const migration = await readFile(new URL("../migrations/20261209_04_test_vendeon_intelligence.sql", import.meta.url), "utf8");
 const orgA = "20000000-0000-4000-8000-000000000001";
 const orgB = "20000000-0000-4000-8000-000000000002";
 const ownerA = "10000000-0000-4000-8000-000000000001";

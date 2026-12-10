@@ -56,6 +56,11 @@ export async function POST(request: NextRequest) {
         const { data: account } = await db.from("whatsapp_accounts").select("id,organization_id,phone_number_id")
           .eq("phone_number_id", phoneId).maybeSingle();
         if (!account) continue; // Unknown/unlinked numbers are acknowledged and ignored.
+        const { data: companyControl, error: companyControlError } = await db.from("admin_company_controls")
+          .select("status").eq("organization_id", account.organization_id).maybeSingle();
+        if (companyControlError) throw new ApiError(503, "Controle de acesso da empresa indisponível.");
+        const companyStatus = companyControl?.status ?? "active";
+        if (companyStatus === "suspended") continue;
         const contacts = Array.isArray(value.contacts) ? value.contacts : [];
         const contactName = (phone: string) => {
           const c = contacts.find(v => isRecord(v) && v.wa_id === phone);

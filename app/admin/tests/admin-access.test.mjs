@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const auth = await readFile(new URL("../../api/admin/_auth.ts", import.meta.url), "utf8");
 const overview = await readFile(new URL("../../api/admin/overview/route.ts", import.meta.url), "utf8");
 const actions = await readFile(new URL("../../api/admin/actions/route.ts", import.meta.url), "utf8");
-const migration = await readFile(new URL("../../../migrations/20261209_test_vendeon_admin.sql", import.meta.url), "utf8");
+const migration = await readFile(new URL("../../../migrations/20261209_03_test_vendeon_admin.sql", import.meta.url), "utf8");
 
 test("admin server authorization uses a server-side user ID allowlist", () => {
   assert.match(auth, /VENDEON_ADMIN_USER_IDS/);
@@ -72,12 +72,12 @@ test("tenant helper denies suspended organizations and finance routes fail close
   assert.match(finance, /Controle de acesso da empresa indisponível/);
 });
 
-test("legacy WhatsApp webhook rejects suspended companies before saving messages", async () => {
+test("WhatsApp webhook rejects suspended companies before saving messages", async () => {
   const webhook = await readFile(new URL("../../api/whatsapp/route.ts", import.meta.url), "utf8");
   assert.match(webhook, /admin_company_controls/);
   assert.match(webhook, /companyStatus === "suspended"/);
-  assert.ok(webhook.indexOf("companyStatus === \"suspended\"") < webhook.indexOf("whatsapp_messages?on_conflict"));
-  assert.match(webhook, /Controle administrativo indisponível[\s\S]*?status: 503/);
+  assert.ok(webhook.indexOf("companyStatus === \"suspended\"") < webhook.indexOf("db.from(\"whatsapp_conversations\")"));
+  assert.match(webhook, /Controle de acesso da empresa indisponível/);
 });
 
 

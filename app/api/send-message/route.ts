@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     const to = typeof body.to === "string" ? body.to : "";
     const text = typeof body.text === "string" ? body.text : "";
     if (!to || !text) throw new ApiError(400, "Destinatário e mensagem são obrigatórios.");
-    const { user, db } = await organizationAccess(request, organizationId, ["owner", "admin", "agent"]);
+    const { db } = await organizationAccess(request, organizationId, ["owner", "admin", "agent"]);
     const { data: account } = await db.from("whatsapp_accounts").select("id")
       .eq("organization_id", organizationId).eq("connection_status", "connected").limit(1).maybeSingle();
     if (!account) throw new ApiError(503, "Conecte um número oficial do WhatsApp primeiro.");

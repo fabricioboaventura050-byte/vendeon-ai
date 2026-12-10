@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 15215)
-Total output lines: 1295
-
 -- VENDEON AI — schema para projeto Supabase novo e vazio.
 -- Não execute sobre banco existente: use migrações compatíveis e backup validado.
 create extension if not exists pgcrypto;
@@ -657,7 +654,129 @@ set search_path = ''
 as $$
 begin
   if new.direction = 'incoming' then
-    perform public.notify_org…1215 tokens truncated…elect to authenticated
+    perform public.notify_organization_members(
+      new.organization_id, 'whatsapp:' || new.message_id, 'message',
+      'Nova mensagem recebida', 'Uma conversa aguarda atendimento humano.', new.id
+    );
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.notify_vendeon_lead()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    perform public.notify_organization_members(
+      new.organization_id, 'lead:new:' || new.id::text, 'lead',
+      'Novo registro no CRM', 'Um novo cliente ou oportunidade foi cadastrado.', new.id
+    );
+  elsif new.stage is distinct from old.stage then
+    perform public.notify_organization_members(
+      new.organization_id,
+      'lead:stage:' || new.id::text || ':' || new.updated_at::text,
+      'stage', 'Etapa do CRM atualizada',
+      'Uma oportunidade avançou para ' || new.stage || '.', new.id
+    );
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.touch_vendeon_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.updated_at := pg_catalog.now();
+  return new;
+end;
+$$;
+
+drop trigger if exists leads_touch_updated_at on public.leads;
+create trigger leads_touch_updated_at before update on public.leads
+for each row execute function public.touch_vendeon_updated_at();
+drop trigger if exists leads_create_notification on public.leads;
+create trigger leads_create_notification after insert or update on public.leads
+for each row execute function public.notify_vendeon_lead();
+drop trigger if exists whatsapp_create_notification on public.whatsapp_messages;
+create trigger whatsapp_create_notification after insert on public.whatsapp_messages
+for each row execute function public.notify_vendeon_whatsapp_message();
+
+revoke all on function public.notify_organization_members(uuid,text,text,text,text,uuid) from public, anon, authenticated;
+revoke all on function public.notify_vendeon_whatsapp_message() from public, anon, authenticated;
+revoke all on function public.notify_vendeon_lead() from public, anon, authenticated;
+revoke all on function public.touch_vendeon_updated_at() from public, anon, authenticated;
+
+create or replace function public.bootstrap_vendeon_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_organization_id uuid;
+  v_organization_name text;
+  v_invitation_token text;
+begin
+  v_invitation_token := new.raw_user_meta_data ->> 'organization_invitation_token';
+  if v_invitation_token is not null and v_invitation_token <> '' then
+    perform public._claim_organization_invitation(v_invitation_token, new.id, new.email);
+    return new;
+  end if;
+
+  v_organization_name := coalesce(
+    nullif(pg_catalog.btrim(new.raw_user_meta_data ->> 'company_name'), ''),
+    'Minha empresa'
+  );
+  insert into public.organizations (name) values (v_organization_name)
+  returning id into v_organization_id;
+  insert into public.organization_members (organization_id, user_id, role)
+  values (v_organization_id, new.id, 'owner');
+  insert into public.agent_settings (organization_id) values (v_organization_id);
+  insert into public.simulated_subscriptions (organization_id) values (v_organization_id);
+  return new;
+end;
+$$;
+revoke all on function public.bootstrap_vendeon_user() from public, anon, authenticated;
+
+-- Record remains explicitly simulated: there is no payment provider or charge endpoint.
+comment on table public.simulated_subscriptions is
+  'Test-only subscription selection. Never represents a charge, invoice, or paid entitlement.';
+comment on table public.agent_settings is
+  'Persisted organization instructions. The active=false constraint keeps AI execution disabled.';
+
+-- END migrations/20261204_test_commercial_features.sql
+
+
+-- BEGIN migrations/20261205_test_security_hardening.sql
+-- Move privileged helpers out of the exposed API schema and close overly broad CRM policies.
+create schema if not exists vendeon_private;
+revoke all on schema vendeon_private from public, anon;
+grant usage on schema vendeon_private to authenticated;
+
+create or replace function vendeon_private.user_has_org_role(p_organization_id uuid, p_roles text[])
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.organization_members m
+    where m.organization_id = p_organization_id
+      and m.user_id = (select auth.uid())
+      and m.role = any(p_roles)
+  );
+$$;
+revoke all on function vendeon_private.user_has_org_role(uuid,text[]) from public, anon;
+grant execute on function vendeon_private.user_has_org_role(uuid,text[]) to authenticated;
+
+drop policy if exists organization_members_manager_read on public.organization_members;
+drop policy if exists own_membership on public.organization_members;
+create policy organization_members_visible_read on public.organization_members
+for select to authenticated
 using (
   user_id = (select auth.uid())
   or vendeon_private.user_has_org_role(organization_id,array['owner','admin'])
@@ -1006,171 +1125,3 @@ end;
 $$;
 
 -- END migrations/20261205_test_invitation_digest_fix.sql
-
-
--- BEGIN migrations/20261205_test_asaas_billing.sql
--- Asaas sandbox billing. Never stores card data or full webhook payloads.
-create table if not exists public.billing_contracts (
-  id uuid primary key default gen_random_uuid(),
-  organization_id uuid not null references public.organizations(id) on delete cascade,
-  request_id uuid not null,
-  plan text not null check (plan in ('Inicial','Profissional','Empresarial')),
-  amount numeric(12,2) not null check (amount > 0),
-  billing_type text not null check (billing_type in ('PIX','BOLETO','CREDIT_CARD')),
-  status text not null default 'processing' check (status in ('processing','checkout_pending','pending_payment','active','past_due','suspended','cancel_requested','canceled','expired','unknown','failed')),
-  asaas_customer_id text,
-  asaas_subscription_id text unique,
-  asaas_checkout_id text unique,
-  created_by uuid not null references auth.users(id),
-  period_end date,
-  grace_until timestamptz,
-  canceled_at timestamptz,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique (organization_id, request_id)
-);
-
-create unique index if not exists billing_one_open_contract_per_org
-  on public.billing_contracts(organization_id)
-  where status in ('processing','checkout_pending','pending_payment','active','past_due','suspended','cancel_requested','unknown');
-create index if not exists billing_contracts_org_created_idx
-  on public.billing_contracts(organization_id, created_at desc);
-
-create table if not exists public.asaas_billing_customers (
-  organization_id uuid primary key references public.organizations(id) on delete cascade,
-  asaas_customer_id text not null unique,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-
-create table if not exists public.billing_payments (
-  id uuid primary key default gen_random_uuid(),
-  organization_id uuid not null references public.organizations(id) on delete cascade,
-  contract_id uuid not null references public.billing_contracts(id) on delete cascade,
-  asaas_payment_id text not null unique,
-  status text not null,
-  amount numeric(12,2) not null check (amount >= 0),
-  due_date date,
-  paid_at timestamptz,
-  invoice_url text,
-  bank_slip_url text,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique (organization_id, id)
-);
-create index if not exists billing_payments_org_created_idx
-  on public.billing_payments(organization_id, created_at desc);
-create index if not exists billing_payments_contract_idx
-  on public.billing_payments(contract_id, created_at desc);
-
-create table if not exists public.asaas_webhook_events (
-  id uuid primary key default gen_random_uuid(),
-  provider_event_id text not null unique,
-  event_type text not null,
-  organization_id uuid references public.organizations(id) on delete set null,
-  resource_id text,
-  processed_at timestamptz not null default now()
-);
-create index if not exists asaas_webhook_events_org_processed_idx
-  on public.asaas_webhook_events(organization_id, processed_at desc);
-
-alter table public.billing_contracts enable row level security;
-alter table public.asaas_billing_customers enable row level security;
-alter table public.billing_payments enable row level security;
-alter table public.asaas_webhook_events enable row level security;
-
-drop policy if exists billing_contracts_read on public.billing_contracts;
-create policy billing_contracts_read on public.billing_contracts
-  for select to authenticated using (vendeon_private.user_has_org_role(organization_id,array['owner','admin','agent','analyst']));
-drop policy if exists billing_payments_read on public.billing_payments;
-create policy billing_payments_read on public.billing_payments
-  for select to authenticated using (vendeon_private.user_has_org_role(organization_id,array['owner','admin','agent','analyst']));
-
-revoke all on public.billing_contracts, public.asaas_billing_customers, public.billing_payments, public.asaas_webhook_events from anon, authenticated;
-grant select on public.billing_contracts, public.billing_payments to authenticated;
-grant all on public.billing_contracts, public.asaas_billing_customers, public.billing_payments, public.asaas_webhook_events to service_role;
-
-create or replace function public.process_asaas_webhook(p_event jsonb)
-returns jsonb language plpgsql security definer set search_path = ''
-as $$
-declare
-  v_event_id text := p_event->>'id';
-  v_event_type text := p_event->>'event';
-  v_payment jsonb := coalesce(p_event->'payment','{}'::jsonb);
-  v_subscription jsonb := coalesce(p_event->'subscription','{}'::jsonb);
-  v_checkout jsonb := coalesce(p_event->'checkout','{}'::jsonb);
-  v_payment_id text := nullif(v_payment->>'id','');
-  v_subscription_id text := coalesce(nullif(v_payment->>'subscription',''),nullif(v_subscription->>'id',''));
-  v_checkout_id text := coalesce(nullif(v_checkout->>'id',''),nullif(p_event->>'checkoutId',''));
-  v_external_ref text := coalesce(nullif(v_payment->>'externalReference',''),nullif(v_subscription->>'externalReference',''),nullif(v_checkout->>'externalReference',''));
-  v_contract public.billing_contracts%rowtype;
-  v_duplicate boolean := false;
-  v_status text;
-begin
-  if coalesce(auth.role(),'') <> 'service_role' then raise exception 'forbidden'; end if;
-  if v_event_id is null or length(v_event_id) > 200 or v_event_type is null or length(v_event_type) > 100 then
-    raise exception 'invalid_event';
-  end if;
-  insert into public.asaas_webhook_events(provider_event_id,event_type,resource_id)
-    values(v_event_id,v_event_type,coalesce(v_payment_id,v_subscription_id,v_checkout_id))
-    on conflict(provider_event_id) do nothing;
-  if not found then return jsonb_build_object('duplicate',true,'processed',false); end if;
-
-  select * into v_contract from public.billing_contracts c
-   where (v_external_ref is not null and c.id::text=v_external_ref)
-      or (v_subscription_id is not null and c.asaas_subscription_id=v_subscription_id)
-      or (v_checkout_id is not null and c.asaas_checkout_id=v_checkout_id)
-   order by c.created_at desc limit 1 for update;
-  if not found then return jsonb_build_object('duplicate',false,'processed',true,'matched',false); end if;
-
-  update public.asaas_webhook_events set organization_id=v_contract.organization_id
-   where provider_event_id=v_event_id;
-
-  if v_subscription_id is not null then
-    update public.billing_contracts set asaas_subscription_id=v_subscription_id, updated_at=now()
-     where id=v_contract.id and asaas_subscription_id is null;
-  end if;
-
-  if v_payment_id is not null then
-    v_status := coalesce(nullif(v_payment->>'status',''),v_event_type);
-    insert into public.billing_payments(organization_id,contract_id,asaas_payment_id,status,amount,due_date,paid_at,invoice_url,bank_slip_url)
-    values(v_contract.organization_id,v_contract.id,v_payment_id,v_status,
-      coalesce(nullif(v_payment->>'value','')::numeric,v_contract.amount),
-      nullif(v_payment->>'dueDate','')::date,
-      case when v_event_type='PAYMENT_RECEIVED' then coalesce(nullif(v_payment->>'paymentDate','')::timestamptz,now()) else null end,
-      nullif(v_payment->>'invoiceUrl',''),nullif(v_payment->>'bankSlipUrl',''))
-    on conflict(asaas_payment_id) do update set status=excluded.status, amount=excluded.amount,
-      due_date=coalesce(excluded.due_date,public.billing_payments.due_date),
-      paid_at=coalesce(excluded.paid_at,public.billing_payments.paid_at),
-      invoice_url=coalesce(excluded.invoice_url,public.billing_payments.invoice_url),
-      bank_slip_url=coalesce(excluded.bank_slip_url,public.billing_payments.bank_slip_url),updated_at=now();
-  end if;
-
-  if v_event_type in ('SUBSCRIPTION_CREATED','SUBSCRIPTION_UPDATED') then
-    update public.billing_contracts set status=case when status in ('processing','unknown') then 'pending_payment' else status end, updated_at=now() where id=v_contract.id;
-  elsif v_event_type in ('SUBSCRIPTION_INACTIVATED','SUBSCRIPTION_DELETED') then
-    update public.billing_contracts set status='canceled', canceled_at=now(), updated_at=now() where id=v_contract.id;
-  elsif v_event_type='CHECKOUT_CREATED' then
-    update public.billing_contracts set status='checkout_pending', updated_at=now() where id=v_contract.id and status in ('processing','unknown');
-  elsif v_event_type='CHECKOUT_PAID' then
-    update public.billing_contracts set status='pending_payment', updated_at=now() where id=v_contract.id and status in ('processing','unknown','checkout_pending');
-  elsif v_event_type='CHECKOUT_CANCELED' then
-    update public.billing_contracts set status='canceled', canceled_at=now(), updated_at=now() where id=v_contract.id;
-  elsif v_event_type='CHECKOUT_EXPIRED' then
-    update public.billing_contracts set status='expired', updated_at=now() where id=v_contract.id;
-  elsif v_event_type='PAYMENT_RECEIVED' then
-    update public.billing_contracts set status='active', period_end=coalesce(nullif(v_payment->>'dueDate','')::date,period_end), grace_until=null, updated_at=now() where id=v_contract.id;
-  elsif v_event_type='PAYMENT_OVERDUE' then
-    update public.billing_contracts set status='past_due', grace_until=now()+interval '7 days', updated_at=now() where id=v_contract.id and status<>'canceled';
-  elsif v_event_type in ('PAYMENT_REFUNDED','PAYMENT_PARTIALLY_REFUNDED','PAYMENT_CHARGEBACK_REQUESTED','PAYMENT_CHARGEBACK_DISPUTE') then
-    update public.billing_contracts set status='suspended', updated_at=now() where id=v_contract.id;
-  elsif v_event_type in ('PAYMENT_CONFIRMED','PAYMENT_CREATED') then
-    update public.billing_contracts set status='pending_payment', updated_at=now() where id=v_contract.id and status in ('processing','unknown','checkout_pending');
-  end if;
-  return jsonb_build_object('duplicate',false,'processed',true,'matched',true);
-end;
-$$;
-revoke all on function public.process_asaas_webhook(jsonb) from public, anon, authenticated;
-grant execute on function public.process_asaas_webhook(jsonb) to service_role;
-
--- END migrations/20261205_test_asaas_billing.sql
