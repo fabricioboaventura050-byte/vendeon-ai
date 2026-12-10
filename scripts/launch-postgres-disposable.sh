@@ -49,7 +49,7 @@ fi
 python3 - "$schema_file" <<'PY'
 import re, sys
 source = open(sys.argv[1], encoding="utf-8", errors="surrogateescape").read()
-create = re.compile(r"(?im)^\\s*create\\s+policy\\s+([a-z0-9_]+)\\s+on\\s+([a-z0-9_.]+)")
+create = re.compile(r"(?im)^\s*create\s+policy\s+([a-z0-9_]+)\s+on\s+([a-z0-9_.]+)")
 seen = {}
 safe_duplicates = 0
 for match in create.finditer(source):
@@ -58,11 +58,11 @@ for match in create.finditer(source):
         prior = seen[key]
         segment = source[prior.end():match.start()]
         drop = re.compile(
-            r"(?im)^\\s*drop\\s+policy\\s+if\\s+exists\\s+"
+            r"(?im)^\s*drop\s+policy\s+if\s+exists\s+"
             + re.escape(key[0])
-            + r"\\s+on\\s+"
+            + r"\s+on\s+"
             + re.escape(key[1])
-            + r"\\s*;"
+            + r"\s*;"
         )
         if not drop.search(segment):
             print(f"UNSAFE_DUPLICATE_POLICY: {key[1]}.{key[0]} lacks DROP POLICY IF EXISTS", file=sys.stderr)
