@@ -8,7 +8,7 @@ BEGIN
   WHERE active IS TRUE
     AND ((id='Inicial' AND monthly_price=59.90)
       OR (id='Profissional' AND monthly_price=129.90)
-      OR (id='Empresarial' AND monthly_price=249.90);
+      OR (id='Empresarial' AND monthly_price=249.90));
   IF actual_count <> 3 THEN RAISE EXCEPTION 'admin plans do not match financial checkout catalog'; END IF;
 
   IF NOT EXISTS (
