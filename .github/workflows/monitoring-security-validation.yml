@@ -1,0 +1,76 @@
+name: VENDEON monitoring and security
+
+on:
+  push:
+    branches: [feature/vendeon-monitoring-security]
+  pull_request:
+    branches: [feature/vendeon-monitoring-security]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  application-security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: node --test tests/monitoring/*.test.mjs tests/launch/launch-contract.test.mjs
+      - run: node scripts/launch-secret-scan.mjs
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run lint
+      - run: npm audit --audit-level=moderate
+      - run: npx tsc --noEmit
+      - name: Build with synthetic public configuration
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: synthetic-test-key
+      - name: Run bounded local health capacity smoke
+        env:
+          LAUNCH_LOAD_REQUESTS: '120'
+          LAUNCH_LOAD_CONCURRENCY: '12'
+          LAUNCH_LOAD_PATHS: /api/health
+        run: |
+          npm run start > "$RUNNER_TEMP/vendeon-local.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null
+          node scripts/launch-local-capacity.mjs http://127.0.0.1:3000
+
+  disposable-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Replay migration and stress concurrent quotas on disposable PostgreSQL
+        run: bash tests/monitoring/rate-limit-postgres.sh
