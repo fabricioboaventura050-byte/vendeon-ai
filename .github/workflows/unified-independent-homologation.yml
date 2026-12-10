@@ -1,0 +1,87 @@
+name: VENDEON unified independent homologation
+on:
+  push:
+    branches: [feature/vendeon-integracao-homologacao]
+  pull_request:
+    branches: [feature/vendeon-integracao-homologacao]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: fabricioboaventura050-byte/vendeon-ai
+          ref: f451104e3a8b191d31490e803f85049fde69e261
+          path: source-work1
+      - uses: actions/checkout@v4
+        with:
+          repository: fabricioboaventura050-byte/vendeon-ai
+          ref: d854d9ea2000fd9c91dd5001c915b0bf0a58ec54
+          path: source-work3
+      - uses: actions/checkout@v4
+        with:
+          repository: fabricioboaventura050-byte/vendeon-ai
+          ref: a435487cdafb01691a598c4c8a060c6a47b493fd
+          path: source-work4
+      - uses: actions/checkout@v4
+        with:
+          repository: fabricioboaventura050-byte/vendeon-ai
+          ref: 6247210c598bc5410618320d82f2fb0d7031ac43
+          path: source-work5
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Compare source migrations and assemble canonical sequence
+        run: bash scripts/launch-collect-migrations.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/launch-migrations" "$GITHUB_WORKSPACE/source-work1" "$GITHUB_WORKSPACE/source-work3" "$GITHUB_WORKSPACE/source-work4" "$GITHUB_WORKSPACE/source-work5" > "$RUNNER_TEMP/launch-migrations.txt"
+      - name: Replay migrations, test tenant controls, and synthetic restore
+        run: bash scripts/launch-postgres-disposable.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/launch-migrations.txt" "$GITHUB_WORKSPACE"
+  unified-contracts-and-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run test:commercial
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Local bounded capacity smoke test
+        run: |
+          setsid npm run start > "$RUNNER_TEMP/vendeon-next-local.log" 2>&1 &
+          server_pid=$!
+          trap 'kill -- -"$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:3000/comercial > /dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:3000/comercial > /dev/null
+          node scripts/launch-local-capacity.mjs http://127.0.0.1:3000
+      - run: npm run test:e2e

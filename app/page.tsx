@@ -21,6 +21,7 @@ const navItems = [
   { id: "dashboard", label: "Visão geral", icon: "◫" },
   { id: "inbox", label: "Caixa de entrada", icon: "▤" },
   { id: "automation", label: "Automações", icon: "✧" },
+  { id: "intelligence", label: "Agentes e conhecimento", icon: "✧" },
   { id: "contacts", label: "Contatos", icon: "♙" },
   { id: "knowledge", label: "Produtos e respostas", icon: "▣" },
   { id: "plans", label: "Planos", icon: "◇" },
@@ -499,7 +500,7 @@ export default function Home() {
       <div className="workspace"><span className="workspace-dot" /><div><small>ESPAÇO DE TRABALHO</small><strong>{activeOrganization?.name || "Selecione uma empresa"}</strong></div><span className="chevron">⌄</span></div>
       <div className="nav-caption">MENU PRINCIPAL</div>
       <nav>{navItems.map(item => <button key={item.id} className={`nav-item ${tab === item.id ? "active" : ""}`} onClick={() => {
-        const routes: Record<string, string> = { "company-preview": "/empresa", automation: "/agente", plans: "/planos", "subscriptions-demo": "/planos", "reports-demo": "/relatorios", "team-demo": "/equipe", "notifications-demo": "/notificacoes" };
+        const routes: Record<string, string> = { "company-preview": "/empresa", automation: "/agente", intelligence: "/agentes", plans: "/planos", "subscriptions-demo": "/planos", "reports-demo": "/relatorios", "team-demo": "/equipe", "notifications-demo": "/notificacoes" };
         const destination = routes[item.id];
         if (destination) router.push(destination); else setTab(item.id);
       }}><span className="nav-icon">{item.icon}</span>{item.label}{item.id === "inbox" && conversations.length > 0 && <em>{conversations.length}</em>}</button>)}</nav>

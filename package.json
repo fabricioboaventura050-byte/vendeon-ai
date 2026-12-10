@@ -9,20 +9,23 @@
     "lint": "eslint .",
     "test:asaas": "node --test tests/asaas-sandbox-contract.test.mjs tests/asaas-sandbox-scenarios.test.mjs",
     "test:operational": "node --test tests/platform-security-contract.test.mjs",
-    "test:intelligence": "node --test tests/intelligence-core.test.mjs tests/intelligence-postgres.test.mjs",
+    "test:intelligence": "node --test tests/intelligence-core.test.mjs tests/intelligence-postgres.test.mjs tests/intelligence-organization-selection.test.mjs",
     "test:commercial": "node scripts/test-commercial-routes.mjs",
-    "test:all": "npm run test:asaas && npm run test:operational && npm run test:intelligence && npm run test:admin && npm run test:whatsapp",
+    "test:all": "npm run test:asaas && npm run test:operational && npm run test:intelligence && npm run test:admin && npm run test:whatsapp && npm run test:launch",
     "test:e2e": "playwright test",
     "test": "npm run test:all && npm run test:commercial",
     "test:admin": "node --test app/admin/tests/admin-access.test.mjs tests/admin-billing-plan.test.mjs",
-    "test:whatsapp": "node --test tests/organization-boundaries.test.mjs tests/organization-selection.test.mjs tests/send-message-isolation.test.mjs tests/whatsapp-meta.test.mjs tests/whatsapp-policy.test.mjs"
+    "test:whatsapp": "node --test tests/organization-boundaries.test.mjs tests/organization-selection.test.mjs tests/send-message-isolation.test.mjs tests/whatsapp-meta.test.mjs tests/whatsapp-policy.test.mjs",
+    "test:launch": "node --test tests/launch/launch-contract.test.mjs && node scripts/launch-secret-scan.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
     "next": "16.4.5",
+    "openai": "^7.72.0",
     "pdfjs-dist": "^6.5.438",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.11.0",

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+integration_root="${1:?integration checkout required}"
+output_dir="${2:?persistent output directory required}"
+shift 2
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/files" "$output_dir"
+canonical_name() {
+  case "$(basename "$1")" in
+    20261209_asaas_financial_read_restriction.sql|20261209_01_asaas_financial_read_restriction.sql) echo 20261209_01_asaas_financial_read_restriction.sql ;;
+    20261209_whatsapp_cloud_api.sql|20261209_02_whatsapp_cloud_api.sql) echo 20261209_02_whatsapp_cloud_api.sql ;;
+    20261209_test_vendeon_admin.sql|20261209_03_test_vendeon_admin.sql) echo 20261209_03_test_vendeon_admin.sql ;;
+    20261209_test_vendeon_intelligence.sql|20261209_02_test_vendeon_intelligence.sql|20261209_04_test_vendeon_intelligence.sql) echo 20261209_04_test_vendeon_intelligence.sql ;;
+    *) basename "$1" ;;
+  esac
+}
+for root in "$integration_root" "$@"; do
+  [[ -d "$root/migrations" ]] || continue
+  while IFS= read -r -d '' file; do
+    name="$(canonical_name "$file")"
+    digest="$(sha256sum "$file" | cut -d ' ' -f1)"
+    if [[ -f "$tmp/files/$name" ]]; then
+      prior="$(sha256sum "$tmp/files/$name" | cut -d ' ' -f1)"
+      if [[ "$prior" != "$digest" ]]; then
+        printf 'MIGRATION_CONFLICT: %s differs between integration and source snapshots (%s)\n' "$name" "$file" >&2
+        exit 20
+      fi
+    else
+      cp "$file" "$tmp/files/$name"
+    fi
+  done < <(find "$root/migrations" -maxdepth 1 -type f -name '*.sql' -print0 | sort -z)
+done
+required=(
+  20261204_test_commercial_features.sql
+  20261205_test_asaas_billing.sql
+  20261205_test_fresh_schema_policy_cleanup.sql
+  20261205_test_invitation_digest_fix.sql
+  20261205_test_security_hardening.sql
+  20261209_01_asaas_financial_read_restriction.sql
+  20261209_02_whatsapp_cloud_api.sql
+  20261209_03_test_vendeon_admin.sql
+  20261209_04_test_vendeon_intelligence.sql
+)
+for name in "${required[@]}"; do
+  if [[ ! -f "$tmp/files/$name" ]]; then
+    printf 'MISSING_REQUIRED_MIGRATION: %s\n' "$name" >&2
+    exit 21
+  fi
+done
+find "$output_dir" -maxdepth 1 -type f -name '*.sql' -delete
+cp "$tmp/files/"*.sql "$output_dir/"
+find "$output_dir" -maxdepth 1 -type f -name '*.sql' -print | sort
