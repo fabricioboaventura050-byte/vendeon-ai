@@ -46,6 +46,15 @@ O relatório do Work 6 encontrou o texto de aviso de truncamento e falha de sint
 
 O snapshot `schema.sql` é testado isoladamente. A cadeia de migrations é instalada em outro banco limpo com apenas papéis/schemas/funções mínimos de compatibilidade Supabase; o harness não aplica o snapshot antes das migrations, evitando duplicação de tabelas/policies.
 
+## Conflitos identificados e resolução na sequência
+
+- A migration `20261204012609` cria `public.whatsapp_messages`; a seguinte associa cada registro a uma organização. A migration final do Work 4 introduz o modelo de contas/conversas e aplica suas próprias políticas. A ordem fundacional precede a do Work 4.
+- As seis migrations recuperadas criam a base de `organizations`, `organization_members`, `customers` e `products`. Os módulos posteriores estendem essas tabelas, por exemplo o Intelligence acrescenta estoque a `products`; o harness começa de base vazia e executa a ordem inteira uma vez.
+- `bootstrap_vendeon_user` é definido no bootstrap CRM e redefinido pelas migrations comerciais/de hardening. A definição mais recente implementa o fluxo de convite, e o acesso de execução é revogado a papéis comuns. O helper de convite é substituído pelo digest SHA-256; `accept_organization_invitation` é a interface autenticada.
+- Policies de convites, notificações, configurações de agentes, assinaturas simuladas e clientes são removidas e recriadas pelo hardening. O coletor do Work 2 também acrescenta o `DROP POLICY customers_admin_delete` necessário ao replay da policy criada dentro da própria migration de hardening.
+- A policy original de leitura financeira permitia membros da empresa; a migration `20261209_01` a substitui por owner/admin. A validação executável verifica que agente/analista não leem contratos e que tabelas internas de pagamento continuam sem grants de SELECT.
+- `schema.sql` representa outro caminho de bootstrap. Aplicá-lo antes da cadeia migratória duplica objetos e distorce o teste; o harness valida o snapshot num banco e as migrations noutro.
+
 ## Conflitos e política de replay
 
 - A migration comercial de 04/12 cria policies que a migration de hardening de 05/12 remove/substitui. A ordem inicial é obrigatória.
