@@ -26,11 +26,38 @@ test("official message payloads preserve supported media ids and templates", () 
 test("Embedded Signup v4 messages accept Meta string payloads and reject foreign origins", () => {
   const event = JSON.stringify({type:"WA_EMBEDDED_SIGNUP",event:"FINISH",data:{phone_number_id:"123",waba_id:"456"}});
   assert.deepEqual(parseEmbeddedSignupMessage("https://www.facebook.com",event), {
-    event:"FINISH", phoneNumberId:"123", businessAccountId:"456",
+    event:"FINISH", phoneNumberId:"123", businessAccountId:"456", isCoexistence:false, businessId:null,
   });
   assert.equal(parseEmbeddedSignupMessage("https://facebook.com.attacker.example",event), null);
   assert.equal(parseEmbeddedSignupMessage("https://www.facebook.com","{bad json"), null);
   assert.equal(parseEmbeddedSignupMessage("https://www.facebook.com",{type:"OTHER"}), null);
+});
+test("Embedded Signup v5 extracts the Messaging account and confirms Business App coexistence", () => {
+  const event = JSON.stringify({
+    type:"WA_EMBEDDED_SIGNUP",
+    event:"FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
+    data:{
+      phone_number_id:"1411410302062338",
+      messaging_account_ids:["1139356522170111"],
+      is_on_biz_app:true,
+      business_id:"business-1",
+    },
+  });
+  assert.deepEqual(parseEmbeddedSignupMessage("https://www.facebook.com",event), {
+    event:"FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
+    phoneNumberId:"1411410302062338",
+    businessAccountId:"1139356522170111",
+    isCoexistence:true,
+    businessId:"business-1",
+  });
+});
+test("Embedded Signup v4 coexistence event remains parseable", () => {
+  const event = {
+    type:"WA_EMBEDDED_SIGNUP",
+    event:"FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
+    data:{phone_number_id:"123",waba_id:"456"},
+  };
+  assert.equal(parseEmbeddedSignupMessage("https://www.facebook.com",event).isCoexistence,true);
 });
 test("status updates are idempotent and monotonic", () => {
   assert.equal(normalizeStatus("sent","delivered"), true);

@@ -60,9 +60,16 @@ export function parseEmbeddedSignupMessage(origin, rawData) {
   }
   if (!message || typeof message !== "object" || message.type !== "WA_EMBEDDED_SIGNUP") return null;
   const data = message.data && typeof message.data === "object" ? message.data : {};
+  const messagingAccountIds = Array.isArray(data.messaging_account_ids)
+    ? data.messaging_account_ids.filter(id => typeof id === "string") : [];
+  const event = typeof message.event === "string" ? message.event : "";
+  const isCoexistence = event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" ||
+    data.is_on_biz_app === true;
   return {
-    event: typeof message.event === "string" ? message.event : "",
+    event,
     phoneNumberId: typeof data.phone_number_id === "string" ? data.phone_number_id : null,
-    businessAccountId: typeof data.waba_id === "string" ? data.waba_id : null,
+    businessAccountId: typeof data.waba_id === "string" ? data.waba_id : messagingAccountIds[0] ?? null,
+    isCoexistence,
+    businessId: typeof data.business_id === "string" ? data.business_id : null,
   };
 }

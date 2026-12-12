@@ -61,8 +61,8 @@ export async function POST(request: NextRequest) {
 
     const appId = process.env.META_APP_ID;
     const appSecret = process.env.META_APP_SECRET;
-    const redirectUri = process.env.META_EMBEDDED_SIGNUP_REDIRECT_URI;
-    if (!appId || !appSecret || !redirectUri) throw new ApiError(503, "Embedded Signup ainda não configurado.");
+    if (!appId || !appSecret) throw new ApiError(503, "Embedded Signup ainda não configurado.");
+    if (body.is_coexistence !== true) throw new ApiError(400, "Somente a conexão oficial por coexistência está habilitada.");
     const url = new URL(`https://graph.facebook.com/${graphVersion()}/oauth/access_token`);
     url.search = new URLSearchParams({ client_id: appId, client_secret: appSecret, code }).toString();
     const tokenResponse = await fetch(url, { cache: "no-store" });
@@ -70,13 +70,18 @@ export async function POST(request: NextRequest) {
     if (!tokenResponse.ok) throw new ApiError(502, "A Meta não autorizou a conclusão do cadastro.");
     if (typeof tokenResult.access_token !== "string") throw new ApiError(502, "A Meta não retornou uma credencial válida.");
     const token = tokenResult.access_token;
-    const details = record(await graphRequest(`${phoneId}?fields=id,display_phone_number,verified_name,whatsapp_business_account`, token));
+    const details = record(await graphRequest(`${phoneId}?fields=id,display_phone_number,verified_name,whatsapp_business_account,is_on_biz_app,platform_type`, token));
     const returnedWaba = record(details.whatsapp_business_account).id;
     if (details.id !== phoneId || returnedWaba !== wabaId) throw new ApiError(403, "O número não pertence à conta comercial informada.");
+    if (details.is_on_biz_app !== true || details.platform_type !== "CLOUD_API")
+      throw new ApiError(409, "A Meta não confirmou que este número está conectado simultaneamente ao WhatsApp Business App e à Cloud API.");
+    // Coexistence numbers are already registered by Meta. Subscribe before persistence and never call /register.
+    try { await graphRequest(`${wabaId}/subscribed_apps`, token, { method: "POST" }); }
+    catch { throw new ApiError(502, "A Meta não confirmou a assinatura de webhooks do número."); }
     const accountFields = {
       organization_id: organizationId, business_account_id: wabaId, phone_number_id: phoneId,
       display_phone_number: details.display_phone_number ?? null, verified_name: details.verified_name ?? null,
-      api_version: graphVersion(), connection_status: "pending_setup", last_health_check_at: new Date().toISOString(),
+      api_version: graphVersion(), connection_status: "connected", last_health_check_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
     const { data: existingAccount } = await access.db.from("whatsapp_accounts")
@@ -110,9 +115,6 @@ export async function POST(request: NextRequest) {
       updated_at: new Date().toISOString(),
     });
     if (secret.error) throw new ApiError(503, "A conexão foi criada, mas a credencial não pôde ser armazenada.");
-    // Subscription is safe to retry; phone registration is completed separately with the owner-entered PIN.
-    try { await graphRequest(`${wabaId}/subscribed_apps`, token, { method: "POST" }); }
-    catch { /* Keep the account pending so the owner can retry registration from the UI. */ }
     return NextResponse.json({ account }, { status: 201 });
   } catch (error) { return apiError(error); }
 }

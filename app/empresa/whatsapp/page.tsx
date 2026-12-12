@@ -79,17 +79,18 @@ export default function WhatsAppSetupPage() {
       const begun = await begin.json();
       if (!begin.ok) throw new Error(begun.error || "Não foi possível iniciar o cadastro seguro.");
       const state = begun.state as string;
-      const detailsPromise = new Promise<{ phone_number_id: string; business_account_id: string }>((resolve, reject) => {
+      const detailsPromise = new Promise<{ phone_number_id: string; business_account_id: string; is_coexistence: true }>((resolve, reject) => {
         const timer = window.setTimeout(() => reject(new Error("Tempo do cadastro expirado. Inicie novamente.")), 90_000);
         messageHandler = event => {
           const data = parseEmbeddedSignupMessage(event.origin, event.data);
           if (!data) return;
           if (data.event === "CANCEL" || data.event === "ERROR") { clearTimeout(timer); reject(new Error("Cadastro Meta cancelado ou recusado.")); return; }
-          if (data.event.startsWith("FINISH") && (data.event !== "FINISH" || !data.phoneNumberId || !data.businessAccountId)) {
-            clearTimeout(timer); reject(new Error("Esse tipo de conclusão Meta ainda requer configuração específica do provedor.")); return;
+          if (data.event.startsWith("FINISH") &&
+              (data.event !== "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" || !data.phoneNumberId || !data.businessAccountId || !data.isCoexistence)) {
+            clearTimeout(timer); reject(new Error("A Meta não concluiu o fluxo oficial de coexistência para um número do WhatsApp Business App.")); return;
           }
-          if (data.event === "FINISH" && data.phoneNumberId && data.businessAccountId) {
-            clearTimeout(timer); resolve({ phone_number_id: data.phoneNumberId, business_account_id: data.businessAccountId });
+          if (data.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" && data.phoneNumberId && data.businessAccountId && data.isCoexistence) {
+            clearTimeout(timer); resolve({ phone_number_id: data.phoneNumberId, business_account_id: data.businessAccountId, is_coexistence: true });
           }
         };
         window.addEventListener("message", messageHandler);
@@ -102,7 +103,7 @@ export default function WhatsAppSetupPage() {
           if (typeof auth?.code !== "string") reject(new Error("A Meta não autorizou o Embedded Signup."));
           else resolve(auth.code);
         }, { config_id: process.env.NEXT_PUBLIC_META_CONFIG_ID, response_type: "code", override_default_response_type: true, state,
-          extras: { setup: {} } });
+          extras: { version: "v5" } });
       });
       const [details, code] = await Promise.all([detailsPromise, codePromise]);
       if (activeOrganization.current !== orgId) throw new Error("A empresa ativa mudou. Reinicie a conexão para evitar configurar o número na empresa errada.");
@@ -140,7 +141,7 @@ export default function WhatsAppSetupPage() {
   return <main style={{ maxWidth: 820, margin: "32px auto", padding: 24 }}>
     <a href="/empresa">← Dados da empresa</a>
     <h1>WhatsApp Business</h1>
-    <p>Conecte pela Meta Cloud API oficial um número que sua empresa já controla. Não é necessário comprar outra linha; a Meta decide se esse número é elegível para coexistência ou migração oficial.</p>
+    <p>Conecte pela Meta Cloud API oficial usando somente a coexistência do WhatsApp Business App. O número continua no app e na plataforma. Este fluxo não registra novamente o número nem solicita sincronização de contatos ou histórico.</p>
     <button type="button" onClick={connect} disabled={busy || !organizationId || !configured}
       style={{ padding: "12px 18px", border: 0, borderRadius: 8, background: "#16a34a", color: "white", fontWeight: 700 }}>
       {busy ? "Conectando…" : "Conectar pela Meta"}
