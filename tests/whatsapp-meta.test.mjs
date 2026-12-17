@@ -37,27 +37,27 @@ test("Embedded Signup v5 extracts the Messaging account and confirms Business Ap
     type:"WA_EMBEDDED_SIGNUP",
     event:"FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
     data:{
-      phone_number_id:"1411410302062338",
-      messaging_account_ids:["1139356522170111"],
+      phone_number_id:"12345678",
+      messaging_account_ids:["87654321"],
       is_on_biz_app:true,
       business_id:"business-1",
     },
   });
   assert.deepEqual(parseEmbeddedSignupMessage("https://www.facebook.com",event), {
     event:"FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
-    phoneNumberId:"1411410302062338",
-    businessAccountId:"1139356522170111",
+    phoneNumberId:"12345678",
+    businessAccountId:"87654321",
     isCoexistence:true,
     businessId:"business-1",
   });
 });
-test("Embedded Signup v4 coexistence event remains parseable", () => {
+test("Embedded Signup legacy payload cannot authorize v5 coexistence", () => {
   const event = {
     type:"WA_EMBEDDED_SIGNUP",
     event:"FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
     data:{phone_number_id:"123",waba_id:"456"},
   };
-  assert.equal(parseEmbeddedSignupMessage("https://www.facebook.com",event).isCoexistence,true);
+  assert.equal(parseEmbeddedSignupMessage("https://www.facebook.com",event).isCoexistence,false);
 });
 test("status updates are idempotent and monotonic", () => {
   assert.equal(normalizeStatus("sent","delivered"), true);
@@ -85,4 +85,27 @@ test("Meta rejection is surfaced as a safe API error status", async () => {
   await assert.rejects(() => requestGraph("123/messages","x",{fetchImpl}), e => e.status === 502);
   const limited = async () => ({ok:false,status:429,json:async()=>({error:{message:"rate limit"}})});
   await assert.rejects(() => requestGraph("123/messages","x",{fetchImpl:limited}), e => e.status === 503);
+});
+
+test("v5 requires an unambiguous messaging account and positive app signal", () => {
+  const data = { phone_number_id:"12345", messaging_account_ids:["54321"], is_on_biz_app:true };
+  const parse = (changes, origin="https://www.facebook.com") => parseEmbeddedSignupMessage(origin, {
+    type:"WA_EMBEDDED_SIGNUP", event:"FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING", data:{...data,...changes}
+  });
+  assert.equal(parse({}, "http://www.facebook.com"), null);
+  for (const changes of [{is_on_biz_app:false},{messaging_account_ids:[]},{messaging_account_ids:["12","13"]},{waba_id:"12"}])
+    assert.equal(parse(changes).isCoexistence,false);
+});
+test("Graph permits the exact signup, health and template queries only on the official host", async () => {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    assert.equal(options.redirect,"error");
+    calls.push(url);
+    return {ok:true,json:async()=>({})};
+  };
+  const paths = ["12345/phone_numbers?fields=id&limit=100","12345?fields=id,display_phone_number,verified_name,is_on_biz_app,platform_type","12345?fields=id,is_on_biz_app,platform_type","12345/message_templates?fields=id,name,language,category,status,components&limit=100","12345/subscribed_apps"];
+  for (const path of paths) await requestGraph(path,"mock",{fetchImpl});
+  for (const path of ["12345?fields=id&access_token=x","12345/register","12345/smb_app_data","//example.com","12345?fields=id#x"])
+    await assert.rejects(requestGraph(path,"mock",{fetchImpl}));
+  assert.deepEqual(calls, paths.map(path=>"https://graph.facebook.com/v27.0/"+path));
 });

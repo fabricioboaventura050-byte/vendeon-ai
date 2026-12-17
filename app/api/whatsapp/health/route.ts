@@ -14,15 +14,17 @@ export async function GET(request: NextRequest) {
       let errorCode: string | null = null;
       const { data: secret } = await db.from("whatsapp_secrets").select("encrypted_access_token").eq("account_id", account.id).maybeSingle();
       try {
-        if (account.connection_status === "pending_setup") {
-          results.push({ ...account, connection_status: "pending_setup" });
+        if (["pending_setup","disconnected"].includes(account.connection_status)) {
+          results.push(account);
           continue;
         }
         if (!secret) throw new Error("missing_credential");
-        await graphRequest(`${account.phone_number_id}?fields=id`, decryptToken(secret.encrypted_access_token, account.id));
+        const info = await graphRequest(`${account.phone_number_id}?fields=id,is_on_biz_app,platform_type`, decryptToken(secret.encrypted_access_token, account.id));
+        if (info.id !== account.phone_number_id || info.is_on_biz_app !== true || info.platform_type !== "CLOUD_API") throw new Error("unconfirmed");
       } catch (error) { status = "error"; errorCode = "connection_check_failed"; }
-      await db.from("whatsapp_accounts").update({ connection_status: status, last_health_check_at: new Date().toISOString(),
-        last_error_code: errorCode, last_error_at: errorCode ? new Date().toISOString() : null }).eq("id", account.id).eq("organization_id", organizationId);
+      const updated = await db.from("whatsapp_accounts").update({ connection_status: status, last_health_check_at: new Date().toISOString(),
+        last_error_code: errorCode, last_error_at: errorCode ? new Date().toISOString() : null }).eq("id", account.id).eq("organization_id", organizationId).eq("connection_status", account.connection_status).select("id").single();
+      if (updated.error) throw updated.error;
       results.push({ ...account, connection_status: status, last_health_check_at: new Date().toISOString(), last_error_code: errorCode });
     }
     return NextResponse.json({ accounts: results });

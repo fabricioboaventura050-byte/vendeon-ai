@@ -4,7 +4,7 @@ Branch: `feature/whatsapp-integracao-final`. A alteração permanece isolada; n�
 
 ## Versão e requisitos Meta verificados em 12 de dezembro de 2026
 
-A tela de conexão utiliza Embedded Signup v5 e Graph API v27.0. A Meta informa que v5 é a versão mais recente e habilita o onboarding de números WhatsApp Business App por padrão. O callback é restrito ao evento de coexistência. O navegador interpreta tanto o payload v5 (`phone_number_id`, `messaging_account_ids`, `is_on_biz_app`) quanto o payload v4 (`phone_number_id`, `waba_id`). No backend, a VENDEON confirma por Graph API que `is_on_biz_app=true` e `platform_type=CLOUD_API`, troca o código OAuth no servidor, cifra o token e assina o Messaging Account em `/{WABA_ID}/subscribed_apps`. Para coexistência, o número já é registrado pela Meta: a integração não solicita PIN e não chama `/{PHONE_NUMBER_ID}/register`.
+A tela de conexão utiliza Embedded Signup v5 e Graph API v27.0. A Meta informa que v5 é a versão mais recente e habilita o onboarding de números WhatsApp Business App por padrão. O callback é restrito ao evento de coexistência. A tela exige uma única conta de mensagens v5 e confirmação explícita do Business App. No backend, a VENDEON confirma por Graph API que `is_on_biz_app=true` e `platform_type=CLOUD_API`, troca o código OAuth no servidor, cifra o token e assina o Messaging Account em `/{WABA_ID}/subscribed_apps`. Para coexistência, o número já é registrado pela Meta: a integração não solicita PIN e não chama `/{PHONE_NUMBER_ID}/register`.
 
 A tela usa a mensagem `WA_EMBEDDED_SIGNUP` apenas de origem `facebook.com`, envia `response_type: code`, `override_default_response_type: true` e `extras.version: "v5"`. A v5 habilita coexistência por padrão. O código OAuth é trocado no backend usando `client_id`, `client_secret` e `code`; não depende de `redirect_uri` no exchange.
 
@@ -99,7 +99,7 @@ A ordem recomendada para consolidação é: alinhar dependências/manifests e mi
 ## Homologação futura com destinatário autorizado (nenhuma mensagem enviada agora)
 
 1. Validar primeiro CI: lint, testes Node simulados Meta, auditoria, TypeScript, build e migração/RLS em Postgres descartável.
-2. Configurar o Preview e webhook conforme acima; completar Embedded Signup com conta e número de teste, escolher um PIN de registro de seis dígitos com a empresa e concluir o passo “Registrar número”. O PIN não fica salvo no app.
+2. Configurar o Preview e webhook conforme acima; completar Embedded Signup com conta e número de teste, recusar histórico e concluir na Meta. Nunca registrar novamente o número.
 3. Confirmar que o número pertence à empresa certa, o health retorna connected, o histórico de conversas está vazio/isolado e nenhum token aparece na resposta do navegador/logs.
 4. Obter autorização explícita para o destinatário e preencher apenas o número de teste aceito em `WHATSAPP_TEST_RECIPIENTS`. Mantenha `WHATSAPP_AI_ENABLED=false`.
 5. Em autorização separada, habilitar envio na Preview e enviar uma mensagem de homologação para esse destinatário. Não usar Production nem clientes reais.
@@ -111,4 +111,4 @@ A ordem recomendada para consolidação é: alinhar dependências/manifests e mi
 
 O workflow valida mensagens Meta simuladas, assinatura HMAC, versão Graph, mídia/modelos, status/deduplicação, consentimento/janela/horários, TypeScript, lint, audit e build. Um job separado PostgreSQL 16 aplica a migração duas vezes e verifica isolamento entre organizações, RLS, acesso secreto e chaves duplicadas. Nenhum teste automatizado envia mensagem externa.
 
-Preview independente da branch: https://vendeon-ai-git-feature-whatsapp-integracao-final-vendeon-ai.vercel.app
+Ao integrar, preservar as verificações de suspensão da versão unificada em whatsapp-server, health e webhook e a autorização do adaptador send-message. A consulta phone_numbers verifica até 100 números e falha de forma segura se o número não aparecer. A Meta documenta prazo de 24 h para sincronização e possível necessidade de novo onboarding. Antes de iniciar, confirmar com a Meta o procedimento para recusa sem solicitar dados. Não desconectar, migrar ou importar. Ver https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users/

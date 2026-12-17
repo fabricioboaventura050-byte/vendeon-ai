@@ -31,9 +31,9 @@ test("switching company hides old CRM data until the selected company's data is 
   assert.match(source, /organization_id: orgAtStart/);
 });
 
-test("WhatsApp setup clears number and PIN views on switch and aborts stale reads", async () => {
+test("WhatsApp setup hides numbers and never requests registration on switch and aborts stale reads", async () => {
   const source = await read("../app/empresa/whatsapp/page.tsx");
-  assert.match(source, /setPin\("?"\)/);
+  assert.doesNotMatch(source, /setPin|Registrar número|action: "register"/);
   assert.match(source, /accountsOrganizationId === organizationId/);
   assert.match(source, /activeOrganization\.current !== orgId/);
   assert.doesNotMatch(source, /organization_members/);

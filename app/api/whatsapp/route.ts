@@ -39,10 +39,12 @@ export async function POST(request: NextRequest) {
         if (change.field === "account_update") {
           const wabaId = asString(entry.id);
           if (!wabaId) continue;
-          const { data: account } = await db.from("whatsapp_accounts").select("id,organization_id")
-            .eq("business_account_id", wabaId).maybeSingle();
-          if (account) await db.from("whatsapp_accounts").update({ last_health_check_at: new Date().toISOString() })
-            .eq("id", account.id).eq("organization_id", account.organization_id);
+          const event = record(change.value).event;
+          if (event === "PARTNER_REMOVED" || event === "ACCOUNT_OFFBOARDED") {
+            const removed = await db.from("whatsapp_accounts").update({ connection_status: "disconnected" })
+              .eq("business_account_id", wabaId);
+            if (removed.error) throw removed.error;
+          }
           continue;
         }
         if (change.field === "history" || change.field === "smb_app_state_sync") {
@@ -52,9 +54,10 @@ export async function POST(request: NextRequest) {
         const isAppEcho = change.field === "smb_message_echoes";
         if (change.field !== "messages" && !isAppEcho) continue;
         const value = record(change.value); const phoneId = asString(record(value.metadata).phone_number_id);
-        if (!phoneId) continue;
-        const { data: account } = await db.from("whatsapp_accounts").select("id,organization_id,phone_number_id")
-          .eq("phone_number_id", phoneId).maybeSingle();
+        if (!phoneId || typeof entry.id !== "string") continue;
+        const { data: account, error: lookupError } = await db.from("whatsapp_accounts").select("id,organization_id,phone_number_id")
+          .eq("phone_number_id", phoneId).eq("business_account_id", entry.id).eq("connection_status", "connected").maybeSingle();
+        if (lookupError) throw lookupError;
         if (!account) continue; // Unknown/unlinked numbers are acknowledged and ignored.
         const contacts = Array.isArray(value.contacts) ? value.contacts : [];
         const contactName = (phone: string) => {
@@ -96,18 +99,20 @@ export async function POST(request: NextRequest) {
           if (!isRecord(rawStatus)) continue;
           const id = asString(rawStatus.id); const status = asString(rawStatus.status);
           if (!id || !["sent","delivered","read","failed"].includes(status ?? "")) continue;
-          const { data: existing } = await db.from("whatsapp_messages").select("id,status")
+          const { data: existing, error: statusError } = await db.from("whatsapp_messages").select("id,status")
             .eq("message_id", id).eq("organization_id", account.organization_id).eq("account_id", account.id).maybeSingle();
+          if (statusError) throw statusError;
           if (!existing || existing.status === "read" || existing.status === "failed") continue;
           const errors = Array.isArray(rawStatus.errors) ? rawStatus.errors : [];
           const err = record(errors[0]); const errorData = record(err.error_data);
           const rank: Record<string, number> = { accepted: 0, sent: 1, delivered: 2, read: 3, failed: 3, received: 3 };
           if ((rank[status!] ?? 0) < (rank[String(existing.status)] ?? 0)) continue;
-          await db.from("whatsapp_messages").update({
+          const changed = await db.from("whatsapp_messages").update({
             status, status_updated_at: new Date().toISOString(),
             error_code: err.code === undefined ? null : String(err.code),
             error_detail: asString(errorData.details) ?? asString(err.title),
-          }).eq("id", existing.id).eq("organization_id", account.organization_id);
+          }).eq("id", existing.id).eq("organization_id", account.organization_id).eq("status", existing.status).select("id").single();
+          if (changed.error) throw changed.error;
           const pricing = record(rawStatus.pricing);
           if (pricing.category) await db.from("whatsapp_usage_events").upsert({
             organization_id: account.organization_id, account_id: account.id, message_id: id,
