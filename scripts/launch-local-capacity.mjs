@@ -1,9 +1,23 @@
 import { performance } from "node:perf_hooks";
 
-const origin = process.argv[2] ?? "http://127.0.0.1:3000";
+const requestedOrigin = new URL(process.argv[2] ?? "http://127.0.0.1:3000");
+if (requestedOrigin.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(requestedOrigin.hostname) || requestedOrigin.username || requestedOrigin.password) {
+  throw new Error("Capacity smoke tests may target loopback HTTP only.");
+}
+const origin = requestedOrigin.origin;
 const total = Number(process.env.LAUNCH_LOAD_REQUESTS ?? 200);
 const concurrency = Number(process.env.LAUNCH_LOAD_CONCURRENCY ?? 20);
-const paths = ["/comercial", "/comercial/planos"];
+const defaultPaths = ["/comercial", "/comercial/planos"];
+const paths = (process.env.LAUNCH_LOAD_PATHS ?? defaultPaths.join(","))
+  .split(",")
+  .map(path => path.trim())
+  .filter(Boolean);
+if (paths.length === 0 || paths.some(path => !path.startsWith("/") || path.startsWith("//") || path.includes(".."))) {
+  throw new Error("LAUNCH_LOAD_PATHS must contain local absolute paths without traversal.");
+}
+if (!Number.isInteger(total) || total < 1 || total > 5000 || !Number.isInteger(concurrency) || concurrency < 1 || concurrency > 100) {
+  throw new Error("Load parameters exceed the bounded local test range.");
+}
 const durations = [];
 const failures = [];
 let next = 0;

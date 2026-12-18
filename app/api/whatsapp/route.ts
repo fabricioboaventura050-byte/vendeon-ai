@@ -1,6 +1,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { recordMonitoringEvent } from "../../../lib/monitoring/telemetry.mjs";
 
 export const runtime = "nodejs";
 
@@ -170,7 +171,7 @@ export async function POST(request: NextRequest) {
   );
 
   if (!response.ok) {
-    console.error("Erro ao salvar mensagens:", response.status);
+    recordMonitoringEvent({ event: "system.failure", status: 500, code: "WHATSAPP_MESSAGE_PERSIST_FAILED" });
     return new NextResponse("Erro ao armazenar mensagens", { status: 500 });
   }
 

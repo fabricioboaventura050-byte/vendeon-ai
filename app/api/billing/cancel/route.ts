@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { asaasRequest, authorizeManager, isUuid, sandboxReady } from "../_shared";
+import { recordMonitoringEvent } from "../../../../lib/monitoring/telemetry.mjs";
 
 export const runtime = "nodejs";
 
@@ -25,7 +26,8 @@ export async function POST(request: NextRequest) {
     await db.from("billing_contracts").update({ status: "cancel_requested", updated_at: new Date().toISOString() })
       .eq("id", contract.id).eq("organization_id", body.organizationId);
     return NextResponse.json({ status: "cancel_requested", message: "Cancelamento solicitado no sandbox. A confirmação final será registrada pelo webhook." });
-  } catch (cancelError) {
-    return NextResponse.json({ error: cancelError instanceof Error ? cancelError.message : "Não foi possível solicitar o cancelamento no sandbox." }, { status: 502 });
+  } catch {
+    recordMonitoringEvent({ event: "system.failure", status: 502, code: "BILLING_CANCEL_FAILED" });
+    return NextResponse.json({ error: "Não foi possível solicitar o cancelamento no ambiente de testes." }, { status: 502, headers: { "cache-control": "no-store" } });
   }
 }

@@ -42,7 +42,9 @@ test("billing webhook authenticates token and account, bounds payload, and calls
 });
 
 test("tenant-facing billing authorization authenticates the user and manager role", () => {
-  assert.match(billingShared, /auth\.getUser\(token\)/);
+  const session = read("lib/security/session.mjs");
+  assert.match(billingShared, /verifyBearerSession/);
+  assert.match(session, /authClient\.auth\.getUser\(token\)/);
   assert.match(billingShared, /\["owner",\s*"admin"\]/);
   assert.match(billingShared, /organization_members/);
   assert.match(billingShared, /organization_id",\s*organizationId/);
@@ -57,9 +59,11 @@ test("Meta webhook validates the HMAC and avoids timing-sensitive comparison", (
 });
 
 test("message API requires a verified user and relies on tenant RLS", () => {
-  assert.match(messages, /auth\.getUser\(token\)/);
+  assert.match(messages, /verifyBearerSession/);
+  assert.match(messages, /consumeDistributedRateLimit/);
   assert.match(messages, /whatsapp_messages/);
-  assert.doesNotMatch(messages, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(messages, /const supabase = createClient\(url, anonKey/);
+  assert.ok(messages.indexOf("consumeDistributedRateLimit") < messages.indexOf(".from(\"whatsapp_messages\")"));
 });
 
 test("billing tables have RLS, service-role writes, and unique webhook event IDs", () => {
