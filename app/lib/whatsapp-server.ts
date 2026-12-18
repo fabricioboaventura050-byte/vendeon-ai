@@ -1,3 +1,4 @@
+import { extractBearerToken } from "@/lib/security/session.mjs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -19,7 +20,7 @@ export function adminDb(): SupabaseClient {
 }
 
 export async function authenticate(request: NextRequest) {
-  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const token = extractBearerToken(request.headers.get("authorization"));
   if (!token) throw new ApiError(401, "Não autorizado.");
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

@@ -33,11 +33,18 @@ export async function GET(request: Request) {
   if (isDenied(access)) return access;
   const { db, userId } = access;
   const read = async (table: string) => {
-    let query = db.from(table).select(selectColumns[table] ?? "*");
-    if (table === "whatsapp_usage_events") query = query.order("occurred_at", { ascending: false });
-    else if (table !== "admin_notification_reads") query = query.order("created_at", { ascending: false });
-    const { data, error } = await query.limit(5000);
-    return error ? { data: [] as DataRow[], available: false, reason: "Tabela ou migração ainda indisponível" } : { data: (data ?? []) as unknown as DataRow[], available: true };
+    const orderBy: Record<string, string> = {
+      admin_company_controls: "changed_at", admin_platform_settings: "updated_at",
+      admin_affiliate_organizations: "assigned_at", whatsapp_usage_events: "occurred_at",
+      admin_notification_reads: "read_at",
+    };
+    let query = db.from(table).select(selectColumns[table], { count: "exact" });
+    if (table === "admin_notification_reads") query = query.eq("admin_user_id", userId);
+    const { data, error, count } = await query.order(orderBy[table] ?? "created_at", { ascending: false }).limit(5000);
+    if (error || !data || count !== data.length) {
+      return { data: [] as DataRow[], available: false, reason: error ? "Falha na consulta" : "Leitura incompleta" };
+    }
+    return { data: data as unknown as DataRow[], available: true };
   };
   const names = Object.keys(selectColumns);
   const entries = await Promise.all(names.map(async (name) => [name, await read(name)] as const));
@@ -45,12 +52,12 @@ export async function GET(request: Request) {
   const rows = (name: string) => datasets[name]?.data ?? [];
   const organizations = rows("organizations");
   const controls = new Map(rows("admin_company_controls").map((row) => [row.organization_id, row]));
-  datasets.organizations.data = organizations.map((row) => ({ ...row, admin_status: controls.get(row.id)?.status ?? "active", status_reason: controls.get(row.id)?.reason ?? "" }));
+  datasets.organizations.data = organizations.map((row) => ({ ...row, admin_status: datasets.admin_company_controls.available ? (controls.get(row.id)?.status ?? "active") : "Indisponível", status_reason: controls.get(row.id)?.reason ?? "" }));
   const subscriptions: DataRow[] = [
     ...rows("billing_contracts").map((item) => ({ ...item, billing_mode: "Asaas Sandbox" })),
     ...rows("simulated_subscriptions").map((item) => ({ ...item, amount: item.monthly_price, billing_mode: "Simulação" })),
   ];
-  datasets.subscriptions = { data: subscriptions, available: datasets.billing_contracts.available || datasets.simulated_subscriptions.available };
+  datasets.subscriptions = { data: subscriptions, available: datasets.billing_contracts.available && datasets.simulated_subscriptions.available };
   const payments = rows("billing_payments");
   const paidStatuses = new Set(["paid", "received", "confirmed", "RECEIVED", "CONFIRMED"]);
   const paid = payments.filter((item) => paidStatuses.has(String(item.status)));
@@ -65,19 +72,21 @@ export async function GET(request: Request) {
   const expenses = rows("admin_expenses");
   const expensesMonth = datasets.admin_expenses.available ? sumSince(expenses, "expense_date", monthStart, "amount") : null;
   const expensesYear = datasets.admin_expenses.available ? sumSince(expenses, "expense_date", yearStart, "amount") : null;
-  const canceled = subscriptions.filter((item) => /cancel|canceled|cancelled/i.test(String(item.status ?? ""))).length;
+  const canceled = subscriptions.filter((item) => /^(canceled|cancelled)$/i.test(String(item.status ?? ""))).length;
   const ai = rows("intelligence_usage_events");
   const wa = rows("whatsapp_accounts");
   const waUsage = rows("whatsapp_usage_events");
   const readIds = new Set<unknown>(rows("admin_notification_reads").filter((row) => row.admin_user_id === userId).map((row) => row.notification_id));
-  datasets.admin_notifications.data = rows("admin_notifications").map((row) => ({ ...row, read: readIds.has(row.id) }));
+  datasets.admin_notifications.data = rows("admin_notifications").map((row) => ({ ...row, read: datasets.admin_notification_reads.available ? readIds.has(row.id) : null }));
+  const readsAvailable = datasets.admin_notification_reads.available;
+  delete datasets.admin_notification_reads;
   return NextResponse.json({
     generatedAt: now.toISOString(),
     metrics: {
       companies: datasets.organizations.available ? organizations.length : null,
       customers: datasets.customers.available ? rows("customers").length : null,
       subscriptions: datasets.subscriptions.available ? subscriptions.length : null,
-      activeSubscriptions: datasets.subscriptions.available ? subscriptions.filter((item) => /active|simulated/i.test(String(item.status ?? ""))).length : null,
+      activeSubscriptions: datasets.subscriptions.available ? subscriptions.filter((item) => /^(active|simulated)$/i.test(String(item.status ?? ""))).length : null,
       revenueMonth, revenueYear, expensesMonth, expensesYear,
       profitMonth: revenueMonth === null || expensesMonth === null ? null : revenueMonth - expensesMonth,
       profitYear: revenueYear === null || expensesYear === null ? null : revenueYear - expensesYear,
@@ -91,7 +100,7 @@ export async function GET(request: Request) {
       whatsappTotal: datasets.whatsapp_accounts.available ? wa.length : null,
       whatsappRecordedCost: datasets.whatsapp_usage_events.available ? waUsage.filter((item) => item.cost_minor != null).reduce((sum, item) => sum + Number(item.cost_minor), 0) : null,
       openTickets: datasets.admin_support_tickets.available ? rows("admin_support_tickets").filter((item) => !["resolved", "closed"].includes(String(item.status ?? ""))).length : null,
-      unreadNotifications: datasets.admin_notifications.available ? datasets.admin_notifications.data.filter((row) => !Boolean(row.read)).length : null,
+      unreadNotifications: datasets.admin_notifications.available && readsAvailable ? datasets.admin_notifications.data.filter((row) => !Boolean(row.read)).length : null,
     },
     datasets,
     sources: {

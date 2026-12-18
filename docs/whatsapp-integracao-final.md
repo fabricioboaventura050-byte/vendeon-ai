@@ -2,11 +2,13 @@
 
 Branch: `feature/whatsapp-integracao-final`. A alteração permanece isolada; não houve merge, deploy de produção nem migração aplicada ao Supabase compartilhado. O Preview usa uma URL Vercel independente.
 
-## Versão e requisitos Meta verificados em 9 de dezembro de 2026
+## Versão e requisitos Meta verificados em 12 de dezembro de 2026
 
-A integração usa Embedded Signup v4 e Graph API v27.0. As versões Embedded Signup v2/v3 foram descontinuadas em 15/10/2026. A Meta exige que a VENDEON esteja habilitada como Solution Partner ou Tech Provider, webhook `account_update`, domínio HTTPS cadastrado em Allowed domains e Valid OAuth redirect URIs, e uma configuração Facebook Login for Business criada a partir do template WhatsApp Embedded Signup. O fluxo v4 retorna `phone_number_id`, `waba_id` e um código OAuth de uso curto; o código é trocado no servidor e nunca registrado em log. Após a conexão, a plataforma assina o WABA em `/{WABA_ID}/subscribed_apps`; o registro do telefone exige PIN de 6 dígitos da empresa, digitado no painel, usado apenas em memória e enviado à Meta sem gravação no banco.
+A tela de conexão utiliza Embedded Signup v5 e Graph API v27.0. A Meta informa que v5 é a versão mais recente e habilita o onboarding de números WhatsApp Business App por padrão. O callback é restrito ao evento de coexistência. A tela exige uma única conta de mensagens v5 e confirmação explícita do Business App. No backend, a VENDEON confirma por Graph API que `is_on_biz_app=true` e `platform_type=CLOUD_API`, troca o código OAuth no servidor, cifra o token e assina o Messaging Account em `/{WABA_ID}/subscribed_apps`. Para coexistência, o número já é registrado pela Meta: a integração não solicita PIN e não chama `/{PHONE_NUMBER_ID}/register`.
 
-A tela usa o evento `WA_EMBEDDED_SIGNUP` JSON vindo de subdomínio legítimo de `facebook.com`, `response_type: code`, `override_default_response_type: true` e `extras.setup` conforme a documentação v4. A URL de token OAuth usa `client_id`, `client_secret` e `code`; não depende de `redirect_uri` no exchange.
+A tela usa a mensagem `WA_EMBEDDED_SIGNUP` apenas de origem `facebook.com`, envia `response_type: code`, `override_default_response_type: true` e `extras.version: "v5"`. A v5 habilita coexistência por padrão. O código OAuth é trocado no backend usando `client_id`, `client_secret` e `code`; não depende de `redirect_uri` no exchange.
+
+A tela não inicia a API `smb_app_data`; não sincroniza contatos nem importa histórico. Webhooks `history` e `smb_app_state_sync` são aceitos e descartados. Mensagens novas de entrada via Cloud API e ecos novos enviados pelo Business App são gravados na caixa de entrada, com deduplicação pelo ID Meta.
 
 ## Variáveis de ambiente para a Preview
 
@@ -37,7 +39,7 @@ Ao salvar variáveis, Vercel pede um novo Preview deploy. Confira que o Deployme
 2. Em App Dashboard → Settings → Basic, copie App ID; abra App Secret somente para inseri-lo diretamente na variável criptografada da Vercel Preview.
 3. Em Facebook Login for Business → Settings, habilite Client OAuth Login, Web OAuth Login, Enforce HTTPS, Embedded Browser OAuth Login, Strict Mode for redirect URIs e Login with the JavaScript SDK. Cadastre o domínio HTTPS da Preview atual em Allowed domains e Valid OAuth redirect URIs. Repita para cada domínio Preview novo que você utilizar.
 4. Em Facebook Login for Business → Configurations, use o template WhatsApp Embedded Signup com somente as permissões/ativos necessários a Cloud API (WhatsApp Business Management e Messaging). Copie o Configuration ID para `NEXT_PUBLIC_META_CONFIG_ID`.
-5. Em Webhooks, escolha WhatsApp Business Account e configure o callback da Preview `https://vendeon-af3fwme60-vendeon-ai.vercel.app/api/whatsapp`. Use o Verify Token definido na Vercel. Inscreva pelo menos `messages` e `account_update`; verifique que Meta recebe o desafio GET sem erro.
+5. Em Webhooks, escolha WhatsApp Business Account e configure o callback da Preview atual (somente depois que o deployment estiver `READY`): `https://<domínio-do-Preview-READY>/api/whatsapp`. Use o Verify Token definido na Vercel. Inscreva `messages`, `account_update`, `history`, `smb_app_state_sync` e `smb_message_echoes`. A integração não solicita sincronização de contatos/histórico; os webhooks de histórico e contatos são confirmados e descartados sem persistência.
 6. No app Meta em Development, adicione apenas usuários de teste conhecidos em App Roles. O destinatário deve estar incluído/aceito na lista de números de teste do WhatsApp Manager. A VENDEON não manda mensagem durante esta etapa.
 7. Em Vercel, crie as variáveis de Preview da tabela. Nunca altere valores de Production. Depois gere um Preview novo.
 
@@ -56,7 +58,7 @@ Referências oficiais: [WhatsApp Business Platform e coexistência](https://deve
 3. Vincular o app ao Business Manager verificado e concluir os requisitos do app e o domínio HTTPS do Preview.
 4. Criar a configuração Facebook Login for Business para WhatsApp Embedded Signup, informar `NEXT_PUBLIC_META_CONFIG_ID`, domínios/redirects válidos e somente os escopos WhatsApp aprovados.
 5. Cadastrar o webhook HTTPS do Preview; usar o mesmo `WHATSAPP_VERIFY_TOKEN` na Meta e na Vercel; assinar `messages` e `account_update`.
-6. Cadastrar as variáveis da tabela exclusivamente em Preview, completar OAuth/Embedded Signup e selecionar o número existente aceito pela Meta. O PIN de registro, código OAuth e tokens não são persistidos em texto claro.
+6. Cadastrar as variáveis da tabela exclusivamente em Preview e completar OAuth/Embedded Signup escolhendo o número já existente oferecido pelo fluxo de coexistência. O backend confirma `is_on_biz_app` e `platform_type=CLOUD_API`, assina os webhooks e não chama o endpoint de registro nem solicita PIN. Código OAuth e tokens não são persistidos em texto claro.
 
 A coexistência pode evitar a compra de outra linha quando a Meta a oferece para aquela conta; sua disponibilidade não é garantida pela VENDEON.
 
@@ -97,7 +99,7 @@ A ordem recomendada para consolidação é: alinhar dependências/manifests e mi
 ## Homologação futura com destinatário autorizado (nenhuma mensagem enviada agora)
 
 1. Validar primeiro CI: lint, testes Node simulados Meta, auditoria, TypeScript, build e migração/RLS em Postgres descartável.
-2. Configurar o Preview e webhook conforme acima; completar Embedded Signup com conta e número de teste, escolher um PIN de registro de seis dígitos com a empresa e concluir o passo “Registrar número”. O PIN não fica salvo no app.
+2. Configurar o Preview e webhook conforme acima; completar Embedded Signup com conta e número de teste, recusar histórico e concluir na Meta. Nunca registrar novamente o número.
 3. Confirmar que o número pertence à empresa certa, o health retorna connected, o histórico de conversas está vazio/isolado e nenhum token aparece na resposta do navegador/logs.
 4. Obter autorização explícita para o destinatário e preencher apenas o número de teste aceito em `WHATSAPP_TEST_RECIPIENTS`. Mantenha `WHATSAPP_AI_ENABLED=false`.
 5. Em autorização separada, habilitar envio na Preview e enviar uma mensagem de homologação para esse destinatário. Não usar Production nem clientes reais.
@@ -109,4 +111,4 @@ A ordem recomendada para consolidação é: alinhar dependências/manifests e mi
 
 O workflow valida mensagens Meta simuladas, assinatura HMAC, versão Graph, mídia/modelos, status/deduplicação, consentimento/janela/horários, TypeScript, lint, audit e build. Um job separado PostgreSQL 16 aplica a migração duas vezes e verifica isolamento entre organizações, RLS, acesso secreto e chaves duplicadas. Nenhum teste automatizado envia mensagem externa.
 
-Preview independente da branch: https://vendeon-ai-git-feature-whatsapp-integracao-final-vendeon-ai.vercel.app
+Ao integrar, preservar as verificações de suspensão da versão unificada em whatsapp-server, health e webhook e a autorização do adaptador send-message. A consulta phone_numbers verifica até 100 números e falha de forma segura se o número não aparecer. A Meta documenta prazo de 24 h para sincronização e possível necessidade de novo onboarding. Antes de iniciar, confirmar com a Meta o procedimento para recusa sem solicitar dados. Não desconectar, migrar ou importar. Ver https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users/

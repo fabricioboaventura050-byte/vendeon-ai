@@ -1,3 +1,5 @@
+import { extractBearerToken } from "@/lib/security/session.mjs";
+import { consumeDistributedRateLimit } from "@/lib/security/rate-limit.mjs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
@@ -31,7 +33,7 @@ export function adminClient(): SupabaseClient {
 }
 
 export async function authorizeManager(request: Request, organizationId: string) {
-  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const token = extractBearerToken(request.headers.get("authorization"));
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!token || !url || !anon) return { error: NextResponse.json({ error: "Sessão inválida." }, { status: 401 }) };
@@ -49,6 +51,14 @@ export async function authorizeManager(request: Request, organizationId: string)
   if (!( ["owner", "admin"] as string[]).includes(membership.role)) {
     return { error: NextResponse.json({ error: "Apenas proprietário ou administrador pode gerenciar assinaturas." }, { status: 403 }) };
   }
+  const rate = await consumeDistributedRateLimit(db, {
+    subject: `${organizationId}:${auth.user.id}`,
+    scope: "billing_manager",
+    limit: 8,
+    windowSeconds: 60,
+  });
+  if (rate.status === "unavailable") return { error: NextResponse.json({ error: "Proteção de requisições indisponível; tente novamente." }, { status: 503, headers: { "cache-control": "no-store" } }) };
+  if (rate.status === "limited") return { error: NextResponse.json({ error: "Muitas solicitações financeiras. Aguarde antes de tentar novamente." }, { status: 429, headers: { "cache-control": "no-store", "retry-after": String(rate.retryAfterSeconds) } }) };
   return { db, userId: auth.user.id };
 }
 

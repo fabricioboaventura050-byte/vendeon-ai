@@ -17,7 +17,6 @@ export default function WhatsAppSetupPage() {
   const [accounts, setAccounts] = useState<Record<string, unknown>[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [pin, setPin] = useState("");
   const configured = Boolean(process.env.NEXT_PUBLIC_META_APP_ID && process.env.NEXT_PUBLIC_META_CONFIG_ID);
 
   const session = useCallback(async () => {
@@ -60,7 +59,7 @@ export default function WhatsAppSetupPage() {
   }, []);
 
   useEffect(() => {
-    void Promise.resolve().then(() => { setPin(""); void load(); });
+    void Promise.resolve().then(() => { setMessage(""); void load(); });
     return () => { loadGeneration.current += 1; };
   }, [load, organizationId]);
 
@@ -79,30 +78,31 @@ export default function WhatsAppSetupPage() {
       const begun = await begin.json();
       if (!begin.ok) throw new Error(begun.error || "Não foi possível iniciar o cadastro seguro.");
       const state = begun.state as string;
-      const detailsPromise = new Promise<{ phone_number_id: string; business_account_id: string }>((resolve, reject) => {
-        const timer = window.setTimeout(() => reject(new Error("Tempo do cadastro expirado. Inicie novamente.")), 90_000);
+      const w = window as MetaWindow;
+      if (!w.FB || activeOrganization.current !== orgId) throw new Error("Confira a empresa e tente novamente.");
+      const detailsPromise = new Promise<{ phone_number_id: string; business_account_id: string; is_coexistence: true }>((resolve, reject) => {
+        const timer = window.setTimeout(() => reject(new Error("Tempo do cadastro expirado. Inicie novamente.")), 600_000);
         messageHandler = event => {
           const data = parseEmbeddedSignupMessage(event.origin, event.data);
           if (!data) return;
           if (data.event === "CANCEL" || data.event === "ERROR") { clearTimeout(timer); reject(new Error("Cadastro Meta cancelado ou recusado.")); return; }
-          if (data.event.startsWith("FINISH") && (data.event !== "FINISH" || !data.phoneNumberId || !data.businessAccountId)) {
-            clearTimeout(timer); reject(new Error("Esse tipo de conclusão Meta ainda requer configuração específica do provedor.")); return;
+          if (data.event.startsWith("FINISH") &&
+              (data.event !== "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" || !data.phoneNumberId || !data.businessAccountId || !data.isCoexistence)) {
+            clearTimeout(timer); reject(new Error("A Meta não concluiu o fluxo oficial de coexistência para um número do WhatsApp Business App.")); return;
           }
-          if (data.event === "FINISH" && data.phoneNumberId && data.businessAccountId) {
-            clearTimeout(timer); resolve({ phone_number_id: data.phoneNumberId, business_account_id: data.businessAccountId });
+          if (data.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" && data.phoneNumberId && data.businessAccountId && data.isCoexistence) {
+            clearTimeout(timer); resolve({ phone_number_id: data.phoneNumberId, business_account_id: data.businessAccountId, is_coexistence: true });
           }
         };
         window.addEventListener("message", messageHandler);
       });
-      const w = window as MetaWindow;
-      if (!w.FB) throw new Error("SDK da Meta ainda está carregando. Tente novamente.");
       const codePromise = new Promise<string>((resolve, reject) => {
         w.FB!.login(response => {
           const auth = response.authResponse as Record<string, unknown> | undefined;
           if (typeof auth?.code !== "string") reject(new Error("A Meta não autorizou o Embedded Signup."));
           else resolve(auth.code);
         }, { config_id: process.env.NEXT_PUBLIC_META_CONFIG_ID, response_type: "code", override_default_response_type: true, state,
-          extras: { setup: {} } });
+          extras: { version: "v5" } });
       });
       const [details, code] = await Promise.all([detailsPromise, codePromise]);
       if (activeOrganization.current !== orgId) throw new Error("A empresa ativa mudou. Reinicie a conexão para evitar configurar o número na empresa errada.");
@@ -111,36 +111,17 @@ export default function WhatsAppSetupPage() {
         body: JSON.stringify({ action: "complete", organization_id: orgId, state, code, ...details }),
       });
       const result = await complete.json();
+      if (activeOrganization.current !== orgId) return;
       if (!complete.ok) throw new Error(result.error || "A Meta não concluiu a conexão.");
-      setMessage("Cadastro Meta recebido. Conclua o registro do número com o PIN de 6 dígitos da empresa.");
+      setMessage("Coexistência confirmada pela Meta. Histórico e contatos não foram importados.");
       await load();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Falha na conexão Meta."); }
     finally { if (messageHandler) window.removeEventListener("message", messageHandler); setBusy(false); }
   }
-  async function register(accountId: string) {
-    setBusy(true); setMessage("");
-    try {
-      const orgId = organizationId;
-      if (!orgId) throw new Error("Selecione a empresa ativa antes de registrar o número.");
-      const { token } = await session();
-      if (activeOrganization.current !== orgId) throw new Error("A empresa ativa mudou. Selecione o número novamente.");
-      const response = await fetch("/api/whatsapp/signup", {
-        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action: "register", organization_id: orgId, account_id: accountId, pin }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Não foi possível registrar o número.");
-      setPin("");
-      setMessage("Número registrado e conectado à Meta.");
-      await load();
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Falha ao registrar."); }
-    finally { setBusy(false); }
-  }
-
   return <main style={{ maxWidth: 820, margin: "32px auto", padding: 24 }}>
     <a href="/empresa">← Dados da empresa</a>
     <h1>WhatsApp Business</h1>
-    <p>Conecte pela Meta Cloud API oficial um número que sua empresa já controla. Não é necessário comprar outra linha; a Meta decide se esse número é elegível para coexistência ou migração oficial.</p>
+    <p>Conecte pela Meta Cloud API oficial usando somente a coexistência do WhatsApp Business App. Escolha manter o app e recuse o compartilhamento de histórico. A Meta pode desvincular aparelhos adicionais. O número continua no app e na plataforma. Este fluxo não registra novamente o número nem solicita sincronização de contatos ou histórico.</p>
     <button type="button" onClick={connect} disabled={busy || !organizationId || !configured}
       style={{ padding: "12px 18px", border: 0, borderRadius: 8, background: "#16a34a", color: "white", fontWeight: 700 }}>
       {busy ? "Conectando…" : "Conectar pela Meta"}
@@ -150,10 +131,7 @@ export default function WhatsAppSetupPage() {
     <h2>Números conectados</h2>
     {accountsOrganizationId === organizationId && accounts.length ? <ul>{accounts.map(a => <li key={String(a.id)}>
       {String(a.display_phone_number || a.phone_number_id)} — {String(a.connection_status)}
-      {a.connection_status === "pending_setup" && <div>
-        <label>PIN de registro definido pela empresa (6 dígitos) <input inputMode="numeric" autoComplete="off" maxLength={6} value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ""))} /></label>
-        <button type="button" disabled={busy || pin.length !== 6} onClick={() => void register(String(a.id))}>Registrar número</button>
-      </div>}
+
     </li>)}</ul> : <p>{organizationId ? "Nenhum número conectado nesta empresa." : "Selecione a empresa ativa para consultar ou configurar seus números."}</p>}
   </main>;
 }

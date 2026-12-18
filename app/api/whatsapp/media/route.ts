@@ -4,6 +4,7 @@ export const runtime = "nodejs";
 const ALLOWED = new Set(["image/jpeg","image/png","image/webp","audio/aac","audio/mp4","audio/mpeg","audio/amr","audio/ogg","video/mp4","video/3gpp","application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/plain"]);
 export async function POST(request: NextRequest) {
   try {
+    if (process.env.WHATSAPP_SEND_ENABLED !== "true") throw new ApiError(403, "Upload para a Meta desativado.");
     const form = await request.formData();
     const org = typeof form.get("organization_id") === "string" ? String(form.get("organization_id")) : "";
     const accountId = typeof form.get("account_id") === "string" ? String(form.get("account_id")) : "";

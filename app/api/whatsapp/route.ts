@@ -39,23 +39,26 @@ export async function POST(request: NextRequest) {
         if (change.field === "account_update") {
           const wabaId = asString(entry.id);
           if (!wabaId) continue;
-          const { data: account } = await db.from("whatsapp_accounts").select("id,organization_id")
-            .eq("business_account_id", wabaId).maybeSingle();
-          if (account) {
-            const { data: companyControl, error: companyControlError } = await db.from("admin_company_controls")
-              .select("status").eq("organization_id", account.organization_id).maybeSingle();
-            if (companyControlError) throw new ApiError(503, "Controle de acesso da empresa indisponível.");
-            if (companyControl?.status !== "suspended") await db.from("whatsapp_accounts").update({ last_health_check_at: new Date().toISOString() })
-              .eq("id", account.id).eq("organization_id", account.organization_id);
+          const event = record(change.value).event;
+          if (event === "PARTNER_REMOVED" || event === "ACCOUNT_OFFBOARDED") {
+            const removed = await db.from("whatsapp_accounts").update({ connection_status: "disconnected" })
+              .eq("business_account_id", wabaId);
+            if (removed.error) throw removed.error;
           }
           continue;
         }
-        if (change.field !== "messages") continue;
+        if (change.field === "history" || change.field === "smb_app_state_sync") {
+          // Acknowledge the official coexistence topics without importing chat history or contacts.
+          continue;
+        }
+        const isAppEcho = change.field === "smb_message_echoes";
+        if (change.field !== "messages" && !isAppEcho) continue;
         const value = record(change.value); const phoneId = asString(record(value.metadata).phone_number_id);
-        if (!phoneId) continue;
-        const { data: account } = await db.from("whatsapp_accounts").select("id,organization_id,phone_number_id")
-          .eq("phone_number_id", phoneId).maybeSingle();
-        if (!account) continue; // Unknown/unlinked numbers are acknowledged and ignored.
+        if (!phoneId || typeof entry.id !== "string") continue;
+        const { data: account, error: lookupError } = await db.from("whatsapp_accounts").select("id,organization_id,phone_number_id")
+          .eq("phone_number_id", phoneId).eq("business_account_id", entry.id).eq("connection_status", "connected").maybeSingle();
+        if (lookupError) throw lookupError;
+        if (!account) continue;
         const { data: companyControl, error: companyControlError } = await db.from("admin_company_controls")
           .select("status").eq("organization_id", account.organization_id).maybeSingle();
         if (companyControlError) throw new ApiError(503, "Controle de acesso da empresa indisponível.");
@@ -66,10 +69,12 @@ export async function POST(request: NextRequest) {
           const c = contacts.find(v => isRecord(v) && v.wa_id === phone);
           return c && isRecord(c) && isRecord(c.profile) ? asString(c.profile.name) : null;
         };
-        const incoming = Array.isArray(value.messages) ? value.messages : [];
+        const incoming = isAppEcho
+          ? (Array.isArray(value.message_echoes) ? value.message_echoes : [])
+          : (Array.isArray(value.messages) ? value.messages : []);
         for (const raw of incoming) {
           if (!isRecord(raw)) continue;
-          const id = asString(raw.id); const phone = asString(raw.from);
+          const id = asString(raw.id); const phone = asString(isAppEcho ? raw.to : raw.from);
           let type = asString(raw.type) ?? "unknown";
           if (!["text","image","audio","video","document","sticker","location"].includes(type)) type = "unknown";
           if (!id || !phone) continue;
@@ -81,15 +86,15 @@ export async function POST(request: NextRequest) {
 
           const { data: conversation, error: convError } = await db.from("whatsapp_conversations").upsert({
             organization_id: account.organization_id, account_id: account.id, contact_phone: phone,
-            contact_name: contactName(phone), last_inbound_at: at, last_message_at: at, state: "open", updated_at: new Date().toISOString(),
+            contact_name: contactName(phone), ...(isAppEcho ? {} : { last_inbound_at: at }), last_message_at: at, state: "open", updated_at: new Date().toISOString(),
           }, { onConflict: "account_id,contact_phone" }).select("id").single();
           if (convError || !conversation) throw new ApiError(503, "Não foi possível salvar a conversa.");
           const { error: msgError } = await db.from("whatsapp_messages").upsert({
             message_id: id, organization_id: account.organization_id, account_id: account.id,
             conversation_id: conversation.id, phone_number: phone, contact_name: contactName(phone),
-            message_text: text, direction: "incoming", message_type: type, media_id: mediaIdFor(raw, type),
+            message_text: text, direction: isAppEcho ? "outgoing" : "incoming", message_type: type, media_id: mediaIdFor(raw, type),
             media_mime_type: asString(details.mime_type), media_filename: asString(details.filename),
-            status: "received", status_updated_at: at, created_at: at,
+            status: isAppEcho ? "sent" : "received", status_updated_at: at, created_at: at,
             metadata: type === "location" ? record(raw.location) : {},
           }, { onConflict: "message_id", ignoreDuplicates: true });
           if (msgError) throw new ApiError(503, "Não foi possível salvar a mensagem.");
@@ -99,18 +104,20 @@ export async function POST(request: NextRequest) {
           if (!isRecord(rawStatus)) continue;
           const id = asString(rawStatus.id); const status = asString(rawStatus.status);
           if (!id || !["sent","delivered","read","failed"].includes(status ?? "")) continue;
-          const { data: existing } = await db.from("whatsapp_messages").select("id,status")
+          const { data: existing, error: statusError } = await db.from("whatsapp_messages").select("id,status")
             .eq("message_id", id).eq("organization_id", account.organization_id).eq("account_id", account.id).maybeSingle();
+          if (statusError) throw statusError;
           if (!existing || existing.status === "read" || existing.status === "failed") continue;
           const errors = Array.isArray(rawStatus.errors) ? rawStatus.errors : [];
           const err = record(errors[0]); const errorData = record(err.error_data);
           const rank: Record<string, number> = { accepted: 0, sent: 1, delivered: 2, read: 3, failed: 3, received: 3 };
           if ((rank[status!] ?? 0) < (rank[String(existing.status)] ?? 0)) continue;
-          await db.from("whatsapp_messages").update({
+          const changed = await db.from("whatsapp_messages").update({
             status, status_updated_at: new Date().toISOString(),
             error_code: err.code === undefined ? null : String(err.code),
             error_detail: asString(errorData.details) ?? asString(err.title),
-          }).eq("id", existing.id).eq("organization_id", account.organization_id);
+          }).eq("id", existing.id).eq("organization_id", account.organization_id).eq("status", existing.status).select("id").single();
+          if (changed.error) throw changed.error;
           const pricing = record(rawStatus.pricing);
           if (pricing.category) await db.from("whatsapp_usage_events").upsert({
             organization_id: account.organization_id, account_id: account.id, message_id: id,

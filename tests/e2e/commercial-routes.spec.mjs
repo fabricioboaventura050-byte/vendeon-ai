@@ -4,6 +4,9 @@ import AxeBuilder from "@axe-core/playwright";
 const routes = [
   "/comercial",
   "/comercial/academy",
+  "/comercial/academy/primeiros-passos",
+  "/comercial/academy/operacao",
+  "/comercial/academy/whatsapp",
   "/comercial/agentes",
   "/comercial/ajuda",
   "/comercial/faq",
