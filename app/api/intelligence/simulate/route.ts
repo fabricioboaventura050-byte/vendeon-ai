@@ -1,8 +1,17 @@
+import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { canSimulateRole, createMockResponse, estimateCostUsd, estimateTokens, normalizeConversation, withinMonthlyLimit } from "../../../../lib/intelligence/core.mjs";
 import { getIntelligenceAuth } from "../_auth";
+import { consumeDistributedRateLimit } from "../../../../lib/security/rate-limit.mjs";
 
 export const runtime = "nodejs";
+
+function createRateLimitClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) return null;
+  return createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+}
 
 export async function POST(request: Request) {
   const auth = await getIntelligenceAuth(request);
@@ -17,6 +26,17 @@ export async function POST(request: Request) {
   const { data: membership } = await auth.client.from("organization_members").select("organization_id,role")
     .eq("organization_id", organizationId).eq("user_id", auth.userId).maybeSingle();
   if (!membership || !canSimulateRole(membership.role)) return NextResponse.json({ error: "Seu perfil não pode usar o simulador desta empresa." }, { status: 403 });
+
+  const rate = await consumeDistributedRateLimit(createRateLimitClient(), {
+    subject: `${organizationId}:${auth.userId}`,
+    scope: "intelligence_simulation",
+    limit: 30,
+    windowSeconds: 60,
+  });
+  if (rate.status === "unavailable") return NextResponse.json({ error: "Proteção de requisições indisponível." }, { status: 503, headers: { "cache-control": "no-store" } });
+  if (rate.status === "limited") return NextResponse.json({ error: "Muitas simulações. Aguarde antes de tentar novamente." }, {
+    status: 429, headers: { "cache-control": "no-store", "retry-after": String(rate.retryAfterSeconds) },
+  });
 
   const { data: agent, error: agentError } = await auth.client.from("intelligence_agents").select("*")
     .eq("organization_id", organizationId).eq("id", body.agentId || "").maybeSingle();

@@ -19,6 +19,8 @@ SQL
 
 psql -v ON_ERROR_STOP=1 -f "$repo_root/migrations/20261210_test_monitoring_rate_limits.sql"
 psql -v ON_ERROR_STOP=1 -f "$repo_root/migrations/20261210_test_monitoring_rate_limits.sql"
+psql -v ON_ERROR_STOP=1 -f "$repo_root/migrations/20261218_test_intelligence_rate_limit_scope.sql"
+psql -v ON_ERROR_STOP=1 -f "$repo_root/migrations/20261218_test_intelligence_rate_limit_scope.sql"
 
 key_hash="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 export RATE_QUERY="SET request.jwt.claim.role='service_role'; SET ROLE service_role; SELECT allowed FROM public.consume_vendeon_api_rate_limit('${key_hash}','messages_read',5,60);"
@@ -27,7 +29,13 @@ allowed="$(printf '%s\n' "$results" | awk '$0 == "t" { n++ } END { print n+0 }')
 blocked="$(printf '%s\n' "$results" | awk '$0 == "f" { n++ } END { print n+0 }')"
 [[ "$allowed" == 5 && "$blocked" == 15 ]] || { printf 'CONCURRENCY_FAILURE allowed=%s blocked=%s\n' "$allowed" "$blocked" >&2; exit 1; }
 
-if psql -qAt -v ON_ERROR_STOP=1 -c "SET request.jwt.claim.role='authenticated'; SET ROLE authenticated; SELECT * FROM public.consume_vendeon_api_rate_limit('${key_hash}','messages_read',5,60);" >/dev/null 2>&1; then
+export RATE_QUERY="SET request.jwt.claim.role='service_role'; SET ROLE service_role; SELECT allowed FROM public.consume_vendeon_api_rate_limit('${key_hash}','intelligence_simulation',5,60);"
+ai_results="$(seq 1 20 | xargs -P 20 -n 1 bash -c 'psql -qAt -v ON_ERROR_STOP=1 -c "$RATE_QUERY"')"
+ai_allowed="$(printf '%s\\n' "$ai_results" | awk '$0 == "t" { n++ } END { print n+0 }')"
+ai_blocked="$(printf '%s\\n' "$ai_results" | awk '$0 == "f" { n++ } END { print n+0 }')"
+[[ "$ai_allowed" == 5 && "$ai_blocked" == 15 ]] || { printf 'AI_CONCURRENCY_FAILURE allowed=%s blocked=%s\\n' "$ai_allowed" "$ai_blocked" >&2; exit 1; }
+
+if psql -qAt -v ON_ERROR_STOP=1 -c "SET request.jwt.claim.role='authenticated'; SET ROLE authenticated; SELECT * FROM public.consume_vendeon_api_rate_limit('${key_hash}','intelligence_simulation',5,60);" >/dev/null 2>&1; then
   echo "authenticated role unexpectedly invoked the private rate-limit RPC" >&2
   exit 2
 fi

@@ -63,6 +63,12 @@ test("distributed rate limit adapter hashes subjects, enforces denials and fails
   assert.deepEqual(allowed, { status: "allowed", remaining: 7, retryAfterSeconds: 0 });
   assert.equal(args.name, "consume_vendeon_api_rate_limit");
   assert.equal(args.input.p_key_hash, hashRateLimitSubject("org-1:user-1"));
+  const aiAllowed = await consumeDistributedRateLimit({ async rpc(name, input) {
+    assert.equal(name, "consume_vendeon_api_rate_limit");
+    assert.equal(input.p_scope, "intelligence_simulation");
+    return { data: [{ allowed: true, remaining: 29, retry_after_seconds: 0 }], error: null };
+  } }, { subject: "org-1:user-1", scope: "intelligence_simulation", limit: 30, windowSeconds: 60 });
+  assert.deepEqual(aiAllowed, { status: "allowed", remaining: 29, retryAfterSeconds: 0 });
   const denied = await consumeDistributedRateLimit({ async rpc() { return { data: [{ allowed: false, remaining: 0, retry_after_seconds: 9 }], error: null }; } }, {
     subject: "user-1", scope: "messages_read", limit: 120, windowSeconds: 60,
   });
@@ -96,24 +102,24 @@ test("health endpoint is liveness only and does not reveal server configuration"
 test("security-sensitive routes check sessions and quotas before returning protected data or authorizing finance", async () => {
   const messages = await read("app/api/messages/route.ts");
   const billing = await read("app/api/billing/_shared.ts");
-  assert.match(messages, /await organizationAccess[\s\S]*await consumeDistributedRateLimit[\s\S]*whatsapp_messages/);
-  assert.match(billing, /await consumeDistributedRateLimit[\s\S]*return \{ db, userId/);
-  assert.ok(messages.indexOf("consumeDistributedRateLimit") < messages.indexOf(".from(\"whatsapp_messages\")"));
-  assert.match(messages, /status: 429[\s\S]*?retry-after/);
-  assert.match(billing, /\["owner", "admin"\]/);
-  assert.ok(billing.indexOf("consumeDistributedRateLimit") < billing.indexOf("return { db, userId"));
-  assert.match(billing, /status: 503/);
-  assert.match(billing, /status: 429/);
-});
-
-test("rate-limit migration is private, fail-closed, atomic and replay-safe", async () => {
+  const intelligence = await read("app/api/intelligence/simulate/route.ts");
+  assert.match(messages, /await organizationAccess[\\s\\S]*await consumeDistributedRateLimit[\\s\\S]*whatsapp_messages/);
+  assert.match(billing, /await consumeDistributedRateLimit[\\s\\S]*return \\{ db, userId/);
+  assert.ok(messages.indexOf("consumeDistributedRateLimit") < messages.indexOf(".from(\\"whatsapp_messages\\")"));
+  assert.match(messages, /status: 429[\\s\\S]*?retry-after/);
+  assert.match(billing, /\\["owner", "admin"\\]/);
+  assert.ok(billing.indexOf("consumeDistributedRateLimit") < billing.indexOf("return { db, userIdtest("rate-limit migration is private, fail-closed, atomic and replay-safe", async () => {
   const sql = await read("migrations/20261210_test_monitoring_rate_limits.sql");
   assert.doesNotMatch(sql, /revoke .*on schema vendeon_private/i);
-  assert.match(sql, /create table if not exists vendeon_private\.api_rate_limit_windows/i);
-  assert.match(sql, /security definer[\s\S]*set search_path = ''/i);
-  assert.match(sql, /coalesce\(auth\.role\(\), ''\) <> 'service_role'/i);
-  assert.match(sql, /on conflict \(scope, key_hash, window_start\)[\s\S]*do update set hit_count = current_window\.hit_count \+ 1/i);
-  assert.match(sql, /revoke all on function public\.consume_vendeon_api_rate_limit[\s\S]*from public, anon, authenticated/i);
-  assert.match(sql, /grant execute on function public\.consume_vendeon_api_rate_limit[\s\S]*to service_role/i);
-  assert.doesNotMatch(sql, /drop table|truncate\s/i);
+  assert.match(sql, /create table if not exists vendeon_private\\.api_rate_limit_windows/i);
+  assert.match(sql, /security definer[\\s\\S]*set search_path = ''/i);
+  assert.match(sql, /coalesce\\(auth\\.role\\(\\), ''\\) <> 'service_role'/i);
+  assert.match(sql, /on conflict \\(scope, key_hash, window_start\\)[\\s\\S]*do update set hit_count = current_window\\.hit_count \\+ 1/i);
+  assert.match(sql, /revoke all on function public\\.consume_vendeon_api_rate_limit[\\s\\S]*from public, anon, authenticated/i);
+  assert.match(sql, /grant execute on function public\\.consume_vendeon_api_rate_limit[\\s\\S]*to service_role/i);
+  assert.doesNotMatch(sql, /drop table|truncate\\s/i);
+  const extension = await read("migrations/20261218_test_intelligence_rate_limit_scope.sql");
+  assert.match(extension, /intelligence_simulation/);
+  assert.match(extension, /create or replace function public\\.consume_vendeon_api_rate_limit/i);
+  assert.match(extension, /service_role/i);
 });

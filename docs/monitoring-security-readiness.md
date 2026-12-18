@@ -44,3 +44,8 @@ Não há nova credencial para esta entrega. O limitador depende de `NEXT_PUBLIC_
 - A proteção de abuso exige a migração revisada e aplicada ao ambiente de homologação; em sua ausência, responde `503` sem liberar a operação.
 - O health check é liveness, não verifica Supabase nem provedores externos.
 - Os limites são parâmetros iniciais revisáveis após carga representativa; o teste local não representa capacidade de produção.
+
+
+## Intelligence request limiting
+
+The integration adds a 30-request-per-minute fixed-window limit per company and user to the mock Intelligence simulation endpoint. It runs after membership validation and before reading agent, knowledge, product, or usage records. It requires the server-only `SUPABASE_SERVICE_ROLE_KEY` and the additive migration `20261218_test_intelligence_rate_limit_scope.sql`. If either RPC or server configuration is absent, the route returns 503. The limit is provisional for security testing and must be reviewed by the owner before real provider traffic.
