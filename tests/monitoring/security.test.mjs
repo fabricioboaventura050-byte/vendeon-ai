@@ -125,6 +125,6 @@ test("rate-limit migration is private, fail-closed, atomic and replay-safe", asy
 test("intelligence rate-limit migration extends the RPC scope idempotently", async () => {
   const extension = await read("migrations/20261218_test_intelligence_rate_limit_scope.sql");
   assert.match(extension, /intelligence_simulation/);
-  assert.match(extension, /create or replace function public\\.consume_vendeon_api_rate_limit/i);
+  assert.match(extension, /create or replace function public\.consume_vendeon_api_rate_limit/i);
   assert.match(extension, /service_role/i);
 });
